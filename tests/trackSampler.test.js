@@ -23,6 +23,19 @@ describe('TrackSampler v2 & Carved Terrain', () => {
     }
   });
 
+  it('getSampleAtDistance returns every frame vector the vehicle/placement code needs', () => {
+    for (const def of TRACK_LIST) {
+      const track = buildSampledTrack(def, { spacingMeters: 2.0 });
+      for (const d of [0, 10, track.totalLengthMeters * 0.5, track.totalLengthMeters - 1]) {
+        const s = track.getSampleAtDistance(d);
+        for (const k of ['position', 'tangent', 'flatTangent', 'right', 'flatRight', 'up']) {
+          expect(s[k], `${def.id}.${k}`).toBeDefined();
+          expect(Number.isFinite(s[k].x)).toBe(true);
+        }
+      }
+    }
+  });
+
   it('closes Greenvale Circuit smoothly at the loop seam', () => {
     const track = buildSampledTrack(TRACK_DEFINITIONS['greenvale-circuit'], { spacingMeters: 2.0 });
     expect(track.isLoop).toBe(true);

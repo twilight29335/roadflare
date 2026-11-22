@@ -74,6 +74,8 @@ export function createPostFX({ renderer, scene, camera, enabled = true }) {
   }
 
   function render(deltaSec) {
+    renderer.info.reset();
+    renderer.info.autoReset = false;
     if (isEnabled) {
       composer.render(deltaSec);
     } else {

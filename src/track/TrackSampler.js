@@ -184,9 +184,11 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     const tan = _tmpB.copy(s0.tangent).lerp(s1.tangent, frac).normalize().clone();
     const flatTan = new THREE.Vector3(tan.x, 0, tan.z).normalize();
     const right = s0.right.clone().lerp(s1.right, frac).normalize();
+    const flatRight = s0.flatRight.clone().lerp(s1.flatRight, frac).normalize();
     const up = s0.up.clone().lerp(s1.up, frac).normalize();
 
     return {
+      flatRight,
       index: i0,
       distanceMeters: d,
       u,

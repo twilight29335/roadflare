@@ -21,7 +21,7 @@ function seededRng(seed) {
  * shifts their base so `minY === 0`, and returns reusable `{ geometry, material }` descriptors
  * ready for `THREE.InstancedMesh` batching.
  */
-function extractInstancedParts(gltf) {
+function extractInstancedParts(gltf, stripBelowY = 0) {
   if (!gltf?.scene) return [];
   gltf.scene.updateMatrixWorld(true);
 
@@ -40,6 +40,23 @@ function extractInstancedParts(gltf) {
     _mat4.multiplyMatrices(offsetMat, child.matrixWorld);
     geo.applyMatrix4(_mat4);
 
+    // Remove baked-in ground tile triangles (all 3 vertices at/below the slab top)
+    if (stripBelowY > 0 && geo.index) {
+      const pos = geo.getAttribute('position');
+      const idx = geo.index.array;
+      const kept = [];
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i];
+        const b = idx[i + 1];
+        const c = idx[i + 2];
+        if (pos.getY(a) <= stripBelowY && pos.getY(b) <= stripBelowY && pos.getY(c) <= stripBelowY) {
+          continue;
+        }
+        kept.push(a, b, c);
+      }
+      geo.setIndex(kept);
+    }
+
     // Clone material slightly so we can safely tune roughness/shadow without mutating asset cache
     const srcMat = Array.isArray(child.material) ? child.material[0] : child.material;
     const mat = srcMat ? srcMat.clone() : new THREE.MeshStandardMaterial({ color: 0xcccccc });
@@ -55,9 +72,9 @@ function extractInstancedParts(gltf) {
 /**
  * Creates `THREE.InstancedMesh` batches from an array of `{ x, y, z, rotY, sx, sy, sz }` transforms.
  */
-function addInstancedBatch(parent, gltf, transforms, { castShadow = true, receiveShadow = true, name = 'Batch' } = {}) {
+function addInstancedBatch(parent, gltf, transforms, { castShadow = true, receiveShadow = true, name = 'Batch', stripBelowY = 0 } = {}) {
   if (!gltf || !transforms.length) return;
-  const parts = extractInstancedParts(gltf);
+  const parts = extractInstancedParts(gltf, stripBelowY);
   for (let p = 0; p < parts.length; p++) {
     const { geometry, material } = parts[p];
     const inst = new THREE.InstancedMesh(geometry, material, transforms.length);
@@ -475,10 +492,12 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     const gltf = assetManager?.getModel(key);
     if (!gltf) continue;
     const cast = !key.startsWith('rock-') && !key.startsWith('stone-');
+    const hasGroundTile = key === 'trees-cluster' || key === 'trees-tall';
     addInstancedBatch(group, gltf, list, {
       castShadow: cast,
       receiveShadow: true,
-      name: `Inst_${key}`
+      name: `Inst_${key}`,
+      stripBelowY: hasGroundTile ? 0.105 : 0
     });
   }
 
