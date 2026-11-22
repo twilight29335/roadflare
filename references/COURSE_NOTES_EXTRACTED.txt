@@ -1,0 +1,167 @@
+[PDF PAGE 1]
+STI IT2012 Game Development
+1
+Game Development Course
+and Finals Project Notes
+STI IT2012 | Handouts 01 to 06 and the finals module
+The folder contains six lesson handouts covering platforms, genres, players, story, gameplay, and levels.
+The last supplied lesson is 06 Levels. The screenshot shows 07 Project Development (Final) as the next
+numbered module. That sequence fits the interpretation that lessons run through prefinals, followed by
+a game development project in finals. The PDFs give no grading-period labels for 01 to 06, and the
+screenshot shows only the title of Module 07.
+01 Platforms and Player Modes
+Handout 01, pp. 1-2
+Platforms. The handout lists arcade, console, computer, online, handheld, mobile, and tabletop. The
+choice of platform affects controls, hardware or device constraints, and how players connect. The
+handout treats online play as a category that can overlap with computer or console.
+Pacing. Turn-based play gives each player a turn, real-time play runs continuously, and time-limited
+play puts a clock on a turn or on the session.
+Player modes. The handout distinguishes single-player, two-player, same-machine local multiplayer,
+LAN-based multiplayer, and online multiplayer. Two players may cooperate or compete. In single-player
+games, the game can control the other characters.
+02 Goals and Genres
+Handout 02, pp. 1-3
+Purpose. Games may aim to entertain, encourage social play, teach, recruit or train, support health and
+fitness, raise awareness or encourage change, enable creative expression, or market a product or
+service.
+Genre. The handout covers action (platformer, shooter, racing, and fighting), adventure,
+action-adventure, casino, puzzle, role-playing, simulation, strategy, and massively multiplayer online
+games. It discusses first- and third-person shooters, vehicle, participatory and process simulations, and
+turn-based versus real-time strategy.
+Purpose describes why the game exists. Genre sets expectations about the play experience through its
+subject, setting, presentation, perspective, and strategies. The objective is what a player tries to
+achieve inside the game.
+
+[PDF PAGE 2]
+STI IT2012 Game Development
+2
+Players Story and Characters
+03 Player Elements
+Handout 03, pp. 1-2
+Player motivation. The handout identifies social interaction, physical seclusion, competition,
+knowledge, mastery, escapism, and the risk of compulsive play. It points out that a player can choose to
+play from a private place and still interact with others online.
+Target audience. Geographics describe where players live and can inform choices such as language.
+Demographics describe measurable characteristics such as age and income. Psychographics describe
+interests, values, attitudes, and lifestyle. The handout uses historical U.S. generational examples to
+illustrate how age groups can share experiences.
+Figure on page 2. The diagram presents four Myers-Briggs preference pairs: extraversion and
+introversion, sensing and intuition, thinking and feeling, and judging and perceiving. It is one
+audience-profiling example used in the handout.
+04 Story and Character Development
+Handout 04, pp. 1-3
+Three-act structure. The opening introduces the central problem, the middle develops tension through
+obstacles, and the ending resolves the problem. The diagram on page 1 shows this sequence. Puzzle
+games can work with minimal story, while many role-playing games rely on it.
+Story elements. The premise gives the high concept, backstory explains what happened before play
+begins, and the synopsis summarizes the storyline. Theme is the underlying idea, setting situates the
+world, and plot orders events and decisions. The handout also covers balancing conflict, guiding
+attention back to the main story, suspension of disbelief, and realism.
+Character roles. The handout describes the hero, shadow, mentor, ally, guardian, trickster, and herald,
+alongside the protagonist, antagonist, and supporting characters. A protagonist drives the story. An
+antagonist opposes the protagonist, sometimes by pursuing the same goal. The handout names
+transformational, mistaken, exaggerated, and realistic antagonists and elaborates on the first three.
+Characters in play. A player character is controlled by the player, an avatar represents the player
+through a character, and an NPC is controlled by the game. A character triangle connects three roles
+through a shared conflict or relationship. A character arc shows growth through behavior, with the
+handout tracing it from the self to another person, a team, a community, and humanity.
+
+[PDF PAGE 3]
+STI IT2012 Game Development
+3
+Gameplay and Level Design
+05 Gameplay
+Handout 05, pp. 1-3
+Rules and outcomes. Gameplay is the set of choices, challenges, and consequences a player
+experiences. Rules define allowed actions. Victory and loss conditions define how an attempt ends. A
+loss can follow from another competitor outperforming the player or from an explicit trigger such as
+running out of a vital resource.
+Interactivity and game theory. Player-to-game covers interaction with the game itself. Player-to-player
+covers communication, cooperation, or competition. Player-to-developer covers feedback channels
+such as forums. The handout also introduces zero-sum and non-zero-sum situations and the Prisoner’s
+Dilemma.
+Challenges and goals. Challenges can be explicit or emerge from play. Players may make decisions with
+complete or partial information, use knowledge gained inside or outside the game, navigate space,
+manage resources, or react quickly. Example goals include advancement, race, analysis, exploration,
+conflict, capture, chase, organization, escape, taboo, construction, solution, and outwitting an
+opponent.
+Balance. The handout calls for a gradual increase in difficulty, fairness, ways to recover from mistakes
+or avoid getting stuck, meaningful choices, and difficulty options or adjustment.
+06 Levels
+Handout 06, pp. 1-3
+Objectives, flow, duration, availability, relationship, and progression. A level can teach a mechanic,
+present an objective, advance a story, or create a mood. Its structure gives players a clear goal, guides
+movement between tasks, sets an appropriate session length, determines when levels open, links levels
+through story or difficulty, and builds progression.
+Time. Game-world time can follow real time, set the scene or add a limit, be adjustable by the player, or
+change for an effect such as slow motion. This is separate from the turn structure in Handout 01 and
+from how long a level takes to finish.
+Space. Camera and point of view shape what a player can see or interact with. The handout includes
+omnipresent, aerial or top-down, isometric, and side-scrolling views. Terrain, materials, lighting, effects,
+scale, realism, and visual style influence how the space reads and feels.
+
+[PDF PAGE 4]
+STI IT2012 Game Development
+4
+Finals Project Development
+Finals.png shows the heading “07 Project Development (Final).” This supports the expected shift from
+learning game design to developing a game during finals. The folder leaves the exact deliverables,
+deadline, rubric, required engine or version, platform, team size, game scope, and submission format
+unverified.
+Finals.png | Course module heading
+Earlier Game Concept Activity
+The previously shared 06 Task Performance 1 - ARG asked for a video game concept with original ideas
+across six items worth 10 points each (60 points total). Handout 05 explains the first five items, and
+Handout 06 explains the sixth.
+Item
+What the concept describes
+Handout
+1
+Gameplay and the choices the player makes
+05
+2
+Rules and limits on player actions
+05
+3
+Victory and loss conditions
+05
+4
+Interactivity modes
+05
+5
+Challenges the player faces
+05
+6
+Structure covering objectives, flow, duration, availability, relationship, and
+progression
+06
+How the Lessons Fit the Project
+Handouts 01 to 03 help define the platform, audience, and type of experience. Handout 04 supports
+the story and characters when the concept uses them. Handouts 05 and 06 turn the idea into rules,
+outcomes, challenges, and levels that can be built and tested. The 60-point activity documents the
+concept stage. The grading and submission details for Module 07 remain open.
+Files Reviewed
+Module
+Source file
+Pages
+01
+Game Dev 01_Handout_1(35).pdf
+2
+02
+Game Dev 02_Handout_1(23).pdf
+3
+03
+Game Dev 03_Handout_1(41).pdf
+2
+04
+Game Dev 04_Handout_1(44).pdf
+3
+05
+Game Dev 05_Handout_1(3).pdf
+3
+06
+Game Dev 06_Handout_1(35).pdf
+3
+07
+Finals.png
+Image

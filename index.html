@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HORIZON — Daytime 3D Arcade Racing</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #8cc7fa;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        color: #f8fafc;
+        user-select: none;
+      }
+      #app {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* ==========================================================================
+         LIVE RACE HUD (Responsive at 1366x768 & 1920x1080)
+         ========================================================================== */
+      .hud-top-left {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        width: 330px;
+        max-width: calc(100vw - 28px);
+        background: rgba(11, 16, 26, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 10px;
+        padding: 11px 13px;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+        z-index: 20;
+      }
+      .hud-header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 3px;
+      }
+      .hud-top-left h1 {
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        color: #38bdf8;
+      }
+      .district-badge {
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: rgba(16, 185, 129, 0.22);
+        border: 1px solid rgba(16, 185, 129, 0.55);
+        color: #6ee7b7;
+      }
+      .hud-stage-sub {
+        font-size: 11px;
+        color: #cbd5e1;
+        margin-bottom: 8px;
+      }
+      .hud-kv-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px 8px;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 7px;
+        padding: 7px 9px;
+        font-size: 11.5px;
+      }
+      .hud-kv-grid .k {
+        color: #94a3b8;
+        font-size: 10px;
+        text-transform: uppercase;
+      }
+      .hud-kv-grid .v {
+        font-family: 'Consolas', 'Courier New', monospace;
+        font-weight: 700;
+        color: #4ade80;
+      }
+
+      /* Top-Center Route Progress Track */
+      .hud-top-center {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 360px;
+        max-width: 42vw;
+        background: rgba(11, 16, 26, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 10px;
+        padding: 9px 14px;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+        z-index: 20;
+      }
+      .progress-header {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        font-weight: 700;
+        color: #cbd5e1;
+        margin-bottom: 6px;
+      }
+      .progress-track {
+        position: relative;
+        width: 100%;
+        height: 8px;
+        background: rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        overflow: visible;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #10b981, #38bdf8);
+        border-radius: 999px;
+      }
+      .racer-dot {
+        position: absolute;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        border: 2px solid #ffffff;
+        box-shadow: 0 0 6px rgba(0, 0, 0, 0.6);
+      }
+      .racer-dot.player {
+        background: #ef4444;
+        width: 13px;
+        height: 13px;
+        z-index: 3;
+      }
+      .racer-dot.rival1 {
+        background: #3b82f6;
+        z-index: 2;
+      }
+      .racer-dot.rival2 {
+        background: #f59e0b;
+        z-index: 1;
+      }
+
+      /* Bottom-Left Quick Action Bar */
+      .hud-bottom-left {
+        position: absolute;
+        bottom: 14px;
+        left: 14px;
+        display: flex;
+        gap: 7px;
+        z-index: 20;
+      }
+      .hud-action-btn {
+        background: rgba(11, 16, 26, 0.86);
+        color: #e2e8f0;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+      }
+      .hud-action-btn:hover {
+        border-color: #38bdf8;
+        color: #38bdf8;
+      }
+
+      /* Bottom-Right Speedometer & Nitro Gauge */
+      .hud-bottom-right {
+        position: absolute;
+        bottom: 14px;
+        right: 14px;
+        width: 265px;
+        background: rgba(11, 16, 26, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 12px;
+        padding: 12px 15px;
+        backdrop-filter: blur(8px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+        z-index: 20;
+      }
+      .speedo-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 6px;
+      }
+      .speedo-value {
+        font-family: 'Consolas', 'Courier New', monospace;
+        font-size: 32px;
+        font-weight: 900;
+        color: #f8fafc;
+        line-height: 1;
+      }
+      .speedo-unit {
+        font-size: 12px;
+        font-weight: 700;
+        color: #94a3b8;
+        margin-left: 4px;
+      }
+      .gear-badge {
+        background: rgba(56, 189, 248, 0.2);
+        border: 1px solid #38bdf8;
+        color: #38bdf8;
+        font-family: 'Consolas', monospace;
+        font-size: 15px;
+        font-weight: 900;
+        padding: 2px 8px;
+        border-radius: 6px;
+      }
+      .nitro-header {
+        display: flex;
+        justify-content: space-between;
+        font-size: 10.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #7dd3fc;
+        margin-bottom: 4px;
+      }
+      .nitro-bar-track {
+        width: 100%;
+        height: 9px;
+        background: rgba(255, 255, 255, 0.12);
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .nitro-bar-fill {
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(90deg, #06b6d4, #38bdf8, #a5f3fc);
+        transition: width 0.06s linear;
+      }
+
+      /* Center Alert Stack */
+      .center-hud-stack {
+        position: absolute;
+        top: 20%;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        pointer-events: none;
+        z-index: 30;
+      }
+      .countdown-banner {
+        font-size: 68px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        color: #facc15;
+        text-shadow: 0 6px 24px rgba(0, 0, 0, 0.68);
+        display: none;
+      }
+      .wrong-way-banner {
+        display: none;
+        background: rgba(220, 38, 38, 0.94);
+        border: 2px solid #fca5a5;
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        padding: 8px 18px;
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48);
+      }
+      .checkpoint-toast {
+        display: none;
+        background: rgba(14, 165, 233, 0.90);
+        border: 1px solid #bae6fd;
+        color: #ffffff;
+        font-size: 13.5px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        padding: 6px 16px;
+        border-radius: 999px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+      }
+
+      /* ==========================================================================
+         MODALS: TITLE SCREEN, PAUSE MENU, CONTROLS GUIDE, FINISH RESULTS
+         ========================================================================== */
+      .modal-overlay {
+        display: none;
+        position: absolute;
+        inset: 0;
+        background: rgba(8, 12, 21, 0.76);
+        backdrop-filter: blur(6px);
+        z-index: 50;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .modal-card {
+        background: rgba(15, 23, 42, 0.96);
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        border-radius: 14px;
+        padding: 22px 26px;
+        width: 680px;
+        max-width: 95vw;
+        max-height: 92vh;
+        overflow-y: auto;
+        text-align: center;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+      }
+      .modal-card.compact {
+        width: 440px;
+      }
+      .modal-card h2 {
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        color: #38bdf8;
+        margin-bottom: 4px;
+      }
+      .modal-card .subtitle {
+        font-size: 12.5px;
+        color: #cbd5e1;
+        margin-bottom: 14px;
+      }
+      .section-label {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #94a3b8;
+        text-align: left;
+        margin-bottom: 6px;
+      }
+      .stage-cards-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 14px;
+        text-align: left;
+      }
+      .stage-card {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        border-radius: 10px;
+        padding: 10px 11px;
+        cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .stage-card:hover {
+        border-color: #38bdf8;
+      }
+      .stage-card.selected {
+        background: rgba(2, 132, 199, 0.24);
+        border: 2px solid #38bdf8;
+      }
+      .stage-card.locked {
+        opacity: 0.58;
+        cursor: not-allowed;
+      }
+      .stage-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 4px;
+      }
+      .stage-card-num {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #38bdf8;
+        text-transform: uppercase;
+      }
+      .stage-status-pill {
+        font-size: 9.5px;
+        font-weight: 800;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: rgba(74, 222, 128, 0.18);
+        color: #4ade80;
+      }
+      .stage-status-pill.locked {
+        background: rgba(248, 113, 113, 0.18);
+        color: #fca5a5;
+      }
+      .stage-card-title {
+        font-size: 13px;
+        font-weight: 800;
+        color: #f8fafc;
+        margin-bottom: 4px;
+      }
+      .stage-card-desc {
+        font-size: 11px;
+        color: #94a3b8;
+        line-height: 1.35;
+        margin-bottom: 6px;
+      }
+      .stage-card-meta {
+        font-family: 'Consolas', monospace;
+        font-size: 10.5px;
+        color: #cbd5e1;
+      }
+      .difficulty-row {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .diff-btn {
+        flex: 1;
+        background: rgba(255, 255, 255, 0.05);
+        color: #cbd5e1;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .diff-btn.selected {
+        background: #0284c7;
+        border-color: #38bdf8;
+        color: #ffffff;
+      }
+      .modal-btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .modal-btn {
+        background: #0284c7;
+        color: #fff;
+        border: 1px solid #38bdf8;
+        border-radius: 7px;
+        padding: 9px 16px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      .modal-btn:hover {
+        background: #0369a1;
+      }
+      .modal-btn.primary {
+        background: #16a34a;
+        border-color: #4ade80;
+        font-size: 13.5px;
+        padding: 10px 22px;
+      }
+      .modal-btn.primary:hover {
+        background: #15803d;
+      }
+      .modal-btn.secondary {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: rgba(148, 163, 184, 0.35);
+      }
+      .standings-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 14px;
+        font-size: 12.5px;
+      }
+      .standings-table th,
+      .standings-table td {
+        padding: 7px 10px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+        text-align: left;
+      }
+      .standings-table th {
+        color: #94a3b8;
+        font-size: 11px;
+        text-transform: uppercase;
+      }
+      .unlock-banner {
+        display: none;
+        background: rgba(22, 163, 74, 0.25);
+        border: 1px solid #4ade80;
+        color: #86efac;
+        font-size: 12.5px;
+        font-weight: 800;
+        padding: 8px 12px;
+        border-radius: 8px;
+        margin-bottom: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- LIVE RACE HUD -->
+      <div class="hud-top-left" id="race-hud-left">
+        <div class="hud-header-row">
+          <h1>HORIZON SPRINT</h1>
+          <span class="district-badge" id="hud-district">COUNTRYSIDE</span>
+        </div>
+        <div class="hud-stage-sub" id="hud-route-title">Stage 3: Full Horizon Run</div>
+        <div class="hud-kv-grid">
+          <div>
+            <div class="k">Position</div>
+            <div class="v" id="hud-rank">3rd / 3</div>
+          </div>
+          <div>
+            <div class="k">Race Timer</div>
+            <div class="v" id="hud-timer">00:00.00</div>
+          </div>
+          <div>
+            <div class="k">Checkpoints / Next</div>
+            <div class="v" id="hud-checkpoints">0 / 7 (--m)</div>
+          </div>
+          <div>
+            <div class="k">AI Difficulty</div>
+            <div class="v" id="hud-difficulty">Standard</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-top-center" id="race-hud-center">
+        <div class="progress-header">
+          <span>COUNTRYSIDE START</span>
+          <span id="hud-progress-pct">0.0%</span>
+          <span>TOWN SQUARE FINISH</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="hud-progress-fill"></div>
+          <div class="racer-dot player" id="dot-player" style="left: 0%" title="You (Apex GT)"></div>
+          <div class="racer-dot rival1" id="dot-rival1" style="left: 0%" title="Azure Pulse (AI 1)"></div>
+          <div class="racer-dot rival2" id="dot-rival2" style="left: 0%" title="Solar Vanguard (AI 2)"></div>
+        </div>
+      </div>
+
+      <div class="hud-bottom-left" id="race-hud-actions">
+        <button type="button" class="hud-action-btn" id="btn-hud-pause">Pause (P)</button>
+        <button type="button" class="hud-action-btn" id="btn-hud-controls">Controls (?)</button>
+        <button type="button" class="hud-action-btn" id="btn-hud-mute">Audio: ON (M)</button>
+      </div>
+
+      <div class="hud-bottom-right" id="race-hud-right">
+        <div class="speedo-row">
+          <div>
+            <span class="speedo-value" id="hud-speed-num">0</span>
+            <span class="speedo-unit">km/h</span>
+          </div>
+          <span class="gear-badge" id="hud-gear">D</span>
+        </div>
+        <div class="nitro-header">
+          <span id="hud-handling">GRIP</span>
+          <span id="hud-nitro-pct">NITRO 100%</span>
+        </div>
+        <div class="nitro-bar-track">
+          <div class="nitro-bar-fill" id="hud-nitro-fill"></div>
+        </div>
+      </div>
+
+      <!-- CENTER BANNERS -->
+      <div class="center-hud-stack">
+        <div class="countdown-banner" id="hud-countdown">3</div>
+        <div class="wrong-way-banner" id="hud-wrong-way">WRONG WAY — TURN AROUND OR PRESS R</div>
+        <div class="checkpoint-toast" id="hud-cp-toast">CHECKPOINT PASSED</div>
+      </div>
+
+      <!-- 1. MAIN TITLE & STAGE / DIFFICULTY SELECT OVERLAY -->
+      <div class="modal-overlay" id="title-overlay">
+        <div class="modal-card">
+          <h2>HORIZON</h2>
+          <div class="subtitle">
+            Daytime 3D Arcade Racing &bull; Sweeping Countryside Hills to Small-Town Square
+          </div>
+
+          <div class="section-label">1. Select Linked Stage (Sequential Progression)</div>
+          <div class="stage-cards-grid" id="title-stage-cards"></div>
+
+          <div class="section-label">2. Select AI Rival Difficulty Preset (Handout 05 Balance)</div>
+          <div class="difficulty-row" id="title-difficulty-buttons">
+            <button type="button" class="diff-btn" data-diff="casual">Casual (0.88x AI)</button>
+            <button type="button" class="diff-btn selected" data-diff="standard">Standard (1.00x Default)</button>
+            <button type="button" class="diff-btn" data-diff="challenger">Challenger (1.07x AI)</button>
+          </div>
+
+          <div class="modal-btn-row">
+            <button type="button" class="modal-btn primary" id="btn-title-start">Start Selected Stage</button>
+            <button type="button" class="modal-btn" id="btn-title-showcase">Quick Showcase: Full Horizon Run</button>
+            <button type="button" class="modal-btn secondary" id="btn-title-unlock-all">Unlock All Stages</button>
+            <button type="button" class="modal-btn secondary" id="btn-title-controls">Controls Guide</button>
+            <button type="button" class="modal-btn secondary" id="btn-title-mute">Audio: ON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. PAUSE MENU OVERLAY -->
+      <div class="modal-overlay" id="pause-overlay">
+        <div class="modal-card compact">
+          <h2>RACE PAUSED</h2>
+          <div class="subtitle">Driving input is blocked while paused.</div>
+          <div class="modal-btn-row">
+            <button type="button" class="modal-btn primary" id="btn-pause-resume">Resume Race (P / Esc)</button>
+            <button type="button" class="modal-btn" id="btn-pause-reset-cp">Last Checkpoint (R)</button>
+            <button type="button" class="modal-btn" id="btn-pause-restart">Restart Stage</button>
+            <button type="button" class="modal-btn secondary" id="btn-pause-controls">Controls Guide</button>
+            <button type="button" class="modal-btn secondary" id="btn-pause-mute">Audio: ON</button>
+            <button type="button" class="modal-btn secondary" id="btn-pause-title">Title &amp; Stage Select</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. CONTROLS GUIDE OVERLAY -->
+      <div class="modal-overlay" id="controls-overlay">
+        <div class="modal-card compact">
+          <h2>CONTROLS GUIDE</h2>
+          <div class="subtitle">Keyboard Driving &amp; Recovery Controls</div>
+          <table class="standings-table">
+            <tbody>
+              <tr><td><strong>W / Up Arrow</strong></td><td>Throttle / Accelerate</td></tr>
+              <tr><td><strong>S / Down Arrow</strong></td><td>Service Brake / Reverse Gear (R)</td></tr>
+              <tr><td><strong>A / D or Left / Right</strong></td><td>Speed-Sensitive Steering</td></tr>
+              <tr><td><strong>Spacebar</strong></td><td>Handbrake Drift Initiation</td></tr>
+              <tr><td><strong>Left / Right Shift</strong></td><td>Nitro Boost (while accelerating)</td></tr>
+              <tr><td><strong>R Key</strong></td><td>Safe Reset to Last Passed Checkpoint</td></tr>
+              <tr><td><strong>P or Escape</strong></td><td>Pause / Resume Game</td></tr>
+              <tr><td><strong>M Key</strong></td><td>Toggle Web Audio Mute</td></tr>
+            </tbody>
+          </table>
+          <div class="modal-btn-row">
+            <button type="button" class="modal-btn primary" id="btn-controls-close">Close Controls Guide</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. FINISH RESULTS OVERLAY -->
+      <div class="modal-overlay" id="results-overlay">
+        <div class="modal-card">
+          <h2 id="results-title">VICTORY — 1ST PLACE!</h2>
+          <div class="subtitle" id="results-subtitle">Completed Stage</div>
+          <div class="unlock-banner" id="results-unlock-banner"></div>
+          <table class="standings-table">
+            <thead>
+              <tr>
+                <th>Pos</th>
+                <th>Driver</th>
+                <th>Checkpoints</th>
+                <th>Time / Status</th>
+              </tr>
+            </thead>
+            <tbody id="results-standings-body"></tbody>
+          </table>
+          <div class="modal-btn-row">
+            <button type="button" class="modal-btn primary" id="btn-results-next-stage">Next Stage &rarr;</button>
+            <button type="button" class="modal-btn" id="btn-results-restart">Race Again</button>
+            <button type="button" class="modal-btn secondary" id="btn-results-title">Title &amp; Stage Select</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

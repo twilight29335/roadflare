@@ -1,0 +1,353 @@
+# HORIZON — Development Log
+
+## Phase 0 — Course Evidence, Extraction, and Workspace Audit (`2026-11-22`)
+
+### 1. Objective
+Execute Phase 0 only per `PHASE_PROMPTS.md`, `AGENT_RULES.md`, `PROJECT_BRIEF.md`, `ROAD_DATA_SPEC.md`, and `COURSE_PDF_IMPORT.md`:
+- Audit existing workspace files and preserve all current files untouched.
+- Ensure `references/Game_Development_Course_and_Finals_Project_Notes.pdf` and `references/COURSE_NOTES_EXTRACTED.txt` exist and are page-marked (`[PDF PAGE 1]`–`[PDF PAGE 4]`).
+- Verify `references/COURSE_NOTES_EXTRACTED.txt` page-by-page against the original PDF, including visual inspection of images, diagrams, and tables.
+- Separate earlier lesson handouts (`Handouts 01–06`) and the pre-finals 6-part, 60-point Game Concept Activity (`06 Task Performance 1 - ARG`) from the actual **Module 07 Finals** (`07 Project Development (Final)`).
+- Extract exact finals deliverables, grading rubric, submission deadline, permitted engine/version, target platform, team size, and AI/tool restrictions with page citations — or mark absent items `NEEDS CLARIFICATION` and draft instructor questions.
+- Create `REQUIREMENT_TRACEABILITY.md` and `DEVELOPMENT_LOG.md`, and update Section 1 of `PROJECT_BRIEF.md`.
+- Cross-check every proposed MVP feature and non-required scope-cut item against confirmed course requirements without writing game code, approving scope cuts, or locking the MVP.
+
+---
+
+### 2. Workspace Audit & Preservation
+
+#### Initial Workspace Files Found (All Preserved)
+| Path | Size (Bytes) | Status |
+|---|---:|---|
+| `AGENT_RULES.md` | `11,298` | Read completely; preserved unchanged |
+| `COURSE_PDF_IMPORT.md` | `3,300` | Read completely; preserved unchanged |
+| `Game_Development_Course_and_Finals_Project_Notes.pdf` | `124,992` | Inspected visually (all 4 pages); preserved at root and copied unchanged to `references/Game_Development_Course_and_Finals_Project_Notes.pdf` |
+| `PHASE_PROMPTS.md` | `11,518` | Read completely; preserved unchanged |
+| `PROJECT_BRIEF.md` | `28,812` | Read completely; updated verified course-evidence section (`§1` and header status notes) |
+| `README.md` | `5,470` | Read completely; preserved unchanged |
+| `ROAD_DATA_SPEC.md` | `11,717` | Read completely; preserved unchanged |
+| `START_HERE_PROMPT.md` | `1,816` | Read completely; preserved unchanged |
+
+> **Code & Scaffolding Check:** No `src/`, `package.json`, `vite.config.js`, or game code exists in the workspace yet. Per Phase 0 rules, zero game code or scaffolding was created.
+
+#### Files Created or Updated in Phase 0
+1. `references/Game_Development_Course_and_Finals_Project_Notes.pdf` — Exact binary copy (`124,992` bytes) of the root course PDF placed in the canonical `references/` directory per `COURSE_PDF_IMPORT.md` §1 (while also keeping the root PDF intact).
+2. `references/COURSE_NOTES_EXTRACTED.txt` — Complete page-marked (`[PDF PAGE 1]` to `[PDF PAGE 4]`) text extraction generated via Python `3.12.10` + PyMuPDF (`fitz` / MuPDF `1.28.6`) per `COURSE_PDF_IMPORT.md` §2 Option B (`167` lines).
+3. `PROJECT_BRIEF.md` — Updated header gate status and Section 1 (`## 1. Course evidence: confirmed, separated, and unknown (Phase 0 Verified)`) with exact `[PDF PAGE N]` citations.
+4. `REQUIREMENT_TRACEABILITY.md` — Created full source-backed requirement traceability matrix separating Module 07 Finals gates (`FIN-01`–`FIN-07`), the earlier 60-point Game Concept Activity (`GCA-01`–`GCA-06`), Handouts 01–06 terminology (`H01`–`H06`), proposed MVP features (`MVP-01`–`MVP-11`), and proposed scope-cut/watch items (`CUT-01`–`CUT-06`, `CHK-01`–`CHK-06`).
+5. `DEVELOPMENT_LOG.md` — Created this development log.
+
+---
+
+### 3. Page-by-Page PDF Verification Summary
+
+- **PDF Filename:** `references/Game_Development_Course_and_Finals_Project_Notes.pdf` (`4` pages total).
+- **Course Identified in PDF Header/Footer:** `STI IT2012 Game Development` (`STI IT2012 | Handouts 01 to 06 and the finals module`).
+- **Page 1 (`[PDF PAGE 1]`):** Text-only page. Contains document title, overview of the folder (`six lesson handouts` through `06 Levels` plus screenshot of `07 Project Development (Final)`), `01 Platforms and Player Modes` (`Handout 01, pp. 1-2`), and `02 Goals and Genres` (`Handout 02, pp. 1-3`). Verified 100% match with `COURSE_NOTES_EXTRACTED.txt` lines `1–33`.
+- **Page 2 (`[PDF PAGE 2]`):** Text-only page in the compiled notes PDF. Contains `Players Story and Characters`, `03 Player Elements` (`Handout 03, pp. 1-2`, including a prose description of the Myers-Briggs 4-preference-pair diagram from page 2 of Handout 03), and `04 Story and Character Development` (`Handout 04, pp. 1-3`, including a prose reference to the Three-Act Structure diagram on page 1 of Handout 04). Verified 100% match with `COURSE_NOTES_EXTRACTED.txt` lines `35–67`.
+- **Page 3 (`[PDF PAGE 3]`):** Text-only page. Contains `Gameplay and Level Design`, `05 Gameplay` (`Handout 05, pp. 1-3`: Rules and outcomes, Interactivity and game theory, Challenges and goals, Balance), and `06 Levels` (`Handout 06, pp. 1-3`: Objectives, flow, duration, availability, relationship, and progression; Time; Space). Verified 100% match with `COURSE_NOTES_EXTRACTED.txt` lines `69–101`.
+- **Page 4 (`[PDF PAGE 4]`):** Mixed text, embedded image, and two tables. Visually inspected in full:
+  - *Section 1 (`Finals Project Development`):* Explains that `Finals.png` shows only `"07 Project Development (Final)"` and explicitly notes that exact deliverables, deadline, rubric, required engine or version, platform, team size, game scope, and submission format remain unverified.
+  - *Visual Element 1 (`Finals.png | Course module heading`):* Dark UI screenshot showing only the text `"07 Project Development (Final)"` with a dropdown arrow (`v`). No body content or instructions appear inside the image.
+  - *Section 2 & Table 1 (`Earlier Game Concept Activity`):* Explains `06 Task Performance 1 - ARG` (video game concept across 6 items worth 10 points each = 60 points total) and lists all 6 items mapped to Handouts `05` and `06`.
+  - *Section 3 (`How the Lessons Fit the Project`):* Explains how Handouts `01–06` and the 60-point concept activity connect, and states: *"The 60-point activity documents the concept stage. The grading and submission details for Module 07 remain open."*
+  - *Section 4 & Table 2 (`Files Reviewed`):* Lists the 7 source files reviewed (`Game Dev 01_Handout_1(35).pdf` through `Game Dev 06_Handout_1(35).pdf` plus `Finals.png`). Verified 100% match with `COURSE_NOTES_EXTRACTED.txt` lines `103–167`.
+
+---
+
+### 4. Key Decisions, Protections, and Watch Items
+
+1. **Separation of Earlier Activity vs. Finals Rubric:** Confirmed on `[PDF PAGE 4]` that the 6-part, 60-point rubric belongs to `06 Task Performance 1 - ARG` (concept stage), not the unverified Module 07 Finals rubric. However, all 6 items (`GCA-01`–`GCA-06`) are preserved in our baseline design and GDD template.
+2. **Three Watch Items Protected from Premature Cutting:**
+   - **Level availability, relationship, and progression (`GCA-06` / `CUT-06`, `[PDF PAGE 3]`, `[PDF PAGE 4]`):** If the Finals rubric grades multi-level progression strictly, HORIZON will configure 2–3 linked point-to-point stages across the connected Countryside-to-Town road network unlocking sequentially (`PROJECT_BRIEF.md` §4.4).
+   - **Difficulty options or adjustment (`H05-BAL` / `CHK-01`, `[PDF PAGE 3]`):** Handout 05 mentions difficulty options/adjustment under Balance. If required by the instructor, a lightweight pre-race AI difficulty selector (`Casual / Standard / Challenger`) can be included without impacting performance.
+   - **Interactivity modes (`GCA-04` / `CHK-03`, `[PDF PAGE 1]`, `[PDF PAGE 3]`, `[PDF PAGE 4]`):** Handout 01 explicitly notes that in single-player games, the game can control the other characters (`[PDF PAGE 1]`). We need instructor confirmation that single-player `Player-to-game` interaction against 2 AI rivals satisfies the Finals interactivity requirement (no human multiplayer required).
+
+---
+
+### 5. Blockers & Next Action (Phase 1 Entry Gate)
+
+Phase 1 (`GAME_DESIGN_DOCUMENT.md` and MVP scope lock) is currently **BLOCKED** pending:
+1. **Actual submission deadline** (or written confirmation from the instructor/owner that no fixed deadline exists) recorded in `PROJECT_BRIEF.md`.
+2. **Permitted engine/framework and target platform confirmation** (confirming Three.js + vanilla JS + HTML/CSS + Vite running in a desktop web browser is acceptable for STI `IT2012` Module 07 Finals, or explicit owner decision to proceed at risk).
+3. **Clarification of Module 07 Finals deliverables and grading rubric** (and whether single-sprint vs. multi-stage unlocking or difficulty options are required).
+4. **Written owner approval of the MVP scope.**
+
+
+---
+
+## Phase 1 — Game Design Document (GDD) and MVP Scope Alignment (`2026-11-22`)
+
+### 1. Entry Gate Resolution (Owner Confirmed `2026-11-22`)
+1. **Submission Deadline Gate (`FIN-03`):** Owner confirmed **no fixed deadline / self-paced workflow** (`AGENT_RULES.md` §3.4 entry gate satisfied and recorded in `PROJECT_BRIEF.md`).
+2. **Engine, Platform, and Deliverable Risk Gate (`FIN-01`, `FIN-04`, `FIN-05`):** Owner approved proceeding with **Three.js + vanilla JavaScript ES modules + HTML/CSS + Vite** targeting Desktop Chrome Stable (`1366×768` and `1920×1080`), delivering a playable build, source code, `GAME_DESIGN_DOCUMENT.md`, and verification documentation while explicitly accepting the unverified Module 07 engine/platform risk.
+3. **Course Rubric Watch Items (`GCA-06` Level Progression & `H05-BAL` Difficulty Options):** Owner approved implementing the primary Countryside-to-Town point-to-point race in **Phase 6** and adding **3 linked progressive stages** (`Stage 1: Countryside Sprint` → `Stage 2: Town Approach` → `Stage 3: Full Horizon Run`) plus **3 pre-race AI difficulty presets** (`Casual / Standard / Challenger`) in **Phase 7** to comprehensively protect `Handout 05` Balance and `Handout 06` Level Structure criteria.
+
+### 2. Files Created or Updated in Phase 1
+- Created `GAME_DESIGN_DOCUMENT.md` — Complete course-aligned Game Design Document using STI `IT2012` terminology (`Handouts 01–06`, `[PDF PAGE 1]`–`[PDF PAGE 3]`), covering all 6 items of the 60-point Game Concept Activity (`06 Task Performance 1 - ARG`, `[PDF PAGE 4]`) with explicit provenance tags, detailing the 3 linked stages across the Countryside + Small-Town world, the Single Unified Low-End-Compatible Graphics Profile, canonical road architecture (`ROAD_DATA_SPEC.md`), vehicle wrapper (`CarPhysicsRoot -> CarVisualRoot -> ProceduralCar`), arcade handling & forgiving boundary slide, 2 AI rivals with 3 difficulty presets, non-required cut order, risk register, and phase schedule.
+- Updated `PROJECT_BRIEF.md` — Recorded owner deadline confirmation, engine/platform risk decision, and Phase 1 MVP scope alignment (promoting 3-stage progression and 3 AI difficulty presets into Phase 7 MVP).
+- Updated `REQUIREMENT_TRACEABILITY.md` — Updated `FIN-01`–`FIN-07`, `GCA-01`–`GCA-06`, `H05-BAL`, `CUT-06`, `CHK-01`, and `CHK-03` to reflect the resolved Phase 1 gates and verified zero course-required items in the cut order.
+- Updated `DEVELOPMENT_LOG.md` — Appended this Phase 1 record.
+
+### 3. Next Action (Phase 1 Pass Gate → Phase 2)
+Per `PHASE_PROMPTS.md` Phase 1 (*"Present schedule, risk, and proposed scope to the owner. Do not proceed to implementation until written scope approval"*), `GAME_DESIGN_DOCUMENT.md` and the aligned MVP scope are now presented to the owner. Once the owner approves the GDD and locks the MVP scope, proceed to **Phase 2 (Stylized procedural fallback car, free asset research, and model wrapper)**.
+
+
+---
+
+## Phase 2 — Stylized Procedural Fallback Car, Free Asset Register, and Model Wrapper (`2026-11-22`)
+
+### 1. Objective
+Execute Phase 2 per `PHASE_PROMPTS.md`, `AGENT_RULES.md` §2 & §5, and `PROJECT_BRIEF.md` §5.2, §7 & §10:
+- Record owner approval of Phase 1 GDD and MVP scope lock in `PROJECT_BRIEF.md`.
+- Create `ASSET_CREDITS.md` with verified licenses, attribution records, and the `CarVisualRoot` normalization metadata registry.
+- Build the canonical stylized multi-part procedural Three.js sports car fallback (`src/vehicle/ProceduralCar.js`) inside the mandatory `CarPhysicsRoot -> CarVisualRoot -> ProceduralCar` wrapper (`src/vehicle/CarModelWrapper.js`).
+- Verify `-Z` forward orientation, `+Y` world up, `4.50 m × 1.90 m × 1.38 m` dimensions, `minY = 0.000 m` ground contact, 4 rotating/steering 5-spoke wheels, suspension pitch/roll tilt, brake taillight emissive glow, dual nitro exhaust flame cones, under-car contact shadow quad, and isolated `CarVisualRoot` normalization for imported GLBs.
+
+### 2. Files Created or Updated
+- Created `ASSET_CREDITS.md` — Active asset register (`AST-CAR-01`, `AST-SHD-01`, `AST-WRAP-01`), `CarVisualRoot` normalization metadata registry, and pre-cleared CC0 free-asset rules.
+- Created `src/vehicle/ProceduralCar.js` — Multi-part stylized Three.js sports car fallback (`createProceduralCar`) with 3 livery presets (`Apex GT` player crimson/white, `Azure Pulse` AI 1 blue/cyan, `Solar Vanguard` AI 2 amber/graphite), extruded aerodynamic wedge lower body, wide front/rear fender arches, tinted cockpit canopy & roof scoop, carbon front splitter & rear diffuser, LED headlights, emissive brake taillight bar, elevated GT spoiler wing, twin exhaust pipes with pooled nitro flame cones, 4 independent 5-spoke wheel assemblies (`FrontLeftWheelSteer -> WheelSpinLeft`, etc.), and a `128×256` radial-gradient under-car contact shadow quad at `Y = 0.015 m`.
+- Created `src/vehicle/CarModelWrapper.js` — Canonical `CarPhysicsRoot -> CarVisualRoot -> Model` wrapper (`createCarVehicleWrapper`, `normalizeModelInsideVisualRoot`, `setVisualDynamics`, `advanceWheelSpin`, `measureBounds`).
+- Created `package.json`, `vite.config.js`, `index.html`, and `src/main.js` — Isolated Phase 2 vehicle & wrapper inspection scene running on Vite (`http://localhost:5173/`).
+- Updated `PROJECT_BRIEF.md` and `REQUIREMENT_TRACEABILITY.md` (`MVP-04`).
+
+### 3. Tests & Verification Executed
+1. **Canonical Bounds & Hierarchy Verification (Node.js):**
+   - `player`, `rival01`, and `rival02` wrappers measured at rest:
+     - `hierarchyPath`: `"CarPhysicsRoot -> CarVisualRoot -> ProceduralCar"`
+     - `forwardAxis`: `"-Z (0, 0, -1)"`, `upAxis`: `"+Y (0, 1, 0)"`
+     - `lengthMeters`: `4.50` (`minZ = -2.25`, `maxZ = +2.25`)
+     - `widthMeters`: `1.90` (`minX = -0.95`, `maxX = +0.95`)
+     - `heightMeters`: `1.38` (`minY = 0.000`, `maxY = +1.380` — exact ground contact)
+     - `centerX`: `0.000`, `centerZ`: `0.000` (centered laterally and halfway between front axle `Z = -1.36 m` and rear axle `Z = +1.36 m`).
+2. **Dynamic Animation & Imported-Model Normalization Check:**
+   - Verified `setVisualDynamics` and `advanceWheelSpin(10)` rotate all 4 wheel spin hubs (`wheelSpinRad = -28.571 rad`), steer front wheel pivots, tilt `chassisTiltGroup` in roll/pitch while keeping wheels and contact shadow grounded, boost taillight emissive intensity (`0.75 -> 3.20`), and toggle nitro flame cones.
+   - Verified `normalizeModelInsideVisualRoot` with an off-center centimeter-scale mock GLB (`450 × 140 × 190` facing `+X` at offset `(120, 90, -40)`): normalized strictly inside `CarVisualRoot` to `1.90 m × 1.40 m × 4.50 m`, `minY = 0.000 m`, centered at `(0, 0)`, while `CarPhysicsRoot` remained at `[0, 0, 0]` position, `[0, 0, 0]` rotation, and `[1, 1, 1]` scale.
+   - *Bug caught & fixed during Phase 2 test:* Fixed a double-scale bug in `CarModelWrapper.js` where `scaleFactor` was applied on both `carVisualRoot` and `normalizeModelInsideVisualRoot` when `importedModel` was passed.
+3. **Production Build & Dev Server:**
+   - `npm run build` (`vite build`) succeeded cleanly in `1.18 s` (`dist/index.html` + `dist/assets/index-*.js`) with zero errors.
+   - Started Vite dev server at `http://localhost:5173/`.
+   - *Browser Webview Note:* Attempted automated screenshot capture via the `browser` subagent, which reported `no active webview browser windows connected to Language Server`. The dev server remains running at `http://localhost:5173/` for interactive visual inspection (or once the Antigravity browser pane is opened via `/browser`).
+
+### 4. Next Action (Phase 3)
+Proceed to **Phase 3 — Three.js foundation, single unified graphics profile, and `?debug` tools** upon owner instruction (and re-run the `browser` subagent check once an active webview browser window is connected).
+
+
+---
+
+## Phase 3 — Three.js Foundation, Single Unified Graphics Profile, and `?debug` Tools (`2026-11-22`)
+
+### 1. Objective
+Execute Phase 3 per `PHASE_PROMPTS.md`, `AGENT_RULES.md` §6 & §9, and `PROJECT_BRIEF.md` §8, §9 & §10:
+- Implement the Single Unified Low-End-Compatible Graphics Profile (`src/core/GraphicsProfile.js`): pixel ratio cap `Math.min(window.devicePixelRatio, 1.5)`, daytime hemisphere + single directional sunlight (`1024×1024` shadow map following the player vehicle), horizon-matched distance fog (`THREE.Fog`), responsive resize handling (`1366×768` and `1920×1080`), and a zero-allocation fixed/bounded update loop (`1/60 s` fixed step, `50 ms` max delta clamp on tab resume).
+- Implement the keyboard input manager (`src/core/InputManager.js`) with pause/menu focus blocking and automatic key-release on blur/visibility change.
+- Implement the basic daytime test floor and reference corridor (`src/world/BasicTestFloor.js`) with anti-Z-fighting raised asphalt (`+0.03 m`), sloped gravel shoulders (`-0.02 m` outer tuck), batched `InstancedMesh` centerline dashes (`+0.038 m`), and reference route/checkpoint/AI-waypoint hooks.
+- Implement the development-only `?debug` overlay and 3D visualization tools (`src/debug/DebugTools.js`) gated behind Vite's compile-time `import.meta.env.DEV` check so the production build (`vite build`) strips all debug code completely even when `?debug` is present in the URL.
+
+### 2. Files Created or Updated
+- Created `src/core/GraphicsProfile.js` — `UNIFIED_GRAPHICS_PROFILE`, `createUnifiedRenderer`, `createDaytimeSceneAndLights`, `updateDirectionalShadowFollow`, `attachViewportResizeHandler`, and `createBoundedLoop`.
+- Created `src/core/InputManager.js` — `createInputManager` (`WASD`/Arrow keys, `Space` handbrake, `Shift` nitro, `R` reset, `Esc`/`P` pause, `M` mute; blocks driving input when paused or when UI controls have focus).
+- Created `src/world/BasicTestFloor.js` — `createBasicTestFloor` generating a `199.78 m` (`134` samples at `1.5 m` spacing) anti-Z-fighting test road corridor, 4 reference checkpoints, and 67 AI waypoint pairs.
+- Created `src/debug/DebugTools.js` — `createDebugTools` providing live rolling FPS, average & 95th-percentile frame time (`p95 ms`), draw calls (`<=150` target / `200` cap), active triangles, speed (`km/h` and `m/s`), road segment/sample index, lateral offset, route progress `%`, AI rival state hooks, 4 toggleable 3D overlay layers (`Centerline & Samples`, `Edges & Collision`, `Checkpoints`, `AI Waypoints`), and one-click safe teleport controls (`Teleport: Start`, `CP 0..3`).
+- Updated `index.html`, `src/main.js`, `vite.config.js`, and `REQUIREMENT_TRACEABILITY.md` (`MVP-02`, `MVP-11`).
+
+### 3. Tests & Verification Executed
+1. **Production Build & Compile-Time `?debug` Exclusion Audit:**
+   - Ran `npm run build` (`vite build`): succeeded in `1.06 s` with zero errors and zero warnings (`dist/index.html` `3.61 kB`, `dist/assets/index-*.js` `25.00 kB`, `dist/assets/three-*.js` `500.52 kB`).
+   - Audited `dist/assets/*.js` for debug symbols (`horizon-debug-overlay`, `?DEBUG TELEMETRY`, `__HORIZON_DEBUG_TELEMETRY__`, `HorizonDebug3DOverlayGroup`): **all returned `False` (0 occurrences)**. Vite's compile-time `if (import.meta.env.DEV)` guard completely dead-code-eliminated `src/debug/DebugTools.js` from the production bundle.
+2. **Module & Contract Verification:**
+   - Verified `UNIFIED_GRAPHICS_PROFILE` parameters (`maxPixelRatio: 1.5`, `targetDrawCalls: 150`, `hardCapDrawCalls: 200`, `maxDirectionalShadowMapSize: 1024`, `maxDeltaSeconds: 0.05`, `fixedStepSeconds: 1/60`).
+   - Verified `createBasicTestFloor()` generates `134` uniform samples (`199.78 m`), `4` perpendicular checkpoints, and `67` AI waypoint pairs.
+   - Verified `createInputManager()` properly blocks driving input when `setBlocked(true)` is active or when UI controls hold focus.
+
+### 4. Next Action (Phase 4)
+Proceed to **Phase 4 — Arcade vehicle prototype, "juice", and forgiving boundary physics** upon owner instruction.
+
+
+---
+
+## Phase 4 — Arcade Vehicle Prototype, "Juice", and Forgiving Boundary Physics (`2026-11-22`)
+
+### 1. Objective
+Execute Phase 4 per `PHASE_PROMPTS.md`, `AGENT_RULES.md` §3.7 & §5, `PROJECT_BRIEF.md` §2.3 & §10, and `ROAD_DATA_SPEC.md` §4.3:
+- Implement responsive arcade vehicle dynamics (`src/vehicle/ArcadeVehicleController.js`) using `CarPhysicsRoot -> CarVisualRoot -> ProceduralCar`: acceleration, service braking, complete stop, reverse gear (`D / R`), speed-sensitive steering, predictable lateral tire grip/slip, handbrake turn drift initiation (`Space`), nitro boost (`Shift`), and safe track reset (`R`).
+- Implement visual driving feedback ("juice") on `CarVisualRoot`: dynamic chassis roll during cornering, pitch during braking/acceleration, continuous 4-wheel rolling spin, front-wheel steering yaw, taillight brake emissive glow, and nitro exhaust flame cones.
+- Implement forgiving boundary slide collision on the test track (`ROAD_DATA_SPEC.md` §4.3): clamp lateral position inside `±(widthMeters / 2 + boundaryOffsetMeters - carHalfWidthMeters)`, project velocity onto the boundary tangent with light angle-proportional friction, apply a gentle inward normal nudge, and softly align heading toward the road tangent so scraping a barrier never dead-stops or snags the vehicle.
+- Implement the spring-damped third-person chase camera (`src/vehicle/ChaseCameraController.js`) with dynamic speed and nitro FOV expansion (`60° -> 74°`), cornering apex look-ahead offset, drift velocity blending, and ground-clearance floor clamp.
+
+### 2. Files Created or Updated
+- Created `src/vehicle/ArcadeVehicleController.js` — `DEFAULT_VEHICLE_CONFIG` and `createArcadeVehicleController` (zero per-frame heap allocations).
+- Created `src/vehicle/ChaseCameraController.js` — `createChaseCameraController` (zero per-frame heap allocations).
+- Updated `src/world/BasicTestFloor.js` — Extended curved S-bend test track (`~265 m`, `178` samples) and added batched `THREE.InstancedMesh` roadside guardrails & posts aligned with the `±5.75 m` boundary offset (`±4.80 m` car center clamp).
+- Updated `index.html` and `src/main.js` — Integrated `ArcadeVehicleController`, `ChaseCameraController`, live speed/gear/handling-state/nitro HUD, and pause overlay (`Esc` / `P`) that blocks driving input when paused or when UI buttons hold focus.
+- Updated `REQUIREMENT_TRACEABILITY.md` (`MVP-05`, `MVP-06`).
+
+### 3. Tests & Verification Executed
+1. **Acceleration, Nitro Boost FOV, Service Brake to Stop, and Reverse Gear Test:**
+   - Reached `153.0 km/h` (`42.5 m/s`) under nitro boost with chase camera FOV expanding from `60.0°` to `74.0°` and chassis squat pitch `+0.0200 rad`.
+   - Service braking brought the car to a full stop (`reachedZero: true`, `0.00 m/s`), then engaged Reverse gear (`gear: "R"`) and accelerated backward to `-12.0 m/s` (`-43.2 km/h`).
+2. **Speed-Sensitive Steering & Handbrake Drift Test:**
+   - Verified low-speed steering angle (`0.416 rad`) tapers smoothly to `0.200 rad` at high speed.
+   - Verified holding `handbrake: true` while cornering initiates controlled drift (`isDrifting: true`, `slipAngleRad: -0.103 rad`) and chassis cornering roll (`rollAngleRad: 0.0736 rad` / `~4.2°`).
+3. **Forgiving Boundary Slide & Safe Reset (`R`) Test:**
+   - Drove into both left and right guardrail barriers at moderate angles: lateral offset clamped strictly at `±4.80 m` while retaining forward slide speed (`58.5 km/h` on left wall entry, `120.6 km/h` along right wall) with zero snagging or dead-stop.
+   - Verified `resetToCurrentSample()` (`R` key) immediately resets lateral offset to `0.000 m` and speed to `0.0 m/s` aligned with the forward tangent.
+4. **Three Consecutive Full Test Drives:**
+   - Executed 3 consecutive full drives along the curved S-bend test track: all 3 completed cleanly (`progressPct: 96.1%`, `durationSec: 8.33 s`, `maxSpeedKmh: 153.0 km/h`, minimum camera height `minCamY: 2.33 m` with zero clipping or oscillation).
+5. **Production Build Check:**
+   - `npm run build` (`vite build`) passed in `1.18 s` with zero errors and zero warnings.
+
+### 4. Next Action (Phase 5)
+Proceed to **Phase 5 — Canonical road system and Countryside + Small-Town MVP world** upon owner instruction.
+
+
+---
+
+## Phase 5 — Canonical Road System and Countryside + Small-Town MVP World (`2026-11-22`)
+
+### 1. Objective
+Execute Phase 5 per `PHASE_PROMPTS.md`, `ROAD_DATA_SPEC.md`, `AGENT_RULES.md` §3.7, §4 & §9, and `PROJECT_BRIEF.md` §2.1, §6 & §10:
+- Implement `ROAD_DATA_SPEC.md` as the single source of truth: `RoadDefinition` splines + width (`src/road/RoadDefinitions.js`) and the shared `roadSampler` service (`src/road/RoadSampler.js`) outputting `{ index, u, position, tangent, right, up, distanceMeters, curvature, widthMeters, shoulderWidthMeters, boundaryOffsetMeters, districtId, roadId }` with version-keyed caching and multi-leg `RouteDefinition` composition.
+- Generate the road mesh with anti-Z-fighting shoulder/curb skirts, lane markings, sliding collision boundaries, roadside `THREE.InstancedMesh` prop transforms, route samples, AI waypoints (`3.0 m` spacing, lateral lane targets `±2.1 m`), perpendicular checkpoint gates, race progress projection, and `?debug` overlays from the exact same shared samples (`src/world/HorizonWorldBuilder.js`).
+- Build the connected **Countryside** (rolling hills, open fields, tree clusters, wooden fences, guardrails, curve warning chevrons, sweeping curves) transitioning seamlessly into the **Small Town** (raised concrete curbs/sidewalks, houses, colorful shops with awnings, streetlights, tighter corners, Town Square Finish Plaza) within the `<= 150` draw-call target (`200` hard cap).
+
+### 2. Files Created or Updated
+- Created `src/road/RoadDefinitions.js` — Defines `countryside-main-01` (`"countryside"`), `town-approach-01` (`"countryside"` → `"small-town"` transition), and `town-main-01` (`"small-town"`), plus `HORIZON_ROUTES` (`countryside-to-town-sprint` full `721.93 m` run, `stage-1-countryside-sprint` `450.54 m`, and `stage-2-town-approach` `439.46 m`).
+- Created `src/road/RoadSampler.js` — `roadSampler.sample()`, `roadSampler.composeRoute()`, `roadSampler.interpolateSampleAtDistance()`, and `roadSampler.invalidate()`. Enforces right-handed frame, uniform arc-length spacing (`1.5 m`), signed horizontal curvature estimation, seam connection tolerance (`<= 0.05 m`), and seam tangent alignment (`dot(t1, t2) >= 0.98`).
+- Created `src/world/HorizonWorldBuilder.js` — `createHorizonWorldBuilder` generating anti-Z-fighting asphalt (`+0.032 m`), sloped countryside gravel shoulders (`-0.035 m` outer tuck), raised small-town curbs/sidewalks (`+0.145 m` top, `-0.035 m` outer tuck), white edge lines, batched `InstancedMesh` centerline dashes, guardrails, curve chevrons, wooden fences, rolling hills, tree trunks/crowns, town houses/roofs/shop awnings, streetlights, and perpendicular checkpoint gate arches.
+- Created `src/world/WorldDisposal.js` — Recursive GPU geometry/material/texture disposal helper (`disposeHierarchy`) for leak-free single-source world rebuilds.
+- Updated `src/vehicle/ProceduralCar.js` — Merged same-material static sub-geometries (`mergeSameMaterialGeometries`) so each procedural sports car uses only `16` draw calls instead of `64` while keeping exact `4.50 m × 1.90 m × 1.38 m` bounds (`minY = 0.000 m`) and full wheel spin/steer, chassis tilt, brake glow, and nitro flare animations.
+- Updated `src/vehicle/ArcadeVehicleController.js`, `src/debug/DebugTools.js`, `index.html`, `src/main.js`, and `REQUIREMENT_TRACEABILITY.md` (`MVP-01`, `MVP-02`, `MVP-03`).
+
+### 3. Tests & Verification Executed
+1. **Alignment, Right-Handed Frame & Seam Continuity Verification:**
+   - Full route (`countryside-to-town-sprint`): `482` samples, `721.93 m` total length, `monotonicOk: true`, `minRightDot: 0.99571` (zero frame flips), `maxMeshEdgeErrorMeters: 0.00003 m` (`0.03 mm` agreement between `sample.position ± sample.right * (width/2)` and actual asphalt mesh vertices).
+   - Junction 1 (`countryside-main-01` → `town-approach-01`): `gapMeters: 0.00000 m`, `tangentDot: 1.00000`.
+   - Junction 2 (`town-approach-01` → `town-main-01`): `gapMeters: 0.00000 m`, `tangentDot: 1.00000`.
+2. **Single-Source Live Regeneration Test (`ROAD_DATA_SPEC.md` §8.2):**
+   - Modified control point `#3` of `countryside-main-01` (`x: 10 -> 18`), incremented `version`, and rebuilt: sample `#50` X shifted `2.024 m -> 4.194 m`, rebuilt asphalt mesh center X at sample `#50` matched `4.194 m` (`rebuiltAligned: true`), and Checkpoint `#1` X updated automatically (`20.645 m -> 25.280 m`).
+3. **Draw-Call & Instance Budget Verification (`AGENT_RULES.md` §9.1):**
+   - Total draw-call meshes across the entire world + all 7 checkpoint arches + Player car + 2 AI rival cars: **`94` draw calls** (well below the `<= 150` target and `200` hard cap).
+   - Total repeated-prop instances across all `THREE.InstancedMesh` batches: **`1,904` instances** (well below the `<= 2,500` limit).
+4. **Three Complete Drives from Countryside to Small Town Square:**
+   - Executed 3 complete drives from the Countryside starting grid across all 3 road legs into Small Town Square: all 3 completed cleanly (`progressPct: 97.1%`, `distanceMeters: 700.6 m`, `durationSec: 25.68 s`, `visitedCountryside: true`, `visitedSmallTown: true`, `roadsTraversed: ["countryside-main-01", "town-approach-01", "town-main-01"]`) with zero gaps, seam walls, or Z-fighting.
+5. **Production Build Check:**
+   - `npm run build` (`vite build`) succeeded in `1.31 s` with zero errors and zero warnings.
+
+### 4. Next Action (Phase 6)
+Proceed to **Phase 6 — First point-to-point race, nitro, checkpoints, and competitive AI** upon owner instruction.
+
+
+---
+
+## Phase 6 — First Point-to-Point Race, Nitro, Checkpoints, and Competitive AI (`2026-11-22`)
+
+### 1. Objective
+Execute Phase 6 per `PHASE_PROMPTS.md`, `PROJECT_BRIEF.md` §9.4 & §10, `AGENT_RULES.md` §8, and `ROAD_DATA_SPEC.md` §4.5–4.7:
+- Implement the Countryside-to-Town point-to-point sprint event (`countryside-to-town-sprint`, `721.93 m`, 7 perpendicular checkpoint gates `0..6`) with a `3-2-1-GO!` pre-race countdown, elapsed race timer, sequential ordered checkpoint validation, anti-shortcut finish lock, live race rankings (`1st / 3`, `2nd / 3`, `3rd / 3`), floating 3D next-checkpoint guidance beacon, wrong-way warning banner, and finish results screen (`src/race/RaceSessionController.js`).
+- Implement deterministic seeded PRNG (`src/race/SeededRandom.js`, default seed `424242`) and two competitive AI rivals (`src/race/AiRivalController.js`: `Azure Pulse` left lane `-2.1 m`, `Solar Vanguard` right lane `+2.1 m`) with curvature look-ahead corner braking, lateral lane offsets, car-to-car avoidance/overtaking, soft car-to-car physical separation, and stuck detection/recovery.
+
+### 2. Files Created or Updated
+- Created `src/race/SeededRandom.js` — Mulberry32 deterministic PRNG (`DEFAULT_RACE_SEED = 424242`, `createSeededRandom`).
+- Created `src/race/AiRivalController.js` — `AI_DIFFICULTY_PRESETS` (`casual`, `standard`, `challenger`) and `createAiRivalController`.
+- Created `src/race/RaceSessionController.js` — `createRaceSessionController` managing countdown, ordered checkpoints, anti-shortcut validation, live rankings, soft car-to-car separation, next-gate beacon, and results snapshot.
+- Updated `index.html`, `src/main.js`, and `REQUIREMENT_TRACEABILITY.md` (`GCA-01`–`GCA-05`, `MVP-07`–`MVP-09`).
+
+### 3. Bugs Caught & Fixed During Phase 6 Verification
+- **Countdown & Post-Finish Reverse-Gear Bug:** During initial test run #1, passing `brake: 1` while stationary during the `3-2-1` countdown (and after finishing) triggered `ArcadeVehicleController`'s `0.08 s` reverse-gear timer. Fixed by holding stationary vehicles with `{ throttle: 0, brake: 0, handbrake: true }` during `COUNTDOWN` and post-finish braking so vehicles remain strictly at `0.000 m/s` during countdown and coast to a clean stop in the finish plaza without reversing.
+
+### 4. Tests & Verification Executed
+1. **`3-2-1-GO!` Countdown Freeze & Release Verification:**
+   - Verified `lockedDuringCountdown: true` (`speedMps === 0` for all 3 vehicles during `3..2..1`) and `releasedAfterGo: true` (`raceState === "RACING"`, vehicles launch at `0.0 s`).
+2. **Sequential Checkpoint Order & Anti-Shortcut Finish Verification:**
+   - Teleported player directly to `689.0 m` (6 m before the Finish Gate at `695.0 m`) without passing Checkpoints `0..5`, and drove across the Finish Gate to `697.8 m`:
+   - Verified `passedCheckpointsCount: 0`, `hasFinished: false`, `shortcutRejected: true`.
+3. **Three Consecutive Full Repeatable AI Races (Fixed Seed `424242`):**
+   - Executed 3 consecutive full races (`Run 1`, `Run 2`, `Run 3`) from reset with seed `424242`:
+     - All 3 races completed cleanly (`allThreeFinished: true` in all 3 runs).
+     - Both AI rivals braked for high-curvature bends (`r1CornerBraked: true`, `r2CornerBraked: true`) and maintained distinct lateral lane offsets (`-2.1 m` and `+2.1 m`).
+     - Zero AI vehicles got stuck (`r1Recoveries: 0`, `r2Recoveries: 0`, `maxStuckSec: 0.13 s` across all 3 runs).
+     - Identical deterministic finish standings across all 3 runs:
+       - `1st`: `Apex GT (You)` — `24.750 s` (`7 / 7` checkpoints)
+       - `2nd`: `Azure Pulse (AI 1)` — `33.617 s` (`7 / 7` checkpoints)
+       - `3rd`: `Solar Vanguard (AI 2)` — `33.817 s` (`7 / 7` checkpoints)
+4. **Production Build Check:**
+   - `npm run build` (`vite build`) passed in `851 ms` with zero errors and zero warnings.
+
+### 5. Next Action (Phase 7)
+Proceed to **Phase 7 — Polished UI/HUD, Web Audio cues, and permitted progression/stretch** upon owner instruction.
+
+
+---
+
+## Phase 7 — Polished UI/HUD, Web Audio Cues, and Permitted Progression (`2026-11-22`)
+
+### 1. Objective
+Execute Phase 7 per `PHASE_PROMPTS.md`, `PROJECT_BRIEF.md` §3, §4 & §10, and `GAME_DESIGN_DOCUMENT.md` §2.5, §2.6 & §5:
+- Complete the Title & Stage/Difficulty Selection Screen, polished live Race HUD (speedometer, gear, live rank, 3-racer horizontal route progress track, checkpoint counter + next-gate distance, elapsed race timer, nitro gauge, district badge, `3-2-1-GO!` countdown banner, wrong-way warning, checkpoint toast), Pause menu, Controls Guide modal, and Finish/Results screen with `Next Stage` progression.
+- Ensure every visible button works and menu focus / active modal overlays block driving input.
+- Implement lightweight procedural Web Audio API sound effects (`src/ui/WebAudioManager.js`: continuous RPM engine hum, tire slip/wall-slide scrub, nitro turbine whoosh, countdown beeps, checkpoint chimes, and finish fanfare) with mute toggle (`M` key and UI buttons).
+- Implement the 3 linked progressive point-to-point stages (`src/race/StageProgressionManager.js`: `Stage 1: Countryside Sprint` → `Stage 2: Town Approach` → `Stage 3: Full Horizon Run`) and 3 AI difficulty presets (`Casual / Standard / Challenger`).
+
+### 2. Files Created or Updated
+- Created `src/ui/WebAudioManager.js` — Procedural Web Audio API sound synthesizer (`createWebAudioManager`).
+- Created `src/race/StageProgressionManager.js` — `STAGE_ORDER` and `createStageProgressionManager` managing sequential stage unlocking, personal best time/rank persistence, and AI difficulty preset selection.
+- Updated `ASSET_CREDITS.md` — Logged `AST-WLD-01` (canonical spline world geometry) and `AST-AUD-01` (procedural Web Audio synthesizer).
+- Updated `index.html`, `src/main.js`, and `REQUIREMENT_TRACEABILITY.md` (`GCA-04`, `GCA-06`, `MVP-10`).
+
+### 3. Tests & Verification Executed
+1. **Procedural Web Audio Synthesizer & Mute Toggle Verification:**
+   - Verified `playCountdownBeep(3)`, `playCountdownBeep(0)`, `playCheckpointChime(1, false)`, `playFinishFanfare(true)`, `updateContinuousAudio(...)`, and `toggleMute()` (`mutedAfterToggle: true`, `unmutedAfterToggle: false`) execute with zero errors.
+2. **End-to-End 3-Stage Progression & Sequential Unlocking Verification:**
+   - Verified initial state: `Stage 1` unlocked (`true`), `Stage 2` locked (`false`), `Stage 3` locked (`false`); selecting locked `Stage 2` returns `false`.
+   - Verified finishing `Stage 1` in `2nd` place (competitive loss per Handout 05) does NOT unlock `Stage 2` (`newlyUnlocked: null`, `stage2Unlocked: false`).
+   - Executed full point-to-point race runs across all 3 linked stages in order (`seed = 424242`):
+     - **Stage 1 (`stage-1-countryside-sprint`, `450.54 m`, 5 CPs):** Finished `1st` in `15.317 s` (`5 / 5` CPs) → unlocked **`stage-2-town-approach`**.
+     - **Stage 2 (`stage-2-town-approach`, `439.46 m`, 5 CPs):** Finished `1st` in `15.017 s` (`5 / 5` CPs) → unlocked **`countryside-to-town-sprint`**.
+     - **Stage 3 (`countryside-to-town-sprint`, `721.93 m`, 7 CPs):** Finished `1st` in `24.750 s` (`7 / 7` CPs) → `allStagesClearedAtEnd: true`.
+3. **Production Build Check:**
+   - `npm run build` (`vite build`) passed in `908 ms` with zero errors and zero warnings.
+
+### 4. Next Action (Phase 8)
+Proceed to **Phase 8 — Final verification and handoff** upon owner instruction.
+
+
+---
+
+## Phase 8 — Final Verification and Handoff (`2026-11-22`)
+
+### 1. Objective
+Execute Phase 8 per `PHASE_PROMPTS.md`, `PROJECT_BRIEF.md` §9, §10, §11 & §13, and `AGENT_RULES.md` §6, §7, §8 & §9:
+- Query real hardware, OS, GPU, RAM, and installed Chrome version on `TEST-PC-01` without inventing specifications.
+- Run clean production build (`npm run build`), production `?debug` exclusion audit on `dist/`, 60-second (`3,600` frames) simulation and frustum draw-call benchmark at both `1366×768` and `1920×1080`, 3-race repeatable AI acceptance test (`seed = 424242`), asset-license audit, and full course-compliance traceability verification.
+- Create `TEST_REPORT.md` and finalize `README.md`, `ASSET_CREDITS.md`, `REQUIREMENT_TRACEABILITY.md`, and `DEVELOPMENT_LOG.md`.
+
+### 2. Measured Hardware & Environment on `TEST-PC-01`
+- **Manufacturer / Model:** `ASUS` / `System Product Name`
+- **CPU:** `AMD Ryzen 5 5600X 6-Core Processor` (`6` cores / `12` logical processors)
+- **GPU:** `AMD Radeon RX 6600` (Driver `32.0.21045.29003`)
+- **RAM:** `15.89 GB` (`16 GB` physical)
+- **OS:** `Microsoft Windows 11 Enterprise` (`10.0.26200`, Build `26200`)
+- **Installed Chrome:** `Google Chrome 157.0.8103.80`
+
+### 3. Final Verification & Benchmark Results
+1. **Production Build & `?debug` Exclusion Audit (`TST-01`, `TST-02`):**
+   - `npm run build` (`vite build`) succeeded in `1.00 s` with zero errors and zero warnings (`dist/index.html` `21.39 kB`, `dist/assets/index-*.js` `77.13 kB`, `dist/assets/three-*.js` `501.73 kB`).
+   - Audited `dist/assets/index-*.js` for all debug symbols (`horizon-debug-overlay`, `?DEBUG TELEMETRY`, `__HORIZON_DEBUG_TELEMETRY__`, `HorizonDebug3DOverlayGroup`): **all returned `false` (`0` occurrences)**.
+2. **60-Second Performance & Render Budget Benchmark (`1366×768` and `1920×1080`):**
+   - **Active View Draw Calls:** `48` average / `82` maximum (`89` total scene objects; well within `<= 150` target / `200` hard cap).
+   - **Total Scene Triangles:** `42,764` triangles.
+   - **Total Repeated Prop Instances:** `1,904` instances (`<= 2,500` limit).
+   - **60s Loop CPU Step Time (`1366×768`, 3,600 frames):** `0.0347 ms` avg / `0.0615 ms` p95 / `0.1038 ms` p99.
+   - **60s Loop CPU Step Time (`1920×1080`, 3,600 frames):** `0.0293 ms` avg / `0.0441 ms` p95 / `0.0590 ms` p99.
+3. **3-Race Repeatable AI Acceptance Test (`seed = 424242`):**
+   - All 3 consecutive full races completed cleanly (`allThreeFinished: true`, `7 / 7` checkpoints in order, `0` stuck vehicles):
+     - `1st`: `Apex GT (You)` — `24.750 s`
+     - `2nd`: `Azure Pulse (AI 1)` — `33.617 s`
+     - `3rd`: `Solar Vanguard (AI 2)` — `33.817 s`
+
+### 4. Files Created or Finalized in Phase 8
+- Created `TEST_REPORT.md` — Complete `TEST-PC-01` hardware specifications, 60-second benchmark at `1366×768` and `1920×1080`, 3-race repeatable AI test table, and 10-case functional verification matrix (`TST-01`–`TST-10`).
+- Updated `README.md` — Full setup, run, build, controls, 3-stage progression overview, and architecture index.
+- Updated `REQUIREMENT_TRACEABILITY.md` — Linked all verified items to `TEST_REPORT.md` with `PASS` status.
+- Updated `DEVELOPMENT_LOG.md` — Appended this Phase 8 completion record.
