@@ -1,0 +1,69 @@
+import * as THREE from 'three';
+
+/**
+ * Precomputes an apex-clipping racing line (lateral offset + target corner speed)
+ * for every sample on a `sampledTrack`.
+ */
+export function buildRacingLine(sampledTrack) {
+  const samples = sampledTrack.samples;
+  const N = samples.length;
+  const isLoop = sampledTrack.isLoop;
+
+  const lateralOffsets = new Float32Array(N);
+  const targetSpeedsMps = new Float32Array(N);
+
+  // 1. Raw ideal offset: pull toward the inside apex of turns, swing slightly wide before/after
+  const rawOff = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const s = samples[i];
+    const maxOffset = Math.max(1.5, s.widthMeters * 0.34);
+    // curvature > 0 => left turn => inside is -right; curvature < 0 => right turn => inside is +right
+    const desired = THREE.MathUtils.clamp(-s.curvature * 240, -1, 1) * maxOffset;
+    rawOff[i] = desired;
+  }
+
+  // Smooth lateral offset with a 9-tap Gaussian-like pass so AI transitions smoothly
+  for (let pass = 0; pass < 3; pass++) {
+    const src = pass === 0 ? rawOff : lateralOffsets.slice();
+    for (let i = 0; i < N; i++) {
+      let sum = 0;
+      let wSum = 0;
+      for (let k = -4; k <= 4; k++) {
+        const idx = isLoop ? (i + k + N) % N : THREE.MathUtils.clamp(i + k, 0, N - 1);
+        const w = 5 - Math.abs(k);
+        sum += src[idx] * w;
+        wSum += w;
+      }
+      lateralOffsets[i] = sum / wSum;
+    }
+  }
+
+  // 2. Curvature-based safe cornering speed + backward braking propagation
+  for (let i = 0; i < N; i++) {
+    const absCurv = Math.abs(samples[i].curvature);
+    // v = sqrt(a_lat / k), with arcade lateral grip ~18 m/s^2
+    const safeCorner = absCurv > 0.002 ? Math.sqrt(18.5 / absCurv) : 90.0;
+    targetSpeedsMps[i] = THREE.MathUtils.clamp(safeCorner, 22.0, 74.0);
+  }
+
+  // Propagate braking zones backward (2 passes for loops)
+  const brakeDecel = 20.0;
+  const ds = sampledTrack.spacingMeters;
+  const passes = isLoop ? 2 : 1;
+  for (let p = 0; p < passes; p++) {
+    for (let i = N - 1; i >= 0; i--) {
+      const nextIdx = isLoop ? (i + 1) % N : Math.min(N - 1, i + 1);
+      if (nextIdx === i) continue;
+      const vNext = targetSpeedsMps[nextIdx];
+      const maxAllow = Math.sqrt(vNext * vNext + 2 * brakeDecel * ds);
+      if (targetSpeedsMps[i] > maxAllow) {
+        targetSpeedsMps[i] = maxAllow;
+      }
+    }
+  }
+
+  return {
+    lateralOffsets,
+    targetSpeedsMps
+  };
+}

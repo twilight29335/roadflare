@@ -13,7 +13,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          three: ['three']
+          three: ['three'],
+          postprocessing: ['postprocessing']
         }
       }
     }

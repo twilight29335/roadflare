@@ -1,612 +1,417 @@
-import * as THREE from 'three';
-import { roadSampler } from '../road/RoadSampler.js';
-import { createSeededRandom, DEFAULT_RACE_SEED } from './SeededRandom.js';
+import { buildRacingLine } from './RacingLine.js';
+import { resolveCarCollisions } from '../physics/CollisionSystem.js';
 
 /**
- * Point-to-Point Race Session, Checkpoint Validation, Live Ranking & AI Orchestrator
- * (`PHASE_PROMPTS.md` Phase 6, `ROAD_DATA_SPEC.md` §4.6 & §4.7, `PROJECT_BRIEF.md` §9.4).
- *
- * Enforces:
- * - `3-2-1-GO!` pre-race countdown with starting grid lock
- * - Sequential ordered checkpoint validation (`orderIndex === nextRequiredCheckpointIndex`)
- *   with physical gate-crossing verification so skipping a checkpoint or teleporting to the
- *   finish gate can NEVER complete the race
- * - Live race rankings (`1st / 3`, `2nd / 3`, `3rd / 3`) sorted by
- *   `(hasFinished, finishTimeSeconds, lastPassedCheckpointIndex, routeDistanceMeters)`
- * - Deterministic fixed-seed (`424242`) AI rival execution
- * - Soft arcade car-to-car collision separation
- * - Next-checkpoint 3D beacon and HUD guidance telemetry
+ * Race Session Controller supporting:
+ * - Both multi-lap circuits (`isLoop: true`, e.g. 3 Laps) AND point-to-point sprints (`isLoop: false`)
+ * - Full 6-car staggered starting grid (Player + 5 AI Rivals)
+ * - Sequential sector checkpoints, lap timing, best-lap tracking, live 1st..6th ranking
+ * - Car-to-car collision resolution + slipstream drafting detection
  */
-
-const ORDINAL_LABELS = ['1st', '2nd', '3rd'];
-const _toGateVec = new THREE.Vector3();
-const _carFwdVec = new THREE.Vector3();
-const _sepVec = new THREE.Vector3();
-
 export function createRaceSessionController({
-  scene,
-  worldBuilder,
+  sampledTrack,
   playerCar,
-  playerVehicleController,
-  chaseCamera,
-  aiRivalControllers = [],
-  initialRoute = null,
-  onCheckpointPassed = null,
+  playerController,
+  aiRivals = [],
   onCountdownTick = null,
+  onCheckpointPassed = null,
+  onLapCompleted = null,
+  onCollision = null,
   onRaceFinished = null
 }) {
-  let composedRoute = initialRoute;
-  let currentSeed = DEFAULT_RACE_SEED;
-  let currentDifficultyKey = 'standard';
-  const rng = createSeededRandom(currentSeed);
-
-  // Floating 3D Next-Checkpoint Beacon Marker in the Scene
-  const beaconGroup = new THREE.Group();
-  beaconGroup.name = 'NextCheckpointGuidanceBeacon';
-  const beaconConeGeo = new THREE.ConeGeometry(0.95, 1.8, 4);
-  beaconConeGeo.rotateX(Math.PI); // Point downward at the active checkpoint arch
-  const beaconMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8
-  });
-  const beaconMesh = new THREE.Mesh(beaconConeGeo, beaconMat);
-  beaconGroup.add(beaconMesh);
-  scene.add(beaconGroup);
+  let track = sampledTrack;
+  let racingLine = buildRacingLine(track);
+  let difficultyId = 'pro';
 
   const sessionState = {
     raceState: 'COUNTDOWN', // 'COUNTDOWN' | 'RACING' | 'FINISHED'
     countdownSeconds: 3.0,
-    lastCountdownInteger: 4,
-    goBannerTimer: 0.0,
-    elapsedRaceSeconds: 0.0,
-    seed: currentSeed,
-    difficultyKey: currentDifficultyKey,
-    routeId: initialRoute?.routeId || 'countryside-to-town-sprint',
-    routeName: initialRoute?.routeName || 'Horizon Sprint',
-    totalCheckpoints: initialRoute?.checkpoints?.length || 0,
-    finishOrderCounter: 0,
+    lastCountdownInt: 4,
+    goBannerTimer: 0,
+    elapsedRaceSeconds: 0,
+    totalLaps: track.laps || 1,
+    isLoop: track.isLoop,
     playerRank: 1,
-    playerRankText: '1st / 3',
-    nextGateDistanceMeters: 0.0,
-    nextGateBearingRad: 0.0,
-    checkpointToastText: '',
-    checkpointToastTimer: 0.0
+    totalRacers: 1 + aiRivals.length,
+    toastText: '',
+    toastTimer: 0
   };
 
-  // Unified Racer Entries (Player + 2 AI Rivals)
+  function makeRacerEntry({ id, name, isPlayer, dotColor, carWrapper, controller, ai }) {
+    return {
+      id,
+      name,
+      isPlayer,
+      dotColor,
+      carWrapper,
+      controller,
+      ai: ai || null,
+      lap: 1,
+      lapStartTimeSec: 0,
+      bestLapSec: null,
+      lastLapSec: null,
+      nextCheckpointIndex: 1, // CP 0 is start line; next required is CP 1
+      passedCheckpointsInLap: 0,
+      lastSampleDist: 0,
+      totalProgressMeters: 0,
+      hasFinished: false,
+      finishTimeSec: null,
+      rank: 1
+    };
+  }
+
   const racers = [
-    {
+    makeRacerEntry({
       id: 'player',
-      name: 'Apex GT (You)',
+      name: 'You',
       isPlayer: true,
+      dotColor: '#ff5a1f',
       carWrapper: playerCar,
-      vehicleController: playerVehicleController,
-      aiController: null,
-      gridDistanceMeters: 8.5,
-      gridLateralOffsetMeters: 0.0,
-      prevRouteDistanceMeters: 8.5,
-      routeDistanceMeters: 8.5,
-      lateralOffsetMeters: 0.0,
-      speedMps: 0.0,
-      lastPassedCheckpointIndex: -1,
-      nextRequiredCheckpointIndex: 0,
-      passedCheckpointsCount: 0,
-      hasFinished: false,
-      finishTimeSeconds: null,
-      finishRank: null,
-      liveRank: 3
-    },
-    ...aiRivalControllers.map((ai, idx) => ({
-      id: ai.id,
-      name: ai.name,
-      isPlayer: false,
-      carWrapper: ai.carWrapper,
-      vehicleController: ai.vehicleController,
-      aiController: ai,
-      gridDistanceMeters: idx === 0 ? 15.0 : 11.8,
-      gridLateralOffsetMeters: ai.aiState.baseLateralOffsetMeters,
-      prevRouteDistanceMeters: idx === 0 ? 15.0 : 11.8,
-      routeDistanceMeters: idx === 0 ? 15.0 : 11.8,
-      lateralOffsetMeters: ai.aiState.baseLateralOffsetMeters,
-      speedMps: 0.0,
-      lastPassedCheckpointIndex: -1,
-      nextRequiredCheckpointIndex: 0,
-      passedCheckpointsCount: 0,
-      hasFinished: false,
-      finishTimeSeconds: null,
-      finishRank: null,
-      liveRank: idx + 1
-    }))
+      controller: playerController
+    }),
+    ...aiRivals.map((ai) =>
+      makeRacerEntry({
+        id: ai.id,
+        name: ai.name,
+        isPlayer: false,
+        dotColor: ai.profile.dotColor || '#38bdf8',
+        carWrapper: ai.carWrapper,
+        controller: ai.vehicleController,
+        ai
+      })
+    )
   ];
 
-  const playerRacer = racers[0];
+  const allControllers = racers.map((r) => r.controller);
 
-  /**
-   * Resets the race to the exact deterministic start state (`PROJECT_BRIEF.md` §9.4).
-   */
-  function resetRace(options = {}) {
-    if (options.composedRoute) {
-      composedRoute = options.composedRoute;
+  function getGridSlot(slotIndex) {
+    // 2x3 staggered motorsport grid behind start line (row spacing 7.5 m, lateral ±2.7 m)
+    const row = Math.floor(slotIndex / 2);
+    const col = slotIndex % 2; // 0 = left, 1 = right
+    const startLineDist = track.isLoop ? 0 : track.checkpoints[0].distanceMeters;
+    const staggerBack = 6.0 + row * 8.0 + col * 2.5;
+    const dist = track.isLoop
+      ? ((startLineDist - staggerBack) % track.totalLengthMeters + track.totalLengthMeters) %
+        track.totalLengthMeters
+      : Math.max(4, startLineDist - staggerBack);
+    const lat = col === 0 ? -2.7 : 2.7;
+    return { dist, lat, gridOffsetMeters: -staggerBack };
+  }
+
+  function resetRace({ newTrack = null, difficulty = difficultyId, skipCountdown = false } = {}) {
+    if (newTrack) {
+      track = newTrack;
+      racingLine = buildRacingLine(track);
+      for (const r of racers) {
+        r.controller.setTrack(track);
+      }
     }
-    if (typeof options.seed === 'number') {
-      currentSeed = options.seed;
-    }
-    if (typeof options.difficultyKey === 'string') {
-      currentDifficultyKey = options.difficultyKey;
-    }
+    difficultyId = difficulty;
 
-    rng.reset(currentSeed);
+    sessionState.raceState = skipCountdown ? 'RACING' : 'COUNTDOWN';
+    sessionState.countdownSeconds = skipCountdown ? 0 : 3.0;
+    sessionState.lastCountdownInt = 4;
+    sessionState.goBannerTimer = skipCountdown ? 0.9 : 0;
+    sessionState.elapsedRaceSeconds = 0;
+    sessionState.totalLaps = track.laps || 1;
+    sessionState.isLoop = track.isLoop;
+    sessionState.toastText = '';
+    sessionState.toastTimer = 0;
 
-    sessionState.raceState =
-      options.skipCountdown === true ? 'RACING' : 'COUNTDOWN';
-    sessionState.countdownSeconds = options.skipCountdown === true ? 0.0 : 3.0;
-    sessionState.lastCountdownInteger = 4;
-    sessionState.goBannerTimer = options.skipCountdown === true ? 0.8 : 0.0;
-    sessionState.elapsedRaceSeconds = 0.0;
-    sessionState.seed = currentSeed;
-    sessionState.difficultyKey = currentDifficultyKey;
-    sessionState.routeId = composedRoute.routeId;
-    sessionState.routeName = composedRoute.routeName;
-    sessionState.totalCheckpoints = composedRoute.checkpoints.length;
-    sessionState.finishOrderCounter = 0;
-    sessionState.checkpointToastText = '';
-    sessionState.checkpointToastTimer = 0.0;
+    // Place AI in slots 0, 1, 2, 4, 5 and Player in slot 3 (P4 — thrilling immediate action!)
+    const slotOrder = [3, 0, 1, 2, 4, 5];
 
-    // Reset Player on Starting Grid
-    playerVehicleController.setRoadData(composedRoute);
-    const playerStartSample = roadSampler.interpolateSampleAtDistance(
-      composedRoute.samples,
-      playerRacer.gridDistanceMeters
-    );
-    if (playerStartSample) {
-      const startPos = playerStartSample.position
-        .clone()
-        .addScaledVector(playerStartSample.right, playerRacer.gridLateralOffsetMeters);
-      playerVehicleController.teleportToTarget({
-        position: startPos,
-        tangent: playerStartSample.tangent,
-        distanceMeters: playerRacer.gridDistanceMeters
-      });
-    }
-    playerVehicleController.state.nitroAmount = 100.0;
+    racers.forEach((r, idx) => {
+      const slot = getGridSlot(slotOrder[idx] ?? idx);
+      r.controller.placeAtTrackDistance(slot.dist, slot.lat);
+      r.controller.resetNitro(100);
+      if (r.ai) r.ai.reset();
 
-    // Reset AI Rivals on Starting Grid with Fixed Seed PRNG
-    for (let i = 1; i < racers.length; i++) {
-      const r = racers[i];
-      r.aiController.setRouteAndDifficulty(composedRoute, currentDifficultyKey, rng);
-      r.aiController.spawnOnGrid(r.gridDistanceMeters, r.gridLateralOffsetMeters);
-      r.vehicleController.state.nitroAmount = 100.0;
-    }
-
-    // Reset Checkpoint & Finish Counters for All Racers
-    for (let i = 0; i < racers.length; i++) {
-      const r = racers[i];
-      const vst = r.vehicleController.state;
-      r.prevRouteDistanceMeters = vst.routeDistanceMeters;
-      r.routeDistanceMeters = vst.routeDistanceMeters;
-      r.lateralOffsetMeters = vst.lateralOffsetMeters;
-      r.speedMps = 0.0;
-      r.lastPassedCheckpointIndex = -1;
-      r.nextRequiredCheckpointIndex = 0;
-      r.passedCheckpointsCount = 0;
+      r.lap = 1;
+      r.lapStartTimeSec = 0;
+      r.bestLapSec = null;
+      r.lastLapSec = null;
+      r.nextCheckpointIndex = 1;
+      r.passedCheckpointsInLap = 0;
+      r.lastSampleDist = slot.dist;
+      r.totalProgressMeters = slot.gridOffsetMeters;
       r.hasFinished = false;
-      r.finishTimeSeconds = null;
-      r.finishRank = null;
-    }
-
-    if (chaseCamera) {
-      chaseCamera.snapToTarget();
-    }
-    if (worldBuilder) {
-      worldBuilder.updateCheckpointVisuals(0);
-    }
-
-    updateLiveRankings();
-    updateNextGateGuidance(0);
-  }
-
-  /**
-   * Safe Checkpoint Reset (`R` key during race):
-   * Returns the player car to the last passed checkpoint (or starting grid if CP 0 not yet passed)
-   * aligned with the forward road tangent, preserving checkpoint order integrity.
-   */
-  function resetPlayerToLastCheckpoint() {
-    if (!composedRoute || !Array.isArray(composedRoute.checkpoints)) return;
-    let targetDist = playerRacer.gridDistanceMeters;
-    if (
-      playerRacer.lastPassedCheckpointIndex >= 0 &&
-      composedRoute.checkpoints[playerRacer.lastPassedCheckpointIndex]
-    ) {
-      targetDist =
-        composedRoute.checkpoints[playerRacer.lastPassedCheckpointIndex].distanceMeters;
-    }
-    const sample = roadSampler.interpolateSampleAtDistance(
-      composedRoute.samples,
-      targetDist
-    );
-    if (sample) {
-      playerVehicleController.teleportToTarget({
-        position: sample.position,
-        tangent: sample.tangent,
-        distanceMeters: targetDist
-      });
-      playerRacer.prevRouteDistanceMeters = playerVehicleController.state.routeDistanceMeters;
-      playerRacer.routeDistanceMeters = playerVehicleController.state.routeDistanceMeters;
-      if (chaseCamera) {
-        chaseCamera.snapToTarget();
-      }
-    }
-  }
-
-  /**
-   * Direct Debug Teleport Hook (`?debug` buttons):
-   * By default (`syncCheckpoints = false`), teleporting to a later checkpoint does NOT mark
-   * skipped prior checkpoints as passed, allowing direct verification of the anti-shortcut rule!
-   */
-  function debugTeleportPlayer(targetSpec, { syncCheckpoints = false } = {}) {
-    playerVehicleController.teleportToTarget(targetSpec);
-    const newDist = playerVehicleController.state.routeDistanceMeters;
-    playerRacer.prevRouteDistanceMeters = newDist;
-    playerRacer.routeDistanceMeters = newDist;
-
-    if (syncCheckpoints && typeof targetSpec.orderIndex === 'number') {
-      playerRacer.lastPassedCheckpointIndex = targetSpec.orderIndex - 1;
-      playerRacer.nextRequiredCheckpointIndex = targetSpec.orderIndex;
-      playerRacer.passedCheckpointsCount = Math.max(0, targetSpec.orderIndex);
-      if (worldBuilder) {
-        worldBuilder.updateCheckpointVisuals(playerRacer.nextRequiredCheckpointIndex);
-      }
-    }
-
-    if (chaseCamera) {
-      chaseCamera.snapToTarget();
-    }
-  }
-
-  /**
-   * Validates ordered checkpoint crossing for a single racer (`ROAD_DATA_SPEC.md` §4.6 & §4.7).
-   *
-   * Strict Anti-Shortcut Rules:
-   * 1. Only `checkpoints[racer.nextRequiredCheckpointIndex]` is eligible to trigger.
-   * 2. The racer's previous step distance (`prevRouteDistanceMeters`) must have approached
-   *    from before/near the gate (`prevDist <= cp.distanceMeters + 12.0`), and the current
-   *    distance (`routeDistanceMeters`) must have reached or crossed `cp.distanceMeters - 1.5`.
-   * 3. The racer's lateral offset must lie within the gate width (`abs(lat) <= cp.gateWidthMeters * 0.55`).
-   * 4. The Finish Gate (`isFinish === true`) can ONLY complete the race when all prior checkpoints
-   *    (`0 .. N-2`) have already been passed in sequential order (`nextRequiredCheckpointIndex === N-1`).
-   */
-  function evaluateRacerCheckpoints(racer) {
-    if (racer.hasFinished) return;
-    const checkpoints = composedRoute?.checkpoints;
-    if (!checkpoints || checkpoints.length === 0) return;
-
-    const reqIdx = racer.nextRequiredCheckpointIndex;
-    if (reqIdx < 0 || reqIdx >= checkpoints.length) return;
-
-    const cp = checkpoints[reqIdx];
-    const prevDist = racer.prevRouteDistanceMeters;
-    const currDist = racer.routeDistanceMeters;
-    const halfGateW = (cp.gateWidthMeters || 12.7) * 0.55;
-
-    const approachedLegally = prevDist <= cp.distanceMeters + 12.0;
-    const crossedPlane = currDist >= cp.distanceMeters - 1.5;
-    const withinGateWidth = Math.abs(racer.lateralOffsetMeters) <= halfGateW;
-
-    if (approachedLegally && crossedPlane && withinGateWidth) {
-      racer.lastPassedCheckpointIndex = reqIdx;
-      racer.passedCheckpointsCount = reqIdx + 1;
-      racer.nextRequiredCheckpointIndex = reqIdx + 1;
-
-      // Check if this was the final Finish Gate and all prior checkpoints were passed in order
-      if (cp.isFinish && racer.passedCheckpointsCount === checkpoints.length) {
-        racer.hasFinished = true;
-        racer.finishTimeSeconds = Number(sessionState.elapsedRaceSeconds.toFixed(3));
-        sessionState.finishOrderCounter += 1;
-        racer.finishRank = sessionState.finishOrderCounter;
-
-        if (racer.isPlayer) {
-          sessionState.raceState = 'FINISHED';
-          sessionState.checkpointToastText = `FINISH! ${ORDINAL_LABELS[racer.finishRank - 1] || `${racer.finishRank}th`} PLACE`;
-          sessionState.checkpointToastTimer = 3.5;
-          if (typeof onRaceFinished === 'function') {
-            onRaceFinished({
-              playerRank: racer.finishRank,
-              playerTimeSeconds: racer.finishTimeSeconds,
-              isVictory: racer.finishRank === 1,
-              standings: getStandingsSnapshot()
-            });
-          }
-        }
-      } else if (racer.isPlayer) {
-        sessionState.checkpointToastText = cp.isStart
-          ? 'START GATE PASSED'
-          : `CHECKPOINT ${reqIdx} / ${checkpoints.length - 1}`;
-        sessionState.checkpointToastTimer = 1.6;
-        if (worldBuilder) {
-          worldBuilder.updateCheckpointVisuals(racer.nextRequiredCheckpointIndex);
-        }
-        if (typeof onCheckpointPassed === 'function') {
-          onCheckpointPassed(cp, reqIdx, checkpoints.length);
-        }
-      }
-    }
-  }
-
-  /**
-   * Resolves soft arcade car-to-car separation between the 3 racers so vehicles do not overlap.
-   */
-  function resolveCarToCarCollisions() {
-    const minLongitudinalDist = 4.35;
-    const minLateralDist = 1.88;
-
-    for (let i = 0; i < racers.length; i++) {
-      for (let j = i + 1; j < racers.length; j++) {
-        const a = racers[i];
-        const b = racers[j];
-        const posA = a.carWrapper.carPhysicsRoot.position;
-        const posB = b.carWrapper.carPhysicsRoot.position;
-
-        const dx = posB.x - posA.x;
-        const dz = posB.z - posA.z;
-        const distSq = dx * dx + dz * dz;
-
-        if (distSq > 22.0 || distSq < 1e-6) continue;
-
-        const dRoute = Math.abs(b.routeDistanceMeters - a.routeDistanceMeters);
-        const dLat = Math.abs(b.lateralOffsetMeters - a.lateralOffsetMeters);
-
-        if (dRoute < minLongitudinalDist && dLat < minLateralDist) {
-          const dist = Math.sqrt(distSq);
-          const overlap = Math.min(0.35, (2.25 - dist) * 0.5);
-          if (overlap > 0) {
-            _sepVec.set(dx / dist, 0, dz / dist);
-            posA.addScaledVector(_sepVec, -overlap * 0.5);
-            posB.addScaledVector(_sepVec, overlap * 0.5);
-
-            // Gentle velocity exchange dampening
-            const avgVx = (a.vehicleController.state.velocityX + b.vehicleController.state.velocityX) * 0.5;
-            const avgVz = (a.vehicleController.state.velocityZ + b.vehicleController.state.velocityZ) * 0.5;
-            a.vehicleController.state.velocityX = THREE.MathUtils.lerp(
-              a.vehicleController.state.velocityX,
-              avgVx,
-              0.25
-            );
-            a.vehicleController.state.velocityZ = THREE.MathUtils.lerp(
-              a.vehicleController.state.velocityZ,
-              avgVz,
-              0.25
-            );
-            b.vehicleController.state.velocityX = THREE.MathUtils.lerp(
-              b.vehicleController.state.velocityX,
-              avgVx,
-              0.25
-            );
-            b.vehicleController.state.velocityZ = THREE.MathUtils.lerp(
-              b.vehicleController.state.velocityZ,
-              avgVz,
-              0.25
-            );
-          }
-        }
-      }
-    }
-  }
-
-  /**
-   * Sorts live race rankings (`1st`, `2nd`, `3rd`) by:
-   * `(hasFinished, finishTimeSeconds, lastPassedCheckpointIndex, routeDistanceMeters)` (`ROAD_DATA_SPEC.md` §4.7).
-   */
-  function updateLiveRankings() {
-    const sorted = [...racers].sort((a, b) => {
-      if (a.hasFinished !== b.hasFinished) {
-        return a.hasFinished ? -1 : 1;
-      }
-      if (a.hasFinished && b.hasFinished) {
-        return (a.finishRank || 99) - (b.finishRank || 99);
-      }
-      if (a.lastPassedCheckpointIndex !== b.lastPassedCheckpointIndex) {
-        return b.lastPassedCheckpointIndex - a.lastPassedCheckpointIndex;
-      }
-      return b.routeDistanceMeters - a.routeDistanceMeters;
+      r.finishTimeSec = null;
+      r.rank = (slotOrder[idx] ?? idx) + 1;
     });
 
-    for (let i = 0; i < sorted.length; i++) {
-      sorted[i].liveRank = i + 1;
-    }
-
-    sessionState.playerRank = playerRacer.liveRank;
-    const ord = ORDINAL_LABELS[playerRacer.liveRank - 1] || `${playerRacer.liveRank}th`;
-    sessionState.playerRankText = `${ord} / ${racers.length}`;
+    sessionState.playerRank = racers[0].rank;
   }
 
-  /**
-   * Updates the 3D floating next-checkpoint beacon and HUD bearing angle.
-   */
-  function updateNextGateGuidance(elapsedSec = 0) {
-    const checkpoints = composedRoute?.checkpoints;
-    if (!checkpoints || playerRacer.hasFinished) {
-      beaconGroup.visible = false;
-      sessionState.nextGateDistanceMeters = 0;
-      sessionState.nextGateBearingRad = 0;
-      return;
-    }
-
-    const reqIdx = THREE.MathUtils.clamp(
-      playerRacer.nextRequiredCheckpointIndex,
-      0,
-      checkpoints.length - 1
-    );
-    const targetCp = checkpoints[reqIdx];
-    beaconGroup.visible = true;
-
-    const bobOffset = Math.sin(elapsedSec * 5.0) * 0.45;
-    beaconGroup.position.set(
-      targetCp.position.x,
-      targetCp.position.y + 7.2 + bobOffset,
-      targetCp.position.z
-    );
-    beaconGroup.rotation.y = elapsedSec * 2.2;
-    beaconMat.color.setHex(targetCp.isFinish ? 0xfacc15 : 0x38bdf8);
-
-    const playerPos = playerCar.carPhysicsRoot.position;
-    _toGateVec.subVectors(targetCp.position, playerPos);
-    sessionState.nextGateDistanceMeters = Math.hypot(_toGateVec.x, _toGateVec.z);
-
-    const yaw = playerVehicleController.state.headingYawRad;
-    _carFwdVec.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-    const gateAngle = Math.atan2(-_toGateVec.x, -_toGateVec.z);
-    let relBearing = gateAngle - yaw;
-    while (relBearing > Math.PI) relBearing -= Math.PI * 2;
-    while (relBearing < -Math.PI) relBearing += Math.PI * 2;
-    sessionState.nextGateBearingRad = relBearing;
+  function showToast(text, duration = 2.0) {
+    sessionState.toastText = text;
+    sessionState.toastTimer = duration;
   }
 
-  /**
-   * Returns a clean standings array for the results screen and automated verification.
-   */
-  function getStandingsSnapshot() {
-    const sorted = [...racers].sort((a, b) => a.liveRank - b.liveRank);
-    return sorted.map((r) => ({
-      id: r.id,
-      name: r.name,
-      isPlayer: r.isPlayer,
-      rank: r.liveRank,
-      rankLabel: ORDINAL_LABELS[r.liveRank - 1] || `${r.liveRank}th`,
-      hasFinished: r.hasFinished,
-      finishTimeSeconds: r.finishTimeSeconds,
-      passedCheckpointsCount: r.passedCheckpointsCount,
-      totalCheckpoints: composedRoute?.checkpoints?.length || 0,
-      routeDistanceMeters: Number(r.routeDistanceMeters.toFixed(1)),
-      normalizedProgress: Number(
-        (r.routeDistanceMeters / Math.max(1, composedRoute?.totalLengthMeters || 1)).toFixed(3)
-      )
-    }));
-  }
+  function updateRacerCheckpointsAndLaps(r) {
+    if (r.hasFinished) return;
 
-  /**
-   * Fixed 60 Hz race session step.
-   */
-  function updateFixed(fixedDt, playerInputState) {
-    if (sessionState.checkpointToastTimer > 0) {
-      sessionState.checkpointToastTimer = Math.max(
-        0,
-        sessionState.checkpointToastTimer - fixedDt
-      );
+    const curDist = r.controller.state.routeDistanceMeters;
+    const prevDist = r.lastSampleDist;
+    const totalLen = track.totalLengthMeters;
+
+    // Handle wrap-around delta along spline
+    let delta = curDist - prevDist;
+    if (track.isLoop) {
+      if (delta < -totalLen * 0.5) delta += totalLen;
+      if (delta > totalLen * 0.5) delta -= totalLen;
+    }
+    r.lastSampleDist = curDist;
+
+    const cps = track.checkpoints;
+    const numCps = cps.length;
+
+    // Check if racer crossed their next required checkpoint
+    const targetCp = cps[r.nextCheckpointIndex];
+    if (!targetCp) return;
+
+    const cpDist = targetCp.distanceMeters;
+    let crossed = false;
+
+    if (track.isLoop && r.nextCheckpointIndex === 0) {
+      // Crossing start/finish line (distance 0) after passing all intermediate sectors!
+      if (delta > 0 && prevDist > totalLen * 0.75 && curDist < totalLen * 0.25) {
+        crossed = true;
+      }
+    } else if (delta > 0) {
+      // Normal forward crossing
+      if (prevDist < cpDist && curDist >= cpDist) {
+        crossed = true;
+      } else if (Math.abs(curDist - cpDist) < 12 && prevDist <= cpDist + 4) {
+        crossed = true;
+      }
     }
 
-    // 1. Handle 3-2-1-GO! Pre-Race Countdown
-    if (sessionState.raceState === 'COUNTDOWN') {
-      sessionState.countdownSeconds = Math.max(0.0, sessionState.countdownSeconds - fixedDt);
-      const currentInt = Math.ceil(sessionState.countdownSeconds);
+    if (crossed) {
+      r.passedCheckpointsInLap += 1;
 
-      if (currentInt !== sessionState.lastCountdownInteger && currentInt >= 1) {
-        sessionState.lastCountdownInteger = currentInt;
-        if (typeof onCountdownTick === 'function') {
-          onCountdownTick(currentInt);
+      if (track.isLoop) {
+        if (r.nextCheckpointIndex === 0) {
+          // Completed a full lap!
+          const lapTime = sessionState.elapsedRaceSeconds - r.lapStartTimeSec;
+          r.lastLapSec = lapTime;
+          if (r.bestLapSec === null || lapTime < r.bestLapSec) {
+            r.bestLapSec = lapTime;
+          }
+          r.lapStartTimeSec = sessionState.elapsedRaceSeconds;
+          r.passedCheckpointsInLap = 0;
+
+          if (r.lap >= sessionState.totalLaps) {
+            finishRacer(r);
+          } else {
+            r.lap += 1;
+            r.nextCheckpointIndex = 1;
+            if (r.isPlayer) {
+              const isFinal = r.lap === sessionState.totalLaps;
+              showToast(isFinal ? 'FINAL LAP!' : `LAP ${r.lap} / ${sessionState.totalLaps}`, 2.4);
+              if (onLapCompleted) onLapCompleted({ lap: r.lap, lastLapSec: lapTime, bestLapSec: r.bestLapSec });
+            }
+          }
+        } else {
+          if (r.isPlayer && onCheckpointPassed) {
+            onCheckpointPassed({ orderIndex: r.nextCheckpointIndex, total: numCps });
+          }
+          r.nextCheckpointIndex = (r.nextCheckpointIndex + 1) % numCps;
+        }
+      } else {
+        // Point-to-point sprint
+        if (targetCp.isFinish) {
+          finishRacer(r);
+        } else {
+          if (r.isPlayer) {
+            showToast(`SECTOR ${r.nextCheckpointIndex} / ${numCps - 1}`, 1.3);
+            if (onCheckpointPassed) onCheckpointPassed({ orderIndex: r.nextCheckpointIndex, total: numCps });
+          }
+          r.nextCheckpointIndex = Math.min(numCps - 1, r.nextCheckpointIndex + 1);
         }
       }
+    }
 
-      // Keep all vehicles locked stationary on the starting grid during 3..2..1 (handbrake holds 0 speed without engaging Reverse)
-      playerVehicleController.updateFixed(fixedDt, {
-        throttle: 0,
-        brake: 0,
-        steerAxis: 0,
-        handbrake: true,
-        nitro: false
-      });
+    // Compute continuous race progress in meters for accurate live 1st..6th ranking
+    if (track.isLoop) {
+      // Account for being behind start line right at race launch
+      const lapDist = r.passedCheckpointsInLap === 0 && curDist > totalLen * 0.85 ? curDist - totalLen : curDist;
+      r.totalProgressMeters = (r.lap - 1) * totalLen + lapDist;
+    } else {
+      r.totalProgressMeters = curDist;
+    }
+  }
 
-      for (let i = 1; i < racers.length; i++) {
-        racers[i].aiController.updateFixed(fixedDt, {
-          raceActive: false,
-          hasFinished: false,
-          otherRacers: racers,
-          rng
-        });
+  function finishRacer(r) {
+    if (r.hasFinished) return;
+    r.hasFinished = true;
+    r.finishTimeSec = sessionState.elapsedRaceSeconds;
+    r.totalProgressMeters = sessionState.totalLaps * track.totalLengthMeters + (10000 - r.finishTimeSec);
+
+    if (r.isPlayer && sessionState.raceState !== 'FINISHED') {
+      sessionState.raceState = 'FINISHED';
+      updateRankings();
+      if (onRaceFinished) {
+        onRaceFinished(buildFinishSummary());
       }
+    }
+  }
 
-      if (sessionState.countdownSeconds <= 0.0) {
+  function updateRankings() {
+    const sorted = [...racers].sort((a, b) => {
+      if (a.hasFinished && b.hasFinished) return a.finishTimeSec - b.finishTimeSec;
+      if (a.hasFinished) return -1;
+      if (b.hasFinished) return 1;
+      return b.totalProgressMeters - a.totalProgressMeters;
+    });
+    sorted.forEach((r, idx) => {
+      r.rank = idx + 1;
+    });
+    sessionState.playerRank = racers[0].rank;
+  }
+
+  function buildFinishSummary() {
+    updateRankings();
+    const sorted = [...racers].sort((a, b) => a.rank - b.rank);
+    const totalTargetMeters = sessionState.totalLaps * track.totalLengthMeters;
+    const player = racers[0];
+    const winnerTime = sorted[0].finishTimeSec ?? sessionState.elapsedRaceSeconds;
+
+    return {
+      trackId: track.id,
+      trackName: track.name,
+      playerRank: player.rank,
+      totalRacers: racers.length,
+      playerTimeSec: player.finishTimeSec ?? sessionState.elapsedRaceSeconds,
+      bestLapSec: player.bestLapSec,
+      isVictory: player.rank === 1,
+      isPodium: player.rank <= 3,
+      standings: sorted.map((r) => {
+        // Estimate clean finish time for AI still on track
+        let estTime = r.finishTimeSec;
+        if (estTime === null) {
+          const remain = Math.max(0, totalTargetMeters - r.totalProgressMeters);
+          const avgSpeed = Math.max(30, r.controller.state.speedMps || 42);
+          estTime = sessionState.elapsedRaceSeconds + remain / avgSpeed;
+        }
+        return {
+          id: r.id,
+          name: r.name,
+          isPlayer: r.isPlayer,
+          rank: r.rank,
+          timeSec: estTime,
+          gapSec: Math.max(0, estTime - winnerTime),
+          bestLapSec: r.bestLapSec
+        };
+      })
+    };
+  }
+
+  function checkPlayerDrafting() {
+    const p = racers[0];
+    const pPos = p.carWrapper.carPhysicsRoot.position;
+    const pst = p.controller.state;
+    if (pst.speedMps < 26) return false;
+    const fwdX = -Math.sin(pst.headingYawRad);
+    const fwdZ = -Math.cos(pst.headingYawRad);
+    const rightX = Math.cos(pst.headingYawRad);
+    const rightZ = -Math.sin(pst.headingYawRad);
+
+    for (let i = 1; i < racers.length; i++) {
+      const oPos = racers[i].carWrapper.carPhysicsRoot.position;
+      const dx = oPos.x - pPos.x;
+      const dz = oPos.z - pPos.z;
+      const ahead = dx * fwdX + dz * fwdZ;
+      const side = Math.abs(dx * rightX + dz * rightZ);
+      if (ahead > 4.5 && ahead < 22.0 && side < 2.2) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function resetPlayerToLastCheckpoint() {
+    const p = racers[0];
+    const cps = track.checkpoints;
+    const lastIdx = (p.nextCheckpointIndex - 1 + cps.length) % cps.length;
+    const cp = cps[lastIdx];
+    p.controller.placeAtTrackDistance(cp.distanceMeters, 0);
+    p.lastSampleDist = cp.distanceMeters;
+  }
+
+  function updateFixed(dt, playerInput) {
+    if (sessionState.toastTimer > 0) {
+      sessionState.toastTimer = Math.max(0, sessionState.toastTimer - dt);
+    }
+    if (sessionState.goBannerTimer > 0) {
+      sessionState.goBannerTimer = Math.max(0, sessionState.goBannerTimer - dt);
+    }
+
+    if (sessionState.raceState === 'COUNTDOWN') {
+      sessionState.countdownSeconds = Math.max(0, sessionState.countdownSeconds - dt);
+      const ceilInt = Math.ceil(sessionState.countdownSeconds);
+      if (ceilInt < sessionState.lastCountdownInt && ceilInt > 0) {
+        sessionState.lastCountdownInt = ceilInt;
+        if (onCountdownTick) onCountdownTick(ceilInt);
+      }
+      // Allow player to rev engine during countdown without moving
+      if (sessionState.countdownSeconds <= 0) {
         sessionState.raceState = 'RACING';
         sessionState.goBannerTimer = 1.0;
-        if (typeof onCountdownTick === 'function') {
-          onCountdownTick(0); // 0 = GO!
-        }
+        if (onCountdownTick) onCountdownTick(0);
       }
-
-      updateNextGateGuidance(0);
       return;
     }
 
-    // 2. Active Race or Post-Finish AI Completion
-    if (sessionState.goBannerTimer > 0) {
-      sessionState.goBannerTimer = Math.max(0.0, sessionState.goBannerTimer - fixedDt);
+    if (sessionState.raceState === 'FINISHED') {
+      // Gentle coast/autopilot roll-out after finish line
+      playerController.updateFixed(dt, { throttle: 0, brake: 0.45, steer: 0, handbrake: false, nitro: false });
+      return;
     }
 
-    const allRacersFinished = racers.every((r) => r.hasFinished);
-    if (!allRacersFinished) {
-      sessionState.elapsedRaceSeconds += fixedDt;
-    }
+    // Active racing
+    sessionState.elapsedRaceSeconds += dt;
 
-    // Record previous route distances before advancing physics
-    for (let i = 0; i < racers.length; i++) {
-      racers[i].prevRouteDistanceMeters = racers[i].vehicleController.state.routeDistanceMeters;
-    }
+    const drafting = checkPlayerDrafting();
+    playerController.updateFixed(dt, playerInput, { draftingBoost: drafting });
 
-    // Advance Player Vehicle (if player finished, smoothly coast/handbrake to a stop in finish plaza without reversing)
-    if (!playerRacer.hasFinished) {
-      playerVehicleController.updateFixed(fixedDt, playerInputState);
-    } else {
-      const pst = playerVehicleController.state;
-      playerVehicleController.updateFixed(fixedDt, {
-        throttle: 0,
-        brake: 0,
-        steerAxis: THREE.MathUtils.clamp(-pst.lateralOffsetMeters * 0.15, -0.3, 0.3),
-        handbrake: true,
-        nitro: false
-      });
-    }
-
-    // Advance Both AI Rivals
     for (let i = 1; i < racers.length; i++) {
       const r = racers[i];
-      r.aiController.updateFixed(fixedDt, {
-        raceActive: true,
-        hasFinished: r.hasFinished,
-        otherRacers: racers,
-        rng
-      });
+      if (r.hasFinished) {
+        r.controller.updateFixed(dt, { throttle: 0, brake: 0.4, steer: 0 });
+      } else {
+        r.ai.updateFixed(dt, {
+          sampledTrack: track,
+          racingLine,
+          allRacers: racers,
+          selfRacer: r,
+          playerRacer: racers[0],
+          difficultyId
+        });
+      }
     }
 
-    // Soft Car-to-Car Collision Separation
-    resolveCarToCarCollisions();
+    // Resolve car-to-car collisions across all 6 vehicles
+    const colEvents = resolveCarCollisions(allControllers);
+    if (onCollision && colEvents.length > 0) {
+      for (const ev of colEvents) onCollision(ev);
+    }
 
-    // Sync Racer Telemetry & Evaluate Sequential Ordered Checkpoints
+    // Update checkpoints, laps, and live rankings
     for (let i = 0; i < racers.length; i++) {
-      const r = racers[i];
-      const vst = r.vehicleController.state;
-      r.routeDistanceMeters = vst.routeDistanceMeters;
-      r.lateralOffsetMeters = vst.lateralOffsetMeters;
-      r.speedMps = vst.speedMps;
-
-      evaluateRacerCheckpoints(r);
+      updateRacerCheckpointsAndLaps(racers[i]);
     }
-
-    updateLiveRankings();
-    updateNextGateGuidance(sessionState.elapsedRaceSeconds);
-  }
-
-  // Initialize first race grid
-  if (composedRoute) {
-    resetRace({ composedRoute, seed: DEFAULT_RACE_SEED, difficultyKey: 'standard' });
+    updateRankings();
   }
 
   return {
     sessionState,
     racers,
-    playerRacer,
-    rng,
+    playerRacer: racers[0],
     resetRace,
     resetPlayerToLastCheckpoint,
-    debugTeleportPlayer,
     updateFixed,
-    getStandingsSnapshot
+    getTrack: () => track,
+    getNextCheckpointIndex: () => racers[0].nextCheckpointIndex
   };
 }

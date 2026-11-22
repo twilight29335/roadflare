@@ -1,134 +1,186 @@
 import * as THREE from 'three';
 
+const _desiredPos = new THREE.Vector3();
+const _desiredLook = new THREE.Vector3();
+const _fwd = new THREE.Vector3();
+const _right = new THREE.Vector3();
+
+export const CAMERA_MODES = Object.freeze(['chase-near', 'chase-far', 'hood']);
+
 /**
- * Dynamic Third-Person Chase Camera Controller (`PROJECT_BRIEF.md` §2.1, `PHASE_PROMPTS.md` Phase 4).
- *
- * Features:
- * - Frame-rate-independent exponential spring damping (no rigid parenting jitter or oscillation)
- * - Speed-based FOV expansion (`60°` base -> `70°` top speed -> `74°` nitro boost)
- * - Subtle distance pull-back under nitro boost and cornering apex look-ahead offset
- * - Ground clearance floor clamp so camera never clips below the road surface
- * - Zero per-frame heap allocations
+ * Dynamic Arcade Racing Camera Controller:
+ * - 3 driving views (Chase Near, Chase Far, Hood)
+ * - Look-back support (B / Q)
+ * - Speed & Nitro FOV expansion (60° -> 78°), drift lateral swing, impact camera shake
+ * - Smooth showroom turntable orbit for Main Menu & Garage
  */
+export function createChaseCameraController({ camera }) {
+  let targetCar = null;
+  let targetController = null;
+  let mode = 'chase-near';
+  let shakeIntensity = 0;
+  let currentFov = 60;
 
-const _carFwd = new THREE.Vector3();
-const _carRight = new THREE.Vector3();
-const _velDir = new THREE.Vector3();
-const _followDir = new THREE.Vector3();
-const _idealPos = new THREE.Vector3();
-const _idealLook = new THREE.Vector3();
+  const smoothPos = new THREE.Vector3(0, 4, 10);
+  const smoothLook = new THREE.Vector3(0, 1, 0);
 
-export function createChaseCameraController({
-  camera,
-  carWrapper,
-  vehicleController
-}) {
-  const currentPos = new THREE.Vector3(0, 2.5, 6.4);
-  const currentLook = new THREE.Vector3(0, 0.85, -6.0);
-  let currentLookAheadLateral = 0.0;
+  // Showroom turntable orbit state
+  let orbitYaw = 0.65;
+  let orbitPitch = 0.24;
+  let orbitDist = 6.6;
+  let autoSpin = true;
 
-  function computeFollowBasis() {
-    const st = vehicleController.state;
-    const sinY = Math.sin(st.headingYawRad);
-    const cosY = Math.cos(st.headingYawRad);
-    _carFwd.set(-sinY, 0, -cosY);
-    _carRight.set(cosY, 0, -sinY);
+  function setTarget(carWrapper, vehicleController) {
+    targetCar = carWrapper;
+    targetController = vehicleController;
+    snapToTarget();
+  }
 
-    // Blend heading forward with velocity direction during high-speed forward drifts
-    _followDir.copy(_carFwd);
-    if (st.forwardSpeedMps > 4.0 && st.speedMps > 4.0) {
-      _velDir.set(st.velocityX / st.speedMps, 0, st.velocityZ / st.speedMps);
-      _followDir.lerp(_velDir, 0.28).normalize();
+  function setMode(newMode) {
+    if (CAMERA_MODES.includes(newMode)) {
+      mode = newMode;
     }
   }
 
-  /**
-   * Immediately snaps the camera behind the vehicle (used on spawn, `R` reset, and `?debug` teleport).
-   */
+  function cycleMode() {
+    const idx = CAMERA_MODES.indexOf(mode);
+    mode = CAMERA_MODES[(idx + 1) % CAMERA_MODES.length];
+    return mode;
+  }
+
+  function addShake(amount) {
+    shakeIntensity = Math.min(1.0, shakeIntensity + amount);
+  }
+
   function snapToTarget() {
-    computeFollowBasis();
-    const carPos = carWrapper.carPhysicsRoot.position;
-    currentLookAheadLateral = 0.0;
-
-    currentPos
-      .copy(carPos)
-      .addScaledVector(_followDir, -6.2)
-      .add({ x: 0, y: 2.38, z: 0 });
-
-    currentLook
-      .copy(carPos)
-      .addScaledVector(_carFwd, 6.5)
-      .add({ x: 0, y: 0.82, z: 0 });
-
-    camera.position.copy(currentPos);
-    camera.lookAt(currentLook);
+    if (!targetCar || !targetController) return;
+    const pos = targetCar.carPhysicsRoot.position;
+    const yaw = targetController.state.headingYawRad;
+    _fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    smoothPos.set(pos.x - _fwd.x * 7.2, pos.y + 3.0, pos.z - _fwd.z * 7.2);
+    smoothLook.set(pos.x + _fwd.x * 8.0, pos.y + 1.2, pos.z + _fwd.z * 8.0);
+    camera.position.copy(smoothPos);
+    camera.lookAt(smoothLook);
+    currentFov = 62;
+    camera.fov = currentFov;
+    camera.updateProjectionMatrix();
   }
 
-  /**
-   * Smoothly updates camera position, look-at target, and speed-based FOV every rendered frame.
-   */
-  function update(dt) {
-    const st = vehicleController.state;
-    const carPos = carWrapper.carPhysicsRoot.position;
-    computeFollowBasis();
+  function updateRace(dt, { lookBack = false } = {}) {
+    if (!targetCar || !targetController) return;
 
-    const speedRatio = THREE.MathUtils.clamp(st.speedMps / 34.0, 0.0, 1.0);
-    const nitroExtra = st.isBoosting ? 1.0 : 0.0;
+    const st = targetController.state;
+    const pos = targetCar.carPhysicsRoot.position;
+    const yaw = st.headingYawRad;
+    _fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+    _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
 
-    // Pull camera back slightly at top speed / nitro boost
-    const followDistance = 6.1 + speedRatio * 0.35 + nitroExtra * 0.45;
-    const followHeight = 2.32 + speedRatio * 0.12;
+    const speedNorm = THREE.MathUtils.clamp(st.speedMps / 65.0, 0, 1.2);
+    const boostAdd = st.isBoosting ? 1.0 : 0.0;
 
-    _idealPos
-      .copy(carPos)
-      .addScaledVector(_followDir, -followDistance)
-      .add({ x: 0, y: followHeight, z: 0 });
+    if (mode === 'hood' && !lookBack) {
+      _desiredPos.set(
+        pos.x + _fwd.x * 0.45,
+        pos.y + 1.48,
+        pos.z + _fwd.z * 0.45
+      );
+      _desiredLook.set(
+        pos.x + _fwd.x * 26.0,
+        pos.y + 1.35 + Math.sin(st.roadPitchRad) * 14.0,
+        pos.z + _fwd.z * 26.0
+      );
+      smoothPos.copy(_desiredPos);
+      smoothLook.copy(_desiredLook);
+    } else {
+      const backDist = mode === 'chase-far' ? 8.6 : 6.7;
+      const height = mode === 'chase-far' ? 3.55 : 2.75;
+      const dirSign = lookBack ? -1 : 1;
 
-    // Ground clearance floor clamp (never clip below terrain/asphalt)
-    const minCameraY = carPos.y + 1.25;
-    if (_idealPos.y < minCameraY) {
-      _idealPos.y = minCameraY;
+      // Subtle lateral swing on drift so player sees the exciting car angle!
+      const driftSwing = lookBack ? 0 : THREE.MathUtils.clamp(-st.lateralSpeedMps * 0.14, -1.6, 1.6);
+      const pullBack = backDist + speedNorm * 0.8 + boostAdd * 0.9;
+
+      _desiredPos.set(
+        pos.x - _fwd.x * pullBack * dirSign + _right.x * driftSwing,
+        pos.y + height - Math.sin(st.roadPitchRad) * 1.4,
+        pos.z - _fwd.z * pullBack * dirSign + _right.z * driftSwing
+      );
+
+      _desiredLook.set(
+        pos.x + _fwd.x * 11.0 * dirSign,
+        pos.y + 1.25 + Math.sin(st.roadPitchRad) * 5.0,
+        pos.z + _fwd.z * 11.0 * dirSign
+      );
+
+      const posDamp = lookBack ? 1.0 : 1.0 - Math.exp(-10.5 * dt);
+      const lookDamp = lookBack ? 1.0 : 1.0 - Math.exp(-14.0 * dt);
+      smoothPos.lerp(_desiredPos, posDamp);
+      smoothLook.lerp(_desiredLook, lookDamp);
     }
 
-    // Smooth cornering look-ahead offset into the turn apex
-    const targetLookLateral = -st.steerAngleRad * 1.45;
-    currentLookAheadLateral = THREE.MathUtils.lerp(
-      currentLookAheadLateral,
-      targetLookLateral,
-      1.0 - Math.exp(-7.5 * dt)
-    );
+    // Impact shake decay
+    let sx = 0;
+    let sy = 0;
+    if (shakeIntensity > 0.005) {
+      sx = (Math.random() - 0.5) * shakeIntensity * 0.55;
+      sy = (Math.random() - 0.5) * shakeIntensity * 0.42;
+      shakeIntensity = Math.max(0, shakeIntensity - dt * 2.8);
+    }
 
-    _idealLook
-      .copy(carPos)
-      .addScaledVector(_carFwd, 6.6 + speedRatio * 1.8)
-      .addScaledVector(_carRight, currentLookAheadLateral)
-      .add({ x: 0, y: 0.80, z: 0 });
+    camera.position.set(smoothPos.x + sx, smoothPos.y + sy, smoothPos.z);
+    camera.lookAt(smoothLook);
 
-    const posAlpha = 1.0 - Math.exp(-11.5 * dt);
-    const lookAlpha = 1.0 - Math.exp(-14.5 * dt);
-
-    currentPos.lerp(_idealPos, posAlpha);
-    currentLook.lerp(_idealLook, lookAlpha);
-
-    camera.position.copy(currentPos);
-    camera.lookAt(currentLook);
-
-    // Dynamic speed + nitro FOV pull-back
-    const targetFov = 60.0 + speedRatio * 9.5 + nitroExtra * 4.5;
-    if (Math.abs(camera.fov - targetFov) > 0.04) {
-      camera.fov = THREE.MathUtils.lerp(
-        camera.fov,
-        targetFov,
-        1.0 - Math.exp(-8.5 * dt)
-      );
+    // Dynamic speed + nitro FOV punch
+    const baseFov = mode === 'hood' ? 68 : 60;
+    const targetFov = baseFov + speedNorm * 10.5 + boostAdd * 7.5;
+    currentFov += (targetFov - currentFov) * Math.min(1, dt * 6.5);
+    if (Math.abs(camera.fov - currentFov) > 0.05) {
+      camera.fov = currentFov;
       camera.updateProjectionMatrix();
     }
   }
 
+  function updateShowroom(dt, { isGarage = false } = {}) {
+    if (autoSpin) {
+      orbitYaw += dt * (isGarage ? 0.32 : 0.24);
+    }
+    const targetDist = isGarage ? 6.2 : 7.0;
+    orbitDist += (targetDist - orbitDist) * Math.min(1, dt * 4);
+    const lookX = isGarage ? -0.9 : -1.1; // Offset car slightly right so left menu doesn't cover it!
+
+    const cx = Math.sin(orbitYaw) * Math.cos(orbitPitch) * orbitDist;
+    const cy = 1.45 + Math.sin(orbitPitch) * orbitDist;
+    const cz = Math.cos(orbitYaw) * Math.cos(orbitPitch) * orbitDist;
+
+    camera.position.lerp(_desiredPos.set(cx + lookX, cy, cz), Math.min(1, dt * 6));
+    camera.lookAt(lookX * 0.65, 0.95, 0);
+
+    if (Math.abs(camera.fov - 46) > 0.1) {
+      camera.fov += (46 - camera.fov) * Math.min(1, dt * 6);
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  function dragOrbit(deltaX, deltaY) {
+    autoSpin = false;
+    orbitYaw -= deltaX * 0.008;
+    orbitPitch = THREE.MathUtils.clamp(orbitPitch + deltaY * 0.005, 0.06, 0.72);
+  }
+
+  function resumeAutoOrbit() {
+    autoSpin = true;
+  }
+
   return {
-    currentPos,
-    currentLook,
+    setTarget,
+    setMode,
+    getMode: () => mode,
+    cycleMode,
+    addShake,
     snapToTarget,
-    update
+    updateRace,
+    updateShowroom,
+    dragOrbit,
+    resumeAutoOrbit
   };
 }

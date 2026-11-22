@@ -1,42 +1,67 @@
 # HORIZON — Asset Credits & License Register
 
-**Last updated:** Phase 2 (`2026-11-22`)  
-**Policy (`AGENT_RULES.md` §2.2–2.4, `PROJECT_BRIEF.md` §5.2):**
-1. Use **free assets only** with verified per-asset licenses (preferring `CC0 1.0` Public Domain or permissive open licenses).
-2. Never use ripped, extracted, pirated, paid, or unlicensed assets, nor any logos, brand identities, UI, music, or car designs from commercial racing franchises.
-3. Every integrated asset must record its **Title, Creator, Source URL, License, Attribution Text, Local Path, Normalization Metadata (`CarVisualRoot`), and Intended Use** in this file before or upon integration.
-4. Our stylized multi-part **Procedural Three.js Sports Car Fallback** guarantees that gameplay development never blocks on external 3D asset hunting.
+**Last updated:** `2026-11-23` (Full Overhaul Release)
+**Policy:** Every external asset integrated into HORIZON is 100% free and open-licensed (**CC0 1.0 Universal Public Domain** or **SIL Open Font License 1.1** for fonts). No commercial, pirated, or franchise-ripped assets are used.
 
 ---
 
-## 1. Integrated Assets Register (Active in Workspace)
+## 1. 3D Vehicle Models (CC0 1.0 Public Domain)
 
-| Asset ID | Title / Description | Creator / Author | Source URL | License | Required Attribution | Local Path | Intended Use & Verification Status |
-|---|---|---|---|---|---|---|---|
-| `AST-CAR-01` | **Apex GT — Stylized Multi-Part Procedural Sports Car** (wedge chassis, cabin glass, fender arches, GT spoiler wing, LED headlights/taillights, dual nitro exhaust flares, 4 independent steering/spinning 5-spoke wheels) | HORIZON Project (In-repo procedural Three.js geometry) | In-repository (`src/vehicle/ProceduralCar.js`) | Original Project Code (`MIT / CC0-equivalent internal`) | None required (original procedural geometry) | `src/vehicle/ProceduralCar.js` | **Primary & Fallback Vehicle Mesh** for Player (`Apex GT` crimson/white) and AI Rivals (`Azure Pulse` blue/cyan, `Solar Vanguard` amber/graphite). Verified canonical `-Z` forward, `4.50 m × 1.90 m × 1.38 m` bounds, `minY = 0.00 m` ground contact. |
-| `AST-SHD-01` | **Under-Car Procedural Contact Shadow Texture** (128×256 soft elliptical radial-gradient canvas texture) | HORIZON Project (In-repo procedural 2D canvas texture) | In-repository (`src/vehicle/ProceduralCar.js`) | Original Project Code (`MIT / CC0-equivalent internal`) | None required (original procedural texture) | `src/vehicle/ProceduralCar.js` | **Grounding Contact Shadow Quad** (`4.75 m × 2.15 m` at `y = 0.015 m`) under every vehicle in the Single Unified Low-End-Compatible Graphics Profile (`AGENT_RULES.md` §9.1). |
-| `AST-WRAP-01` | **Canonical Vehicle Hierarchy & GLB Normalization Wrapper** (`CarPhysicsRoot -> CarVisualRoot -> Model`) | HORIZON Project (In-repo wrapper module) | In-repository (`src/vehicle/CarModelWrapper.js`) | Original Project Code (`MIT / CC0-equivalent internal`) | None required | `src/vehicle/CarModelWrapper.js` | Enforces `1 unit = 1 m`, `+Y` up, `-Z` simulation forward, axle-centered ground origin, dynamic body roll/pitch, and isolated `CarVisualRoot` scale/pivot/yaw normalization for procedural or imported GLB vehicles. |
-| `AST-WLD-01` | **Canonical Spline Road & Batched `InstancedMesh` Countryside + Small-Town World Geometry** (asphalt, anti-Z-fighting shoulders/curbs, dashed markings, guardrails, curve chevrons, wooden fences, rolling hills, trees, town buildings/roofs/awnings, streetlights, checkpoint arches) | HORIZON Project (In-repo procedural Three.js world builder) | In-repository (`src/world/HorizonWorldBuilder.js`, `src/road/RoadSampler.js`) | Original Project Code (`MIT / CC0-equivalent internal`) | None required | `src/world/HorizonWorldBuilder.js` | Generates the connected 721.93 m Countryside-to-Small-Town environment from one canonical spline definition (`94` total draw calls `<= 150` target). |
-| `AST-AUD-01` | **Procedural Web Audio API Racing Sound Synthesizer** (continuous RPM engine hum, tire drift/boundary scrub, nitro turbine whoosh, 3-2-1-GO beeps, checkpoint chime, finish fanfare) | HORIZON Project (In-repo native Web Audio API synthesizer) | In-repository (`src/ui/WebAudioManager.js`) | Original Project Code (`MIT / CC0-equivalent internal`) | None required | `src/ui/WebAudioManager.js` | Zero-external-file real-time audio feedback with mute toggle (`M` key / UI button). |
+All playable and AI vehicle GLTF models come from **Kenney's Car Kit** via the **Poimandres Market CC0 Repository** (`pmndrs/market-assets`), normalized strictly inside `CarVisualRoot` (`yawCorrectionRad: Math.PI`, metric scale `1.62–1.72`, `minY = 0.00 m`, dynamically rigged wheels via `src/vehicle/WheelRig.js`).
 
----
-
-## 2. Vehicle Model Normalization Contract (`CarVisualRoot` Metadata Registry)
-
-Per `AGENT_RULES.md` §5 and `PROJECT_BRIEF.md` §7, every vehicle asset (procedural or imported `.glb`) is registered with explicit normalization metadata applied **strictly inside `CarVisualRoot`** so `CarPhysicsRoot`, steering, camera, and road spline logic always operate in canonical metric space (`1 unit = 1 m`, `+Y` up, `-Z` forward, ground contact at `Y = 0`):
-
-| Model Key | Source Type | Native Forward Axis | `yawCorrectionRad` | `scaleFactor` | `pivotOffsetMeters` (`[x, y, z]`) | Measured World Bounds (`W × H × L`) | Ground Contact `minY` | Wheelbase (`m`) | Isolated View Status |
-|---|---|---|---:|---:|---|---|---:|---:|---|
-| `procedural-sports-car` | Procedural (`src/vehicle/ProceduralCar.js`) | `-Z` `(0, 0, -1)` | `0.0` | `1.0` | `[0.0, 0.0, 0.0]` | `1.90 m × 1.38 m × 4.50 m` | `0.00 m` | `2.72 m` (`±1.36 m`) | **VERIFIED (Phase 2)** |
+| Asset Key | Creator | Source URL | License | Local Path | Use |
+|---|---|---|---|---|---|
+| `car-sports-sedan` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/sports-sedan` | CC0 1.0 | `public/assets/models/cars/sports-sedan.gltf` | Playable **Apex GT** + AI Rival |
+| `car-hatchback` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/hatchback` | CC0 1.0 | `public/assets/models/cars/hatchback.gltf` | Playable **Strada RS** + AI Rival |
+| `car-race` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/race-car` | CC0 1.0 | `public/assets/models/cars/race-car.gltf` | Playable **Veloce F1** + AI Rival |
+| `car-future` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/race-futrure` | CC0 1.0 | `public/assets/models/cars/race-future.gltf` | Playable **Hyperion X** + AI Rival |
+| `car-sedan`, `car-suv`, `car-taxi`, `car-police` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/cars/{sedan,suv-luxury,taxi,police-car}.gltf` | AI Rival & Town Parked Vehicles |
 
 ---
 
-## 3. Pre-Cleared Free Asset Sources (For Optional Future GLB / Texture Additions)
+## 2. 3D Environment, Town & Racing Props (CC0 1.0 Public Domain)
 
-If optional external `.glb` props or textures are added in later phases, they must come from one of the verified free sources below, pass the `<=150` draw-call / low-poly budget check (`AGENT_RULES.md` §9.2.6), be inspected in the isolated wrapper viewer first, and be moved to Section 1 with exact per-file URLs:
+| Asset Keys | Creator | Source URL | License | Local Path | Use |
+|---|---|---|---|---|---|
+| `track-finish`, `racing-tents`, `track-tents`, `forest-cluster` | Kenney | `https://github.com/KenneyNL/Starter-Kit-Racing` | CC0 1.0 | `public/assets/models/kit-racing/*.glb` | Start/Finish Gantry, Paddock Tents, Forests |
+| `building-a..d`, `building-garage`, `fountain`, `trees-cluster`, `trees-tall`, `lightposts` | Kenney | `https://github.com/KenneyNL/Starter-Kit-City-Builder` | CC0 1.0 | `public/assets/models/kit-city/*.glb` | Small-Town Buildings, Plaza Fountain, Trees |
+| `flag`, `cloud` | Kenney | `https://github.com/KenneyNL/Starter-Kit-3D-Platformer` | CC0 1.0 | `public/assets/models/kit-platformer/*.glb` | Track Flags, Sky Clouds |
+| `house-3`, `house-4`, `house-5`, `house-6`, `house-7`, `house-18` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/town/house-*.gltf` | Suburban & Alpine Houses |
+| `tree-big`, `tree-small`, `rock-large`, `rock-small`, `stone-large`, `barrel` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/{nature,racing}/*.gltf` | Countryside Trees, Alpine Cliffs, Track Props |
+| `tree-pine`, `bench` | Sara Vieira (via pmndrs) | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/{nature/low-poly-tree,town/bench}.gltf` | Stylized Pines & Town Benches |
+| `wind-turbine` | CreativeTrio (via pmndrs) | `https://github.com/pmndrs/market-assets/tree/main/files/models/wind-turbine` | CC0 1.0 | `public/assets/models/nature/wind-turbine.gltf` | Animated Ridge Landmarks |
 
-| Candidate Source | License | Allowed Content Types | Mandatory Pre-Integration Checklist |
-|---|---|---|---|
-| **Kenney.nl** (e.g., *Racing Kit*, *City Kit Roads*, *Nature Kit*) | `CC0 1.0 Universal` (Public Domain) | Low-poly GLB vehicles, road barriers, tents, trees, buildings | 1. Verify individual pack `License.txt` is `CC0 1.0`.<br>2. Measure bounding box & triangle count (`<= 3,500 tris` per car).<br>3. Record `yawCorrectionRad`, `scaleFactor`, and `pivotOffsetMeters` inside `CarVisualRoot`. |
-| **Quaternius** (e.g., *Ultimate Stylized Vehicles*, *Modular Buildings*) | `CC0 1.0 Universal` (Public Domain) | Low-poly stylized cars, countryside trees, town buildings | Same 3-step verification above before integration. |
-| **Poly Haven / ambientCG** | `CC0 1.0 Universal` (Public Domain) | Compact `<=1024×1024` surface textures (if needed beyond procedural/palette materials) | Ensure texture resolution `<=1024×1024` (`2048×2048` hard cap) and `SRGBColorSpace` where appropriate. |
+---
+
+## 3. HDRI Skies & PBR Surface Textures (CC0 1.0 Public Domain)
+
+| Asset Key | Creator | Source URL | License | Local Path | Use |
+|---|---|---|---|---|---|
+| `countryside_sky.hdr` | Poly Haven (`citrus_orchard_road_puresky`, 2K) | `https://polyhaven.com/a/citrus_orchard_road_puresky` | CC0 1.0 | `public/assets/hdri/countryside_sky.hdr` | Greenvale Circuit Sky & PMREM IBL |
+| `town_sky.hdr` | Poly Haven (`kloofendal_48d_partly_cloudy_puresky`, 2K) | `https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky` | CC0 1.0 | `public/assets/hdri/town_sky.hdr` | Harbor Town Sprint & Garage IBL |
+| `mountain_sky.hdr` | Poly Haven (`drakensberg_solitary_mountain_puresky`, 2K) | `https://polyhaven.com/a/drakensberg_solitary_mountain_puresky` | CC0 1.0 | `public/assets/hdri/mountain_sky.hdr` | Pine Ridge Pass Sky & PMREM IBL |
+| `asphalt_{diff,nor,rough}` | Poly Haven (`asphalt_02`, 1K) | `https://polyhaven.com/a/asphalt_02` | CC0 1.0 | `public/assets/textures/asphalt_*.jpg` | PBR Track Asphalt Surface |
+| `grass_{diff,nor,rough}` | Poly Haven (`aerial_grass_rock`, 1K) | `https://polyhaven.com/a/aerial_grass_rock` | CC0 1.0 | `public/assets/textures/grass_*.jpg` | Carved Heightfield Terrain Detail |
+| `rock_{diff,nor,rough}` | Poly Haven (`rock_face`, 1K) | `https://polyhaven.com/a/rock_face` | CC0 1.0 | `public/assets/textures/rock_*.jpg` | Mountain & Slope Rock Texture |
+| `concrete_{diff,nor,rough}` | Poly Haven (`concrete_floor_02`, 1K) | `https://polyhaven.com/a/concrete_floor_02` | CC0 1.0 | `public/assets/textures/concrete_*.jpg` | Town Sidewalks, Shoulders & Garage Floor |
+
+---
+
+## 4. Audio Samples & Sprites (CC0 1.0 Public Domain)
+
+| Asset Key | Creator | Source URL | License | Local Path | Use |
+|---|---|---|---|---|---|
+| `engine.ogg`, `engine-high.ogg`, `skid.ogg`, `impact.ogg` | Kenney | `https://github.com/KenneyNL/Starter-Kit-Racing` | CC0 1.0 | `public/assets/audio/*.ogg` | RPM-Crossfaded Engine, Drift Skid, Collision SFX |
+| `ambience.ogg`, `ui-click.ogg`, `ui-confirm.ogg`, `ui-hover.ogg` | Kenney | `https://github.com/KenneyNL/Starter-Kit-City-Builder` | CC0 1.0 | `public/assets/audio/*.ogg` | Wind Bed & UI Feedback Sounds |
+| `checkpoint.ogg` | Kenney | `https://github.com/KenneyNL/Starter-Kit-3D-Platformer` | CC0 1.0 | `public/assets/audio/checkpoint.ogg` | Sector & Lap Chime |
+| `smoke.png`, `blob_shadow.png`, `particle.png` | Kenney | `https://github.com/KenneyNL/Starter-Kit-Racing` & `Starter-Kit-3D-Platformer` | CC0 1.0 | `public/assets/sprites/*.png` | Tire Smoke, Car Contact Shadow, Particles |
+
+---
+
+## 5. Typography & Libraries
+
+| Asset | Creator / License | Local Path / Package |
+|---|---|---|
+| **Russo One** & **Barlow Condensed** | Google Fonts — SIL Open Font License 1.1 | `public/assets/fonts/*.woff2` |
+| **Three.js** + local **DRACO WASM Decoder** | MIT / Apache-2.0 | `three`, `public/draco/*` |
+| **pmndrs/postprocessing** | Zlib License | `postprocessing` |
