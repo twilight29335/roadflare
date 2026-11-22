@@ -78,13 +78,14 @@ For every phase/task:
 
 HORIZON uses **one unified graphics configuration** (no multi-tier `LOW / MEDIUM / HIGH / AUTO` settings menu). The single visual profile must be engineered from the start to look vibrant and cohesive in daytime while remaining smooth and playable on low-end computers and integrated graphics.
 
-### 9.1 Performance & Render Budget
+### 9.1 Performance & Render Budget (Amended 2026-11-22 by Owner Approval)
 - **Standard target:** Average `>=55 FPS` over a repeatable 60-second gameplay run, with 95th-percentile frame time `<=20 ms`.
 - **Low-end baseline floor:** Must maintain a stable, playable `>=30 FPS` on a low-end baseline (4-core CPU, 8 GB RAM, integrated graphics, Chrome Stable at `1366×768`).
-- **Draw calls:** Target `<=150` draw calls; hard cap `200` in normal gameplay view.
-- **Pixel ratio:** Cap renderer pixel ratio at `Math.min(window.devicePixelRatio, 1.5)` (or `1.0` if frame-time budget requires) to prevent fill-rate bottlenecks on high-DPI integrated displays.
-- **Lighting & shadows:** Daytime hemisphere + directional sun lighting plus a under-car contact shadow mesh so vehicles always look grounded; at most **one** directional shadow map (`<=1024×1024` or `2048×2048` max) focused around the player camera frustum, with no expensive full-screen post-processing shaders.
-- **Textures & geometry:** World textures maximum `2048×2048` (prefer `1024×1024` or compressed textures where supported); no more than `2,500` visible repeated-prop instances in the active view.
+- **Draw calls:** Target `<=250` draw calls; hard cap `300` in normal gameplay view.
+- **Pixel ratio:** Cap renderer pixel ratio at `Math.min(window.devicePixelRatio, 1.5)` (or `1.0` via resolution scale slider for low-end devices) to prevent fill-rate bottlenecks on high-DPI integrated displays.
+- **Lighting, shadows & post-FX:** Daytime HDRI IBL + hemisphere fill + directional sun lighting plus an under-car contact shadow mesh so vehicles always look grounded; at most **one** directional shadow map (`<=2048×2048` max) focused around the player camera frustum; lightweight single-pass merged post-processing (`postprocessing`: SMAA, selective bloom, vignette, tone mapping) is permitted within the FPS budget.
+- **Textures & geometry:** World textures maximum `2048×2048` (prefer `1024×1024` or compressed textures where supported); no more than `3,500` visible repeated-prop instances in the active view.
+- **Player-facing UI hygiene:** Never leak academic/development jargon (e.g., "Handout 05", "Phase 7", "0.88x AI", "procedural") into player-facing menus or HUD copy.
 
 ### 9.2 Required Optimizations for the Unified Profile
 1. **`InstancedMesh` for repeated props:** Batch repeated trees, fences, rocks, road posts, streetlights, and modular buildings using `THREE.InstancedMesh` to keep draw calls low.

@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {
   UNIFIED_GRAPHICS_PROFILE,
   createUnifiedRenderer,
@@ -707,6 +708,9 @@ function onFrameRender(clampedDt, rawDt) {
     });
   }
 }
+
+// Boot cleanly onto Title Screen
+openTitleModal();
 
 const loop = createBoundedLoop({
   onFixedStep,

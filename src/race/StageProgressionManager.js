@@ -58,7 +58,7 @@ export function createStageProgressionManager() {
     }
   };
 
-  let selectedRouteId = 'countryside-to-town-sprint';
+  let selectedRouteId = 'stage-1-countryside-sprint';
   let selectedDifficultyKey = 'standard';
 
   function loadFromStorage() {
