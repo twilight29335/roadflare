@@ -17,6 +17,9 @@ All playable and AI supercar/coupe GLB models are normalized strictly inside `Ca
 | `supercar-wedge` | **Ferrari F40** by **PuKkBuMXDD** | `https://poly.pizza/m/RTwim9bhNd` | CC-BY 3.0 | `public/assets/models/supercars/supercar-wedge.glb` | Playable **Veloce F40** Supercar + AI Rival |
 | `supercar-gtr` | **Nissan GTR** by **David Sirera** | `https://poly.pizza/m/a_HKCtYAv2W` | CC-BY 3.0 | `public/assets/models/supercars/supercar-gtr.glb` | Playable **Spectre GT-R** Hyper + AI Rival |
 | `supercar-quaternius` | **Sports Car** by **Quaternius** | `https://poly.pizza/m/1mkmFkAz5v` | CC0 1.0 | `public/assets/models/supercars/supercar-quaternius.glb` | Stylized Sports Car Reserve |
+| `vehicle-pickup` | **Mitsubishi L200** by **Muhammad Reyhan** | `https://poly.pizza/m/4qjS9tFhsJg` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-pickup.glb` | Playable **Atlas 4x4** Pickup Truck |
+| `vehicle-suv` | **Range Rover** by **IvOfficial** | `https://poly.pizza/m/8zk4o6nALW` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-suv.glb` | Playable **Nomad V8 SUV** |
+| `vehicle-buggy` | **Buggy** by **Nick Slough** | `https://poly.pizza/m/eZ_13w7qZh7` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-buggy.glb` | Playable **Dune Raid** Off-Road Buggy |
 | `car-sedan`, `car-suv`, `car-taxi` | Kenney Car Kit | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/cars/{sedan,suv-luxury,taxi}.gltf` | Parked Town Vehicles |
 
 ---

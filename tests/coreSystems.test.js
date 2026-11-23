@@ -41,7 +41,7 @@ describe('CollisionSystem car-to-car response', () => {
 });
 
 describe('SaveSystem progression & persistence', () => {
-  it('unlocks next track and car when finishing podium on Greenvale Circuit', () => {
+  it('keeps all tracks and cars unlocked from the start and persists best times', () => {
     const mem = new Map();
     const fakeStore = {
       getItem: (k) => mem.get(k) ?? null,
@@ -50,24 +50,19 @@ describe('SaveSystem progression & persistence', () => {
 
     const save = createSaveSystem(fakeStore);
     expect(save.isTrackUnlocked('greenvale-circuit')).toBe(true);
-    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(false);
-    expect(save.isCarUnlocked('veloce-f40')).toBe(false);
+    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
+    expect(save.isTrackUnlocked('pine-ridge-pass')).toBe(true);
+    expect(save.isCarUnlocked('atlas-4x4')).toBe(true);
 
-    const outcome = save.recordRaceResult({
+    save.recordRaceResult({
       trackId: 'greenvale-circuit',
       rank: 1,
       totalTimeSec: 112.4,
       bestLapSec: 36.2
     });
 
-    expect(outcome.newlyUnlockedTrackId).toBe('harbor-town-sprint');
-    expect(outcome.newlyUnlockedCarId).toBe('veloce-f40');
-    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
-    expect(save.isCarUnlocked('veloce-f40')).toBe(true);
-
     // Reload from fakeStore and verify persistence
     const save2 = createSaveSystem(fakeStore);
-    expect(save2.isTrackUnlocked('harbor-town-sprint')).toBe(true);
     expect(save2.data.tracks['greenvale-circuit'].bestTimeSec).toBeCloseTo(112.4, 2);
   });
 });

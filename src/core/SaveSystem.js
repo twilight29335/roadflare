@@ -10,6 +10,17 @@ export const DEFAULT_TRACK_ORDER = Object.freeze([
   'pine-ridge-pass'
 ]);
 
+export const ALL_CAR_IDS = Object.freeze([
+  'apex-v12',
+  'veloce-f40',
+  'spectre-gtr',
+  'kuro-rx',
+  'titan-v8',
+  'atlas-4x4',
+  'nomad-suv',
+  'dune-buggy'
+]);
+
 export function createDefaultSaveData() {
   return {
     version: SAVE_VERSION,
@@ -17,8 +28,8 @@ export function createDefaultSaveData() {
     selectedPaintId: 'crimson',
     selectedTrackId: 'greenvale-circuit',
     selectedDifficulty: 'pro',
-    unlockedCars: ['apex-v12', 'kuro-rx', 'titan-v8'],
-    unlockedTracks: ['greenvale-circuit'],
+    unlockedCars: [...ALL_CAR_IDS],
+    unlockedTracks: [...DEFAULT_TRACK_ORDER],
     tracks: {
       'greenvale-circuit': { bestTimeSec: null, bestLapSec: null, bestRank: null, wins: 0 },
       'harbor-town-sprint': { bestTimeSec: null, bestLapSec: null, bestRank: null, wins: 0 },
@@ -46,7 +57,7 @@ export function createSaveSystem(storage = null) {
     const def = createDefaultSaveData();
     if (!raw || typeof raw !== 'object') return def;
 
-    const validCars = new Set(['apex-v12', 'kuro-rx', 'titan-v8', 'veloce-f40', 'spectre-gtr']);
+    const validCars = new Set(ALL_CAR_IDS);
     const merged = {
       ...def,
       selectedCarId:
@@ -62,18 +73,9 @@ export function createSaveSystem(storage = null) {
       selectedDifficulty: ['rookie', 'pro', 'ace'].includes(raw.selectedDifficulty)
         ? raw.selectedDifficulty
         : def.selectedDifficulty,
-      unlockedCars: Array.from(
-        new Set([
-          ...def.unlockedCars,
-          ...(Array.isArray(raw.unlockedCars) ? raw.unlockedCars.filter((c) => validCars.has(c)) : [])
-        ])
-      ),
-      unlockedTracks: Array.from(
-        new Set([
-          ...def.unlockedTracks,
-          ...(Array.isArray(raw.unlockedTracks) ? raw.unlockedTracks : [])
-        ])
-      ),
+      // All cars and all tracks are freely playable from the start
+      unlockedCars: [...ALL_CAR_IDS],
+      unlockedTracks: [...DEFAULT_TRACK_ORDER],
       tracks: { ...def.tracks },
       settings: { ...def.settings, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) }
     };
@@ -173,7 +175,7 @@ export function createSaveSystem(storage = null) {
 
   function unlockAllForDebug() {
     data.unlockedTracks = [...DEFAULT_TRACK_ORDER];
-    data.unlockedCars = ['apex-v12', 'kuro-rx', 'titan-v8', 'veloce-f40', 'spectre-gtr'];
+    data.unlockedCars = [...ALL_CAR_IDS];
     save();
   }
 

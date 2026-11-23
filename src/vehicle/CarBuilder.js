@@ -94,7 +94,7 @@ export function buildCarEntity({
       const origMat = Array.isArray(child.material) ? child.material[0] : child.material;
       const cloned = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: paintHex });
 
-      // Match paintable body materials across Poly Pizza supercars & Kenney kits
+      // Match paintable body materials across Poly Pizza supercars, pickups, SUVs & Kenney kits
       const isPaint =
         matName.includes('bodysg') ||
         matName === 'body' ||
@@ -102,6 +102,8 @@ export function buildCarEntity({
         matName === 'body_paint' ||
         matName === 'chasis' ||
         matName === 'chasis_none' ||
+        matName === 'frontcolor' ||
+        matName === 'texture' ||
         matName === 'white' ||
         (matName.startsWith('paint') && !matName.includes('yellow'));
 

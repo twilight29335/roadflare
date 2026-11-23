@@ -92,24 +92,24 @@ export function createChaseCameraController({ camera }) {
       smoothPos.copy(_desiredPos);
       smoothLook.copy(_desiredLook);
     } else {
-      const backDist = mode === 'chase-far' ? 8.6 : 6.7;
-      const height = mode === 'chase-far' ? 3.55 : 2.75;
+      const backDist = mode === 'chase-far' ? 7.2 : 5.5;
+      const height = mode === 'chase-far' ? 2.85 : 2.22;
       const dirSign = lookBack ? -1 : 1;
 
       // Subtle lateral swing on drift so player sees the exciting car angle!
-      const driftSwing = lookBack ? 0 : THREE.MathUtils.clamp(-st.lateralSpeedMps * 0.14, -1.6, 1.6);
-      const pullBack = backDist + speedNorm * 0.8 + boostAdd * 0.9;
+      const driftSwing = lookBack ? 0 : THREE.MathUtils.clamp(-st.lateralSpeedMps * 0.12, -1.4, 1.4);
+      const pullBack = backDist + speedNorm * 0.65 + boostAdd * 0.75;
 
       _desiredPos.set(
         pos.x - _fwd.x * pullBack * dirSign + _right.x * driftSwing,
-        pos.y + height - Math.sin(st.roadPitchRad) * 1.4,
+        pos.y + height - Math.sin(st.roadPitchRad) * 1.2,
         pos.z - _fwd.z * pullBack * dirSign + _right.z * driftSwing
       );
 
       _desiredLook.set(
-        pos.x + _fwd.x * 11.0 * dirSign,
-        pos.y + 1.25 + Math.sin(st.roadPitchRad) * 5.0,
-        pos.z + _fwd.z * 11.0 * dirSign
+        pos.x + _fwd.x * 11.5 * dirSign,
+        pos.y + 1.15 + Math.sin(st.roadPitchRad) * 5.0,
+        pos.z + _fwd.z * 11.5 * dirSign
       );
 
       const posDamp = lookBack ? 1.0 : 1.0 - Math.exp(-10.5 * dt);
