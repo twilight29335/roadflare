@@ -238,13 +238,18 @@ canvas {
 
 .race-btn > span {
   transform: skewX(10deg);
+  pointer-events: none;
 }
 
 .race-btn:hover {
   background: rgba(255, 90, 31, 0.2);
   border-color: var(--accent);
   border-left-color: var(--accent);
-  transform: skewX(-10deg) translateX(8px);
+  transform: skewX(-10deg) translateX(4px);
+}
+
+.action-bar .race-btn:hover {
+  transform: skewX(-10deg);
 }
 
 .race-btn.primary {

@@ -46,9 +46,13 @@ export function createSaveSystem(storage = null) {
     const def = createDefaultSaveData();
     if (!raw || typeof raw !== 'object') return def;
 
+    const validCars = new Set(['apex-v12', 'kuro-rx', 'titan-v8', 'veloce-f40', 'spectre-gtr']);
     const merged = {
       ...def,
-      selectedCarId: typeof raw.selectedCarId === 'string' ? raw.selectedCarId : def.selectedCarId,
+      selectedCarId:
+        typeof raw.selectedCarId === 'string' && validCars.has(raw.selectedCarId)
+          ? raw.selectedCarId
+          : def.selectedCarId,
       selectedPaintId:
         typeof raw.selectedPaintId === 'string' ? raw.selectedPaintId : def.selectedPaintId,
       selectedTrackId:
@@ -61,7 +65,7 @@ export function createSaveSystem(storage = null) {
       unlockedCars: Array.from(
         new Set([
           ...def.unlockedCars,
-          ...(Array.isArray(raw.unlockedCars) ? raw.unlockedCars : [])
+          ...(Array.isArray(raw.unlockedCars) ? raw.unlockedCars.filter((c) => validCars.has(c)) : [])
         ])
       ),
       unlockedTracks: Array.from(
