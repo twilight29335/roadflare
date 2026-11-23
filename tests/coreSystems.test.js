@@ -51,7 +51,7 @@ describe('SaveSystem progression & persistence', () => {
     const save = createSaveSystem(fakeStore);
     expect(save.isTrackUnlocked('greenvale-circuit')).toBe(true);
     expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(false);
-    expect(save.isCarUnlocked('veloce-f1')).toBe(false);
+    expect(save.isCarUnlocked('veloce-f40')).toBe(false);
 
     const outcome = save.recordRaceResult({
       trackId: 'greenvale-circuit',
@@ -61,9 +61,9 @@ describe('SaveSystem progression & persistence', () => {
     });
 
     expect(outcome.newlyUnlockedTrackId).toBe('harbor-town-sprint');
-    expect(outcome.newlyUnlockedCarId).toBe('veloce-f1');
+    expect(outcome.newlyUnlockedCarId).toBe('veloce-f40');
     expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
-    expect(save.isCarUnlocked('veloce-f1')).toBe(true);
+    expect(save.isCarUnlocked('veloce-f40')).toBe(true);
 
     // Reload from fakeStore and verify persistence
     const save2 = createSaveSystem(fakeStore);

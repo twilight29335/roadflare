@@ -13,11 +13,11 @@ export const DEFAULT_TRACK_ORDER = Object.freeze([
 export function createDefaultSaveData() {
   return {
     version: SAVE_VERSION,
-    selectedCarId: 'apex-gt',
+    selectedCarId: 'apex-v12',
     selectedPaintId: 'crimson',
     selectedTrackId: 'greenvale-circuit',
     selectedDifficulty: 'pro',
-    unlockedCars: ['apex-gt', 'strada-rs'],
+    unlockedCars: ['apex-v12', 'kuro-rx', 'titan-v8'],
     unlockedTracks: ['greenvale-circuit'],
     tracks: {
       'greenvale-circuit': { bestTimeSec: null, bestLapSec: null, bestRank: null, wins: 0 },
@@ -94,7 +94,7 @@ export function createSaveSystem(storage = null) {
       merged.selectedTrackId = 'greenvale-circuit';
     }
     if (!merged.unlockedCars.includes(merged.selectedCarId)) {
-      merged.selectedCarId = 'apex-gt';
+      merged.selectedCarId = 'apex-v12';
     }
 
     return merged;
@@ -154,12 +154,12 @@ export function createSaveSystem(storage = null) {
           newlyUnlockedTrackId = nextTrack;
         }
       }
-      if (trackId === 'greenvale-circuit' && !data.unlockedCars.includes('veloce-f1')) {
-        data.unlockedCars.push('veloce-f1');
-        newlyUnlockedCarId = 'veloce-f1';
-      } else if (trackId === 'harbor-town-sprint' && !data.unlockedCars.includes('hyperion-x')) {
-        data.unlockedCars.push('hyperion-x');
-        newlyUnlockedCarId = 'hyperion-x';
+      if (trackId === 'greenvale-circuit' && !data.unlockedCars.includes('veloce-f40')) {
+        data.unlockedCars.push('veloce-f40');
+        newlyUnlockedCarId = 'veloce-f40';
+      } else if (trackId === 'harbor-town-sprint' && !data.unlockedCars.includes('spectre-gtr')) {
+        data.unlockedCars.push('spectre-gtr');
+        newlyUnlockedCarId = 'spectre-gtr';
       }
     }
 
@@ -169,7 +169,7 @@ export function createSaveSystem(storage = null) {
 
   function unlockAllForDebug() {
     data.unlockedTracks = [...DEFAULT_TRACK_ORDER];
-    data.unlockedCars = ['apex-gt', 'strada-rs', 'veloce-f1', 'hyperion-x'];
+    data.unlockedCars = ['apex-v12', 'kuro-rx', 'titan-v8', 'veloce-f40', 'spectre-gtr'];
     save();
   }
 

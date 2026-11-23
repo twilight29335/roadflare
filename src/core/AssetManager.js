@@ -9,15 +9,18 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
  */
 export const ASSET_MANIFEST = Object.freeze({
   models: {
-    // Playable & AI Cars (Kenney Car Kit CC0)
-    'car-sports-sedan': '/assets/models/cars/sports-sedan.gltf',
-    'car-hatchback': '/assets/models/cars/hatchback.gltf',
-    'car-race': '/assets/models/cars/race-car.gltf',
-    'car-future': '/assets/models/cars/race-future.gltf',
+    // Playable & AI Supercars / Sports Cars (Poly Pizza CC0 & CC-BY)
+    'supercar-v12': '/assets/models/supercars/supercar-v12.glb',
+    'supercar-wedge': '/assets/models/supercars/supercar-wedge.glb',
+    'supercar-rx': '/assets/models/supercars/supercar-rx.glb',
+    'supercar-gtr': '/assets/models/supercars/supercar-gtr.glb',
+    'supercar-muscle': '/assets/models/supercars/supercar-muscle.glb',
+    'supercar-quaternius': '/assets/models/supercars/supercar-quaternius.glb',
+
+    // Parked Town Cars (Kenney Car Kit CC0)
     'car-sedan': '/assets/models/cars/sedan.gltf',
     'car-suv': '/assets/models/cars/suv-luxury.gltf',
     'car-taxi': '/assets/models/cars/taxi.gltf',
-    'car-police': '/assets/models/cars/police-car.gltf',
 
     // Nature Props (Kenney / CreativeTrio / SaraVieira CC0)
     'tree-big': '/assets/models/nature/tree-big.gltf',

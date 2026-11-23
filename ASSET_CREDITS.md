@@ -5,17 +5,19 @@
 
 ---
 
-## 1. 3D Vehicle Models (CC0 1.0 Public Domain)
+## 1. 3D Vehicle Models (Poly Pizza CC-BY / CC0 & Kenney CC0)
 
-All playable and AI vehicle GLTF models come from **Kenney's Car Kit** via the **Poimandres Market CC0 Repository** (`pmndrs/market-assets`), normalized strictly inside `CarVisualRoot` (`yawCorrectionRad: Math.PI`, metric scale `1.62–1.72`, `minY = 0.00 m`, dynamically rigged wheels via `src/vehicle/WheelRig.js`).
+All playable and AI supercar/coupe GLB models are normalized strictly inside `CarVisualRoot` (`yawCorrectionRad: Math.PI`, metric scale, centered X/Z, `minY = 0.00 m`, dynamically rigged wheels via `src/vehicle/WheelRig.js`).
 
-| Asset Key | Creator | Source URL | License | Local Path | Use |
+| Asset Key | Title & Creator | Source URL | License | Local Path | Use |
 |---|---|---|---|---|---|
-| `car-sports-sedan` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/sports-sedan` | CC0 1.0 | `public/assets/models/cars/sports-sedan.gltf` | Playable **Apex GT** + AI Rival |
-| `car-hatchback` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/hatchback` | CC0 1.0 | `public/assets/models/cars/hatchback.gltf` | Playable **Strada RS** + AI Rival |
-| `car-race` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/race-car` | CC0 1.0 | `public/assets/models/cars/race-car.gltf` | Playable **Veloce F1** + AI Rival |
-| `car-future` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/race-futrure` | CC0 1.0 | `public/assets/models/cars/race-future.gltf` | Playable **Hyperion X** + AI Rival |
-| `car-sedan`, `car-suv`, `car-taxi`, `car-police` | Kenney | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/cars/{sedan,suv-luxury,taxi,police-car}.gltf` | AI Rival & Town Parked Vehicles |
+| `supercar-v12` | **CAR Model** by **Ignition Labs** | `https://poly.pizza/m/5zUWP5UsLg-` | CC-BY 3.0 | `public/assets/models/supercars/supercar-v12.glb` | Playable **Apex V12** Supercar + AI Rival |
+| `supercar-rx` | **Mazda RX-7** by **IvOfficial** | `https://poly.pizza/m/SnIoWlh7S2` | CC-BY 3.0 | `public/assets/models/supercars/supercar-rx.glb` | Playable **Kuro RX** Street Coupe + AI Rival |
+| `supercar-muscle` | **2015 Dodge Challenger** by **Grzybek** | `https://poly.pizza/m/1jB8I4t5w4` | CC-BY 3.0 | `public/assets/models/supercars/supercar-muscle.glb` | Playable **Titan V8** Muscle GT + AI Rival |
+| `supercar-wedge` | **Ferrari F40** by **PuKkBuMXDD** | `https://poly.pizza/m/RTwim9bhNd` | CC-BY 3.0 | `public/assets/models/supercars/supercar-wedge.glb` | Playable **Veloce F40** Supercar + AI Rival |
+| `supercar-gtr` | **Nissan GTR** by **David Sirera** | `https://poly.pizza/m/a_HKCtYAv2W` | CC-BY 3.0 | `public/assets/models/supercars/supercar-gtr.glb` | Playable **Spectre GT-R** Hyper + AI Rival |
+| `supercar-quaternius` | **Sports Car** by **Quaternius** | `https://poly.pizza/m/1mkmFkAz5v` | CC0 1.0 | `public/assets/models/supercars/supercar-quaternius.glb` | Stylized Sports Car Reserve |
+| `car-sedan`, `car-suv`, `car-taxi` | Kenney Car Kit | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/cars/{sedan,suv-luxury,taxi}.gltf` | Parked Town Vehicles |
 
 ---
 
