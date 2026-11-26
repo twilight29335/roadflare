@@ -804,7 +804,7 @@ export function buildCarEntity({
       const triCount = child.geometry?.index
         ? child.geometry.index.count / 3
         : (child.geometry?.attributes?.position?.count || 0) / 3;
-      child.castShadow = isPlayer ? triCount >= 90 : triCount >= 450 && !wheelMeshSet.has(child);
+      child.castShadow = isPlayer ? triCount >= 90 && !wheelMeshSet.has(child) : triCount >= 450 && !wheelMeshSet.has(child);
       child.receiveShadow = true;
 
       if (child.geometry) {

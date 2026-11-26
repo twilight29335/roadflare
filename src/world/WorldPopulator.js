@@ -96,7 +96,10 @@ function seededRng(seed) {
  * This collapses 9-material architectural buildings into 2 InstancedMeshes (1 Matte + 1 Reflective Glass)
  * and multi-material trees/ships/cars into 1–2 InstancedMeshes, keeping total draw calls ~120!
  */
-function extractInstancedParts(gltf, { stripBelowY = 0, wallTintHex = null, wallTintStrength = 0.0 } = {}) {
+function extractInstancedParts(
+  gltf,
+  { stripBelowY = 0, wallTintHex = null, wallTintStrength = 0.0, unifyStreetlightMetal = false } = {}
+) {
   if (!gltf?.scene) return [];
   gltf.scene.updateMatrixWorld(true);
 
@@ -165,14 +168,10 @@ function extractInstancedParts(gltf, { stripBelowY = 0, wallTintHex = null, wall
       }
 
       const isGlass = matName.includes('glass') || matName.includes('window') || matName.includes('wndow');
-      const isParkedCarPaint = matName.startsWith('paint') && (
-        matName.includes('red') ||
-        matName.includes('green') ||
-        matName.includes('yellow') ||
-        matName.includes('blue')
-      );
       if (isGlass) {
         _col.setHex(0x182b45);
+      } else if (unifyStreetlightMetal && (matName.includes('green') || matName.includes('pole') || matName.includes('metal'))) {
+        _col.setHex(0x1e293b);
       } else if (matName.includes('cartire')) {
         _col.setHex(0x15181f);
       } else if (matName.startsWith('lightback')) {
@@ -201,28 +200,18 @@ function extractInstancedParts(gltf, { stripBelowY = 0, wallTintHex = null, wall
       }
       geo.setAttribute('color', new THREE.BufferAttribute(bakedCols, 3));
 
-      const bucketKey = isGlass
-        ? '__untex_glass__'
-        : isParkedCarPaint
-          ? '__untex_carpaint__'
-          : '__untex_matte__';
+      const bucketKey = isGlass ? '__untex_glass__' : '__untex_matte__';
       const sharedMat = isGlass
         ? new THREE.MeshStandardMaterial({
             vertexColors: true,
             roughness: 0.10,
             metalness: 0.45
           })
-        : isParkedCarPaint
-          ? new THREE.MeshStandardMaterial({
-              vertexColors: true,
-              roughness: 0.34,
-              metalness: 0.16
-            })
-          : new THREE.MeshStandardMaterial({
-              vertexColors: true,
-              roughness: 0.80,
-              metalness: 0.04
-            });
+        : new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.72,
+            metalness: 0.08
+          });
 
       rawParts.push({ geometry: geo, material: sharedMat, matSig: bucketKey, hasVertColor: true });
     } else {
@@ -324,6 +313,7 @@ function addInstancedBatch(
     tintStrength = 1.0,
     wallTintHex = null,
     wallTintStrength = 0.0,
+    unifyStreetlightMetal = false,
     overrideMap = null,
     overrideNormalMap = null,
     windSwayUniform = null,
@@ -331,12 +321,12 @@ function addInstancedBatch(
   } = {}
 ) {
   if (!gltf || !transforms.length) return null;
-  const parts = extractInstancedParts(gltf, { stripBelowY, wallTintHex, wallTintStrength });
+  const parts = extractInstancedParts(gltf, { stripBelowY, wallTintHex, wallTintStrength, unifyStreetlightMetal });
   const created = [];
   // Spatial Chunking for large batches:
   // Enables Three.js frustum culling on behind-camera quarters while keeping draw calls tightly bounded!
   let transformChunks = [transforms];
-  if (transforms.length >= 96) {
+  if (transforms.length >= 160) {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (let i = 0; i < transforms.length; i++) {
       const t = transforms[i];
@@ -534,83 +524,71 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     'q-bldg-center4': [],
     'q-cottage-gable1': [],
     'q-cottage-round1': [],
+    'q-barn': [],
+    'q-silo': [],
     'q-gazebo': [],
     'q-market-1': [],
     'q-market-2': [],
     'q-crate': [],
+    'q-streetlight-single': [],
     'q-streetlight-double': [],
-    'house-3': [],
-    'house-5': [],
     bench: [],
-    'racing-tents': [],
-    'track-tents': [],
     flag: [],
     barrel: [],
     'car-sedan': [],
     'car-taxi': [],
     'car-suv': [],
-    'car-hatchback': [],
-    'car-sports-sedan': [],
-    'car-van': []
+    'car-hatchback': []
   };
 
   // =========================================================================
-  // 1. TRACKSIDE RACING PADDOCKS, TENTS & FLAGS (Grounded on Flattened Pads!)
+  // 1. UNIFIED HORIZON MOTORSPORT PADDOCK CANOPIES & FLAGS
   // =========================================================================
-  if (theme !== 'desert') {
-    const tentIndices = sampledTrack.isLoop
-      ? [-16, -8, 0, 8, 16].map((off) => ((off % N) + N) % N)
-      : [6, 14];
-    for (const sIdx of tentIndices) {
+  const townNorthRuralGroup = new THREE.Group();
+  townNorthRuralGroup.name = 'HarborNorthRuralGroup';
+  if (theme === 'town') {
+    group.add(townNorthRuralGroup);
+  }
+
+  {
+    const paddockGroup = new THREE.Group();
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.56 });
+    const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.56 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.58, roughness: 0.36 });
+    const offsets =
+      theme === 'desert'
+        ? [-20, -10, 0, 10, 20]
+        : sampledTrack.isLoop
+          ? [-16, -8, 0, 8, 16]
+          : [6, 14];
+
+    for (const off of offsets) {
+      const sIdx = ((off % N) + N) % N;
       const s = samples[sIdx];
       if (!s) continue;
       const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
-      const lat = s.widthMeters * 0.5 + 12.8;
-      const x = s.position.x + s.flatRight.x * lat;
-      const z = s.position.z + s.flatRight.z * lat;
-      if (isClearOfRoad(x, z, 6.2)) {
-        const y = groundMinY(x, z, 4.0) - 0.06;
-        buckets[sIdx % 2 === 0 ? 'racing-tents' : 'track-tents'].push({
-          x,
-          y,
-          z,
-          rotY: yaw - Math.PI * 0.5,
-          sx: 1.0
-        });
-      }
-    }
-  } else {
-    // Desert Horizon Motorsport Pit Canopies
-    const desertPaddockGroup = new THREE.Group();
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xd94814, roughness: 0.62 });
-    const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.62 });
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.38 });
-    for (const off of [-20, -10, 0, 10, 20]) {
-      const sIdx = ((off % N) + N) % N;
-      const s = samples[sIdx];
-      const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
-      const lat = s.widthMeters * 0.5 + 12.2;
+      const lat = s.widthMeters * 0.5 + (theme === 'desert' ? 12.2 : 12.6);
       const x = s.position.x + s.flatRight.x * lat;
       const z = s.position.z + s.flatRight.z * lat;
       if (!isClearOfRoad(x, z, 5.8)) continue;
-      const y = groundMinY(x, z, 3.5);
+      const y = groundMinY(x, z, 3.6) - 0.04;
 
       const pav = new THREE.Group();
       pav.position.set(x, y, z);
       pav.rotation.y = yaw;
       const fascia = new THREE.Mesh(
         new THREE.BoxGeometry(6.0, 0.38, 6.0),
-        Math.abs(off) % 20 === 0 ? canopyMat : canopyAltMat
+        Math.abs(off) % 16 === 0 || (theme === 'desert' && Math.abs(off) % 20 === 0) ? canopyMat : canopyAltMat
       );
       fascia.position.y = 3.25;
-      fascia.castShadow = true;
+      fascia.castShadow = theme !== 'town';
       const peak = new THREE.Mesh(
         new THREE.ConeGeometry(4.3, 1.25, 4),
-        Math.abs(off) % 20 === 0 ? canopyMat : canopyAltMat
+        Math.abs(off) % 16 === 0 || (theme === 'desert' && Math.abs(off) % 20 === 0) ? canopyMat : canopyAltMat
       );
       peak.position.y = 4.05;
       peak.rotation.y = Math.PI * 0.25;
-      peak.castShadow = true;
+      peak.castShadow = theme !== 'town';
       pav.add(fascia, peak);
       for (const lx of [-2.75, 2.75]) {
         for (const lz of [-2.75, 2.75]) {
@@ -619,11 +597,13 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           pav.add(pole);
         }
       }
-      desertPaddockGroup.add(pav);
-      buckets.barrel.push({ x: x - 3.3, y, z: z + 2.2, rotY: 0.4, sx: 1.4 });
+      paddockGroup.add(pav);
+      if (theme === 'desert') {
+        buckets.barrel.push({ x: x - 3.3, y, z: z + 2.2, rotY: 0.4, sx: 1.4 });
+      }
     }
-    mergeStaticGroupMeshes(desertPaddockGroup);
-    group.add(desertPaddockGroup);
+    mergeStaticGroupMeshes(paddockGroup);
+    (theme === 'town' ? townNorthRuralGroup : group).add(paddockGroup);
   }
 
   // Trackside flags along corners & start/finish
@@ -658,7 +638,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     { key: 'q-bldg-slim3', scale: 3.25, halfW: 2.0, halfD: 3.6 },
     { key: 'q-bldg-center4', scale: 2.95, halfW: 3.6, halfD: 3.8 }
   ];
-  const parkedCarKeys = ['car-sedan', 'car-taxi', 'car-suv', 'car-hatchback', 'car-sports-sedan', 'car-van'];
+  const parkedCarKeys = ['car-sedan', 'car-taxi', 'car-suv', 'car-hatchback'];
 
   const lampTransforms = [];
   const planterTransforms = [];
@@ -709,7 +689,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         trackDef.hasHarborWater && s.position.x > 165 && s.position.z < -1035 && s.position.z > -1370;
 
       // Cohesive Multi-Story Coastal European Architecture facing the street (`+Z` front facade!)
-      if (i % 6 === 0) {
+      if (i % 7 === 0) {
         for (const side of [-1, 1]) {
           if (onWaterfrontEast && side === 1) continue;
 
@@ -753,11 +733,12 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
               sx: 5.1
             });
           } else {
-            lampTransforms.push({
+            buckets['q-streetlight-single'].push({
               x,
               y: s.position.y + 0.21,
               z,
-              rotY: yaw + (side > 0 ? Math.PI : 0)
+              rotY: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
+              sx: 5.1
             });
           }
         }
@@ -955,7 +936,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     } else {
       // Countryside (Greenvale Circuit & Harbor Town Highland Overlook):
       // Rich natural Quaternius oak, birch, pine, weeping willow & golden-autumn woodlands
-      if (i % 6 === 0) {
+      if (i % 7 === 0) {
         for (const side of [-1, 1]) {
           const lat = s.widthMeters * 0.5 + 9.2 + rng() * 52;
           const x = s.position.x + s.flatRight.x * side * lat;
@@ -1067,7 +1048,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       }
 
       // Distant hillside pine stands
-      if (i % 16 === 8) {
+      if (i % 22 === 8) {
         const side = rng() > 0.5 ? 1 : -1;
         const lat = s.widthMeters * 0.5 + 42 + rng() * 48;
         const x = s.position.x + s.flatRight.x * side * lat;
@@ -1090,14 +1071,14 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         const x = s.position.x + s.flatRight.x * side * lat;
         const z = s.position.z + s.flatRight.z * side * lat;
         if (isClearOfRoad(x, z, 10.0)) {
-          const ruralCottages = ['q-cottage-gable1', 'q-cottage-round1', 'house-3', 'house-5'];
+          const ruralCottages = ['q-cottage-gable1', 'q-cottage-round1'];
           const rKey = ruralCottages[Math.floor(rng() * ruralCottages.length)];
           buckets[rKey].push({
             x,
             y: groundMinY(x, z, 3.5) - 0.16,
             z,
             rotY: yaw + (side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5),
-            sx: rKey.startsWith('q-cottage') ? 3.2 : 5.4
+            sx: 3.2
           });
           buckets.tractor.push({
             x: x + 6.4,
@@ -1190,6 +1171,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           bulb.position.set(Math.cos(a) * 9.2, Math.sin(a) * 9.2, 0.22);
           ferrisLightWheel.add(bulb);
         }
+        mergeStaticGroupMeshes(ferrisLightWheel);
         group.add(ferrisLightWheel);
 
         // Festival Village Gazebo & Market Stalls beside the Ferris Wheel
@@ -1199,14 +1181,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       }
     }
 
-    // Authentic Red Timber Barns & Silver Grain Silos on Countryside Ridges
-    const barnGroup = new THREE.Group();
-    barnGroup.name = 'CountrysideBarnsAndSilos';
-    const barnRedMat = new THREE.MeshStandardMaterial({ color: 0xa62626, roughness: 0.82 });
-    const barnRoofMat = new THREE.MeshStandardMaterial({ color: 0x2c3545, roughness: 0.65, metalness: 0.18 });
-    const barnTrimMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72 });
-    const siloMetalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.36, metalness: 0.68 });
-
+    // Authentic Stylized Quaternius Barns & Grain Silos on Countryside Ridges
     for (const dFrac of [0.17, 0.64]) {
       const bs = sampledTrack.getSampleAtDistance(sampledTrack.totalLengthMeters * dFrac);
       const side = dFrac < 0.4 ? -1 : 1;
@@ -1215,39 +1190,21 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       if (!isClearOfRoad(bx, bz, 14)) continue;
       const by = groundMinY(bx, bz, 5.5) - 0.15;
       const bYaw = Math.atan2(-bs.flatTangent.x, -bs.flatTangent.z) + (side < 0 ? 0.4 : -0.4);
-
-      const bNode = new THREE.Group();
-      bNode.position.set(bx, by, bz);
-      bNode.rotation.y = bYaw;
-
-      const body = new THREE.Mesh(new THREE.BoxGeometry(10.5, 6.2, 15.0), barnRedMat);
-      body.position.y = 3.1;
-      body.castShadow = true;
-      body.receiveShadow = true;
-
-      const gambrel = new THREE.Mesh(new THREE.ConeGeometry(8.2, 4.2, 4), barnRoofMat);
-      gambrel.position.y = 8.2;
-      gambrel.rotation.y = Math.PI * 0.25;
-      gambrel.scale.set(1.0, 1.0, 1.38);
-      gambrel.castShadow = true;
-
-      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(4.2, 4.0, 15.22), barnTrimMat);
-      doorFrame.position.y = 2.0;
-
-      const siloShaft = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, 11.8, 14), siloMetalMat);
-      siloShaft.position.set(7.6, 5.9, -3.5);
-      siloShaft.castShadow = true;
-
-      const siloDome = new THREE.Mesh(new THREE.SphereGeometry(2.36, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), siloMetalMat);
-      siloDome.position.set(7.6, 11.8, -3.5);
-
-      bNode.add(body, gambrel, doorFrame, siloShaft, siloDome);
-      barnGroup.add(bNode);
+      buckets['q-barn'].push({ x: bx, y: by, z: bz, rotY: bYaw, sx: 1.9 });
+      const sxPos = bx + Math.cos(bYaw) * 10.5 - Math.sin(bYaw) * -3.5;
+      const szPos = bz - Math.sin(bYaw) * 10.5 + Math.cos(bYaw) * -3.5;
+      if (isClearOfRoad(sxPos, szPos, 8)) {
+        buckets['q-silo'].push({
+          x: sxPos,
+          y: groundMinY(sxPos, szPos, 2.5) - 0.10,
+          z: szPos,
+          rotY: bYaw,
+          sx: 1.85
+        });
+      }
     }
-    mergeStaticGroupMeshes(barnGroup);
-    group.add(barnGroup);
 
-    // Animated Stone & Timber Countryside Windmills (`q-windmill` with spinning `Mill_Blades`!)
+    // Animated Stone & Timber Countryside Windmills (`q-windmill` with merged tower + spinning `Mill_Blades`)
     const millGltf = assetManager?.getModel('q-windmill');
     if (millGltf?.scene) {
       for (const [mIdx, dFrac] of [0.34, 0.84].entries()) {
@@ -1262,20 +1219,40 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         millClone.scale.setScalar(3.35);
         millClone.rotation.y = Math.atan2(-ms.flatTangent.x, -ms.flatTangent.z) + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5);
 
+        millClone.updateMatrixWorld(true);
         let bladesNode = null;
         millClone.traverse((c) => {
-          if (c.isMesh) {
-            c.castShadow = true;
-            c.receiveShadow = true;
-          }
           if (c.name === 'Mill_Blades') {
             bladesNode = c;
           }
         });
-        group.add(millClone);
+        const bladeMatInMill = bladesNode
+          ? millClone.matrixWorld.clone().invert().multiply(bladesNode.matrixWorld)
+          : null;
+        if (bladesNode && bladesNode.parent) {
+          bladesNode.parent.remove(bladesNode);
+        }
+        millClone.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = mIdx === 0;
+            c.receiveShadow = true;
+          }
+        });
+        mergeStaticGroupMeshes(millClone);
         if (bladesNode) {
+          if (bladeMatInMill) {
+            bladeMatInMill.decompose(bladesNode.position, bladesNode.quaternion, bladesNode.scale);
+          }
+          bladesNode.traverse((c) => {
+            if (c.isMesh) {
+              c.castShadow = false;
+              c.receiveShadow = true;
+            }
+          });
+          millClone.add(bladesNode);
           animatedWindmillBlades.push({ node: bladesNode, speed: 0.95 + mIdx * 0.22 });
         }
+        group.add(millClone);
       }
     }
   }
@@ -1333,17 +1310,25 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
+      const jetInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.32, 2.0, 10), jetMat, 5);
       for (let j = 0; j < 5; j++) {
         const isCenter = j === 0;
-        const jGeo = new THREE.ConeGeometry(isCenter ? 0.45 : 0.28, isCenter ? 2.8 : 1.7, 10);
-        const jet = new THREE.Mesh(jGeo, jetMat);
         const a = ((j - 1) / 4) * Math.PI * 2;
         const rJet = isCenter ? 0 : 1.35;
         const baseJetY = fy + (isCenter ? 2.45 : 1.65);
-        jet.position.set(fx + Math.cos(a) * rJet, baseJetY, fz + Math.sin(a) * rJet);
-        townNearDetailGroup.add(jet);
-        animatedFountainJets.push({ mesh: jet, baseY: baseJetY, phase: j * 1.1 });
+        const sx = isCenter ? 1.4 : 0.88;
+        const syBase = isCenter ? 1.4 : 0.85;
+        const jx = fx + Math.cos(a) * rJet;
+        const jz = fz + Math.sin(a) * rJet;
+        _dummy.position.set(jx, baseJetY, jz);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(sx, syBase, sx);
+        _dummy.updateMatrix();
+        jetInst.setMatrixAt(j, _dummy.matrix);
+        animatedFountainJets.push({ inst: jetInst, idx: j, x: jx, baseY: baseJetY, z: jz, sx, syBase, phase: j * 1.1 });
       }
+      jetInst.instanceMatrix.needsUpdate = true;
+      townNearDetailGroup.add(jetInst);
 
       // Flanking Scenic Park Gazebo & Market Stalls strictly off-road along the Civic Finish Square
       const gazeboX = fx + finS.flatRight.x * 16.0;
@@ -1391,7 +1376,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         group,
         libGltf,
         [{ x: lx, y: ly + 0.12, z: lz, rotY: yawFin, sx: 9.2 }],
-        { castShadow: true, receiveShadow: true, name: 'Inst_TownCivicHall' }
+        { castShadow: true, receiveShadow: true, name: 'Inst_TownCivicHall', tintHex: 0xf0e8da, tintStrength: 0.25 }
       );
     }
 
@@ -1569,7 +1554,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         marinaGroup,
         towerGltf,
         [{ x: 276, y: 2.6, z: -1385, rotY: -0.6, sx: 5.6 }],
-        { castShadow: true, receiveShadow: true, name: 'Inst_CoastalLighthouse' }
+        { castShadow: true, receiveShadow: true, name: 'Inst_CoastalLighthouse', tintHex: 0xf0e8da, tintStrength: 0.25 }
       );
 
       lighthouseBeam = new THREE.Group();
@@ -2129,9 +2114,14 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       !modelKey.startsWith('q-rock-') &&
       !modelKey.startsWith('car-') &&
       !modelKey.startsWith('q-bldg-') &&
+      !modelKey.startsWith('q-cottage') &&
+      !modelKey.startsWith('q-market') &&
+      !modelKey.startsWith('q-streetlight') &&
       !modelKey.startsWith('q-bush') &&
       !modelKey.startsWith('q-grass') &&
       !modelKey.startsWith('q-cactus') &&
+      modelKey !== 'tractor' &&
+      modelKey !== 'q-gazebo' &&
       modelKey !== 'q-wheat' &&
       modelKey !== 'q-rock-moss' &&
       modelKey !== 'q-wood-log' &&
@@ -2144,17 +2134,15 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       modelKey !== 'q-birch-1' &&
       modelKey !== 'q-oak-autumn' &&
       modelKey !== 'q-willow' &&
-      modelKey !== 'q-streetlight-double' &&
+      modelKey !== 'q-palm-1' &&
+      modelKey !== 'q-palm-2' &&
       modelKey !== 'q-flowers' &&
       modelKey !== 'q-agave' &&
       modelKey !== 'bench' &&
       modelKey !== 'flag' &&
       modelKey !== 'barrel';
 
-    const stripBelowY =
-      modelKey === 'racing-tents' || modelKey === 'track-tents'
-        ? 0.255
-        : 0;
+    const stripBelowY = 0;
 
     const isDesertRock = theme === 'desert' && modelKey.startsWith('q-rock-') && modelKey !== 'q-rock-moss';
     let tintHex = null;
@@ -2171,6 +2159,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     const wallTintHex = buildingWallTints[bucketKey] ?? null;
     const wallTintStrength = wallTintHex !== null ? 0.58 : 0.0;
     const swayStrength = windSwayStrengthByKey[bucketKey] || 0.0;
+    const unifyStreetlightMetal = modelKey === 'q-streetlight-double' || modelKey === 'q-streetlight-single';
 
     const isTownStreetDetail =
       theme === 'town' &&
@@ -2184,10 +2173,9 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         modelKey === 'q-gazebo' ||
         modelKey === 'q-crate' ||
         modelKey === 'q-streetlight-double' ||
+        modelKey === 'q-streetlight-single' ||
         modelKey === 'bench' ||
         modelKey === 'barrel' ||
-        modelKey === 'racing-tents' ||
-        modelKey === 'track-tents' ||
         modelKey === 'flag');
 
     const isTownMidDetail =
@@ -2196,6 +2184,60 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         modelKey === 'q-bldg-columns2' ||
         modelKey === 'q-bldg-slim3' ||
         modelKey === 'q-bldg-balcony3');
+
+    const isNorthernRuralAsset =
+      theme === 'town' &&
+      !isTownStreetDetail &&
+      !isTownMidDetail &&
+      (modelKey.startsWith('q-oak') ||
+        modelKey.startsWith('q-pine') ||
+        modelKey.startsWith('q-bush') ||
+        modelKey.startsWith('q-grass') ||
+        modelKey === 'q-birch-1' ||
+        modelKey === 'q-willow' ||
+        modelKey === 'q-flowers' ||
+        modelKey === 'q-wheat' ||
+        modelKey === 'q-rock-moss' ||
+        modelKey === 'q-wood-log' ||
+        modelKey === 'tractor' ||
+        modelKey === 'q-barn' ||
+        modelKey === 'q-silo');
+
+    if (isNorthernRuralAsset) {
+      const northList = list.filter((t) => t.z > -720);
+      const southList = list.filter((t) => t.z <= -720);
+      if (northList.length > 0) {
+        addInstancedBatch(townNorthRuralGroup, gltf, northList, {
+          castShadow: cast,
+          receiveShadow: true,
+          name: `Inst_${bucketKey}_North`,
+          stripBelowY,
+          tintHex,
+          tintStrength,
+          wallTintHex,
+          wallTintStrength,
+          unifyStreetlightMetal,
+          windSwayUniform: swayStrength > 0 ? windUniform : null,
+          windSwayStrength: swayStrength
+        });
+      }
+      if (southList.length > 0) {
+        addInstancedBatch(group, gltf, southList, {
+          castShadow: cast,
+          receiveShadow: true,
+          name: `Inst_${bucketKey}`,
+          stripBelowY,
+          tintHex,
+          tintStrength,
+          wallTintHex,
+          wallTintStrength,
+          unifyStreetlightMetal,
+          windSwayUniform: swayStrength > 0 ? windUniform : null,
+          windSwayStrength: swayStrength
+        });
+      }
+      continue;
+    }
 
     const targetBatchParent = isTownStreetDetail
       ? townNearDetailGroup
@@ -2212,6 +2254,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       tintStrength,
       wallTintHex,
       wallTintStrength,
+      unifyStreetlightMetal,
       overrideMap: null,
       overrideNormalMap: null,
       windSwayUniform: swayStrength > 0 ? windUniform : null,
@@ -2227,9 +2270,10 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
 
     if (theme === 'town' && camera) {
       // Distance LOD chunking (`AGENT_RULES.md` §9.2.3): cull street-level micro-props & secondary facades
-      // while the player is north on the high ridge overlook, keeping distant city skyline & ships intact!
+      // north on the ridge overlook, and cull distant northern rural forest behind downtown skyline at the Harbor!
       townNearDetailGroup.visible = camera.position.z < -260;
       townMidDetailGroup.visible = camera.position.z < -160;
+      townNorthRuralGroup.visible = camera.position.z > -760;
     }
 
     for (let i = 0; i < animatedTurbines.length; i++) {
@@ -2268,8 +2312,14 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     for (let i = 0; i < animatedFountainJets.length; i++) {
       const fj = animatedFountainJets[i];
       const pulse = 0.88 + Math.sin(animClock * 5.2 + fj.phase) * 0.14;
-      fj.mesh.scale.set(1.0, pulse, 1.0);
-      fj.mesh.position.y = fj.baseY + (pulse - 1.0) * 0.45;
+      _dummy.position.set(fj.x, fj.baseY + (pulse - 1.0) * 0.45, fj.z);
+      _dummy.rotation.set(0, 0, 0);
+      _dummy.scale.set(fj.sx, fj.syBase * pulse, fj.sx);
+      _dummy.updateMatrix();
+      fj.inst.setMatrixAt(fj.idx, _dummy.matrix);
+      if (i === animatedFountainJets.length - 1) {
+        fj.inst.instanceMatrix.needsUpdate = true;
+      }
     }
     if (lighthouseBeam) {
       lighthouseBeam.rotation.y += dt * 0.85;

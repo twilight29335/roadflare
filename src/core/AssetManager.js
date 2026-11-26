@@ -57,13 +57,11 @@ export const ASSET_MANIFEST = Object.freeze({
     'wind-turbine': '/assets/models/nature/wind-turbine.gltf',
     'cloud': '/assets/models/kit-platformer/cloud.glb',
 
-    // Racing Props (Kenney Starter-Kit-Racing / Platformer CC0)
-    'racing-tents': '/assets/models/kit-racing/tents.glb',
-    'track-tents': '/assets/models/kit-racing/track-tents.glb',
+    // Racing Props (Kit-Platformer / Kenney CC0)
     'flag': '/assets/models/kit-platformer/flag.glb',
     'barrel': '/assets/models/racing/barrel.gltf',
 
-    // Town Buildings, Harbor Vessels, Streetscape & Landmarks (Quaternius & Kenney CC0)
+    // Town Buildings, Farmsteads, Harbor Vessels & Landmarks (Official Quaternius CC0 & Kenney CC0)
     'q-bldg-balcony2': '/assets/models/town/q-bldg-balcony2.glb',
     'q-bldg-columns2': '/assets/models/town/q-bldg-columns2.glb',
     'q-bldg-gable2': '/assets/models/town/q-bldg-gable2.glb',
@@ -74,11 +72,14 @@ export const ASSET_MANIFEST = Object.freeze({
     'q-bldg-center4': '/assets/models/town/q-bldg-center4.glb',
     'q-cottage-gable1': '/assets/models/town/q-cottage-gable1.glb',
     'q-cottage-round1': '/assets/models/town/q-cottage-round1.glb',
+    'q-barn': '/assets/models/nature/q-barn.glb',
+    'q-silo': '/assets/models/nature/q-silo.glb',
     'q-windmill': '/assets/models/town/q-windmill.glb',
     'q-gazebo': '/assets/models/town/q-gazebo.glb',
     'q-market-1': '/assets/models/town/q-market-1.glb',
     'q-market-2': '/assets/models/town/q-market-2.glb',
     'q-crate': '/assets/models/town/q-crate.glb',
+    'q-streetlight-single': '/assets/models/town/q-streetlight-single.glb',
     'q-streetlight-double': '/assets/models/town/q-streetlight-double.glb',
     'q-sailboat': '/assets/models/town/q-sailboat.glb',
     'q-cruiseship': '/assets/models/town/q-cruiseship.glb',
@@ -88,8 +89,6 @@ export const ASSET_MANIFEST = Object.freeze({
     'tower': '/assets/models/town/tower.gltf',
     'ferris-wheel': '/assets/models/town/ferris-wheel.gltf',
     'fountain': '/assets/models/kit-city/fountain.glb',
-    'house-3': '/assets/models/town/house-3.gltf',
-    'house-5': '/assets/models/town/house-5.gltf',
     'bench': '/assets/models/town/bench.gltf'
   },
 

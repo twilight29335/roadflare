@@ -10,7 +10,7 @@ function mergeGroupByMaterial(container) {
   const invRoot = container.matrixWorld.clone().invert();
   const buckets = new Map();
   container.traverse((ch) => {
-    if (!ch.isMesh || !ch.geometry || Array.isArray(ch.material)) return;
+    if (!ch.isMesh || ch.isInstancedMesh || !ch.geometry || Array.isArray(ch.material)) return;
     let list = buckets.get(ch.material);
     if (!list) {
       list = [];
@@ -1166,6 +1166,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
         _dummy.updateMatrix();
         inst.setMatrixAt(idx, _dummy.matrix);
 
+        _dummy.position.addScaledVector(s.flatTangent, 0.08);
         _dummy.position.y = s.position.y + 0.55;
         _dummy.updateMatrix();
         bPostInst.setMatrixAt(bpIdx++, _dummy.matrix);
@@ -1217,6 +1218,10 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     group.add(gridInst);
   }
 
+  const portalStructuresGroup = new THREE.Group();
+  portalStructuresGroup.name = 'TrackPortalStructures';
+  group.add(portalStructuresGroup);
+
   // Harbor Town Gateway Arch (offset +16 samples into Town so it stands clear of Sector 2 arch!)
   for (let i = 1; i < N - 20; i++) {
     if (samples[i - 1].zone !== 'town' && samples[i].zone === 'town') {
@@ -1236,20 +1241,22 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       for (const side of [-1, 1]) {
         const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.35, 1.25), stoneMat);
         plinth.position.set(side * hw, 0.68, 0);
-        plinth.castShadow = true;
         const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), colMat);
         pillar.position.set(side * hw, 3.8, 0);
         pillar.castShadow = true;
         gateGroup.add(plinth, pillar);
       }
-      const banner = new THREE.Mesh(
-        new THREE.BoxGeometry(gateSpanW, 1.6, 0.58),
-        [colMat, colMat, colMat, colMat, signMat, signMat]
-      );
-      banner.position.set(0, 6.5, 0);
-      banner.castShadow = true;
-      gateGroup.add(banner);
-      group.add(gateGroup);
+      const bannerCore = new THREE.Mesh(new THREE.BoxGeometry(gateSpanW, 1.6, 0.58), colMat);
+      bannerCore.position.set(0, 6.5, 0);
+      bannerCore.castShadow = true;
+      gateGroup.add(bannerCore);
+      for (const faceZ of [-0.295, 0.295]) {
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(gateSpanW, 1.6), signMat);
+        face.position.set(0, 6.5, faceZ);
+        if (faceZ < 0) face.rotation.y = Math.PI;
+        gateGroup.add(face);
+      }
+      portalStructuresGroup.add(gateGroup);
       break;
     }
   }
@@ -1272,6 +1279,14 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     roughness: 0.58,
     side: THREE.DoubleSide
   });
+  const sharedStripeMat = new THREE.MeshStandardMaterial({
+    map: getCheckerTexture(),
+    roughness: 0.68,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
+  });
+  const startBannerCache = new Map();
 
   sampledTrack.checkpoints.forEach((cp) => {
     const s = sampledTrack.getSampleAtDistance(cp.distanceMeters);
@@ -1279,17 +1294,10 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     if (cp.isStart || cp.isFinish) {
       const stripeGeo = new THREE.PlaneGeometry(s.widthMeters - 0.5, 2.6);
       stripeGeo.rotateX(-Math.PI * 0.5);
-      const stripeMat = new THREE.MeshStandardMaterial({
-        map: getCheckerTexture(),
-        roughness: 0.68,
-        polygonOffset: true,
-        polygonOffsetFactor: -3,
-        polygonOffsetUnits: -3
-      });
-      const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+      const stripe = new THREE.Mesh(stripeGeo, sharedStripeMat);
       stripe.position.copy(s.position).addScaledVector(s.up, 0.075);
       stripe.lookAt(stripe.position.x + s.tangent.x, stripe.position.y + s.tangent.y, stripe.position.z + s.tangent.z);
-      group.add(stripe);
+      portalStructuresGroup.add(stripe);
 
       const archHolder = new THREE.Group();
       archHolder.position.copy(s.position);
@@ -1302,7 +1310,6 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       for (const side of [-1, 1]) {
         const foot = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 1.5), trussAccentMat);
         foot.position.set(side * hw, 0.35, 0);
-        foot.castShadow = true;
         foot.receiveShadow = true;
 
         const colA = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, gantryH, 8), trussMat);
@@ -1311,7 +1318,6 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
 
         const colB = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, gantryH, 8), trussMat);
         colB.position.set(side * hw, gantryH * 0.5, 0.4);
-        colB.castShadow = true;
 
         const pennant = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 3.3), sidePennantMat);
         pennant.position.set(side * (hw + 0.66), 4.0, 0);
@@ -1320,30 +1326,41 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
 
       const spanW = hw * 2 + 1.2;
       const bannerTex = getGantryBannerTexture(cp.isFinish && !cp.isStart, spanW / 1.62);
-      const bannerFaceMat = new THREE.MeshStandardMaterial({
-        map: bannerTex,
-        roughness: 0.38,
-        metalness: 0.10
-      });
-      const beam = new THREE.Mesh(
-        new THREE.BoxGeometry(spanW, 1.62, 0.92),
-        [trussMat, trussMat, colMatSafe(trussMat), trussMat, bannerFaceMat, bannerFaceMat]
-      );
+      const bCacheKey = `${cp.isFinish && !cp.isStart ? 'f' : 's'}_${bannerTex?.uuid || 0}`;
+      let bannerFaceMat = startBannerCache.get(bCacheKey);
+      if (!bannerFaceMat) {
+        bannerFaceMat = new THREE.MeshStandardMaterial({
+          map: bannerTex,
+          roughness: 0.38,
+          metalness: 0.10
+        });
+        startBannerCache.set(bCacheKey, bannerFaceMat);
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(spanW, 1.62, 0.92), trussMat);
       beam.position.set(0, gantryH - 0.45, 0);
       beam.castShadow = true;
+      archHolder.add(beam);
+      for (const faceZ of [-0.465, 0.465]) {
+        const bFace = new THREE.Mesh(new THREE.PlaneGeometry(spanW, 1.62), bannerFaceMat);
+        bFace.position.set(0, gantryH - 0.45, faceZ);
+        if (faceZ < 0) bFace.rotation.y = Math.PI;
+        archHolder.add(bFace);
+      }
 
       const crownBeam = new THREE.Mesh(new THREE.BoxGeometry(spanW + 0.4, 0.22, 1.1), trussAccentMat);
       crownBeam.position.set(0, gantryH + 0.46, 0);
-      archHolder.add(beam, crownBeam);
+      archHolder.add(crownBeam);
 
       if (cp.isStart) {
         // 5 Live Synchronized Start Gantry Signal Pods facing the starting grid (+Z in local gantry space!)
         const podBox = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.62, 0.34), trussMat);
         podBox.position.set(0, gantryH - 1.56, 0.42);
         archHolder.add(podBox);
+        portalStructuresGroup.add(archHolder);
 
-        mergeGroupByMaterial(archHolder);
-
+        const lampHolder = new THREE.Group();
+        lampHolder.position.copy(archHolder.position);
+        lampHolder.quaternion.copy(archHolder.quaternion);
         for (let k = 0; k < 5; k++) {
           const lampMat = new THREE.MeshStandardMaterial({
             color: 0x1e293b,
@@ -1354,10 +1371,10 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
           const lampLens = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), lampMat);
           lampLens.scale.set(1.0, 1.0, 0.55);
           lampLens.position.set((k - 2) * 1.32, gantryH - 1.56, 0.58);
-          archHolder.add(lampLens);
+          lampHolder.add(lampLens);
           startGantryLampMats.push(lampMat);
         }
-        group.add(archHolder);
+        group.add(lampHolder);
       } else {
         const podMat = new THREE.MeshStandardMaterial({
           color: 0xfacc15,
@@ -1370,8 +1387,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
           pod.position.set(k * 1.5, gantryH - 1.5, 0.46);
           archHolder.add(pod);
         }
-        mergeGroupByMaterial(archHolder);
-        group.add(archHolder);
+        portalStructuresGroup.add(archHolder);
       }
     } else {
       const pylonGroup = new THREE.Group();
@@ -1400,7 +1416,6 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
 
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.46, portalH, 0.56), trussMat);
         post.position.set(side * hw, portalH * 0.5, 0);
-        post.castShadow = true;
 
         const fin = new THREE.Mesh(new THREE.BoxGeometry(0.30, portalH * 0.72, 0.26), trussAccentMat);
         fin.position.set(side * (hw + 0.34), portalH * 0.38, 0);
@@ -1411,20 +1426,22 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
         pylonGroup.add(foot, post, fin, strip);
       }
 
-      const topBeam = new THREE.Mesh(
-        new THREE.BoxGeometry(spanW, 1.02, 0.58),
-        [trussMat, trussMat, trussMat, trussMat, secBannerMat, secBannerMat]
-      );
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(spanW, 1.02, 0.58), trussMat);
       topBeam.position.set(0, portalH - 0.2, 0);
-      topBeam.castShadow = true;
+      pylonGroup.add(topBeam);
+      for (const faceZ of [-0.295, 0.295]) {
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(spanW, 1.02), secBannerMat);
+        face.position.set(0, portalH - 0.2, faceZ);
+        if (faceZ < 0) face.rotation.y = Math.PI;
+        pylonGroup.add(face);
+      }
 
       const topLight = new THREE.Mesh(new THREE.BoxGeometry(hw * 1.6, 0.14, 0.62), lightMat);
       topLight.position.set(0, portalH - 0.76, 0);
-      pylonGroup.add(topBeam, topLight);
+      pylonGroup.add(topLight);
 
       checkpointGates.push({ orderIndex: cp.orderIndex, lightMat });
-      mergeGroupByMaterial(pylonGroup);
-      group.add(pylonGroup);
+      portalStructuresGroup.add(pylonGroup);
     }
   });
 
@@ -1468,9 +1485,10 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       camHead.position.set(side * hw, 2.25, 0);
       trapGroup.add(post, beacon, camHead);
     }
-    mergeGroupByMaterial(trapGroup);
-    group.add(trapGroup);
+    portalStructuresGroup.add(trapGroup);
   }
+
+  mergeGroupByMaterial(portalStructuresGroup);
 
   function updateCheckpointVisuals(nextRequiredIdx, timeSec = 0) {
     const pulse = 1.45 + Math.sin(timeSec * 5.2) * 0.45;
