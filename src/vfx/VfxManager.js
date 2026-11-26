@@ -109,7 +109,7 @@ export function createVfxManager({ scene, assetManager }) {
     map: smokeTex,
     color: 0xffffff,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.42,
     alphaTest: 0.01,
     depthWrite: false,
     side: THREE.DoubleSide
@@ -161,7 +161,7 @@ export function createVfxManager({ scene, assetManager }) {
 
   // 2. COLLISION, NITRO SPARKS, AERO VAPOR & CONFETTI POOL
   const SPARK_MAX = 168;
-  const sparkGeo = new THREE.BoxGeometry(0.085, 0.085, 0.62);
+  const sparkGeo = new THREE.BoxGeometry(0.032, 0.032, 0.44);
   const sparkMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
@@ -243,13 +243,13 @@ export function createVfxManager({ scene, assetManager }) {
   const moteMat = new THREE.PointsMaterial({
     color: 0xfff3d1,
     map: moteTex || null,
-    size: 0.20,
+    size: 0.13,
     transparent: true,
-    opacity: 0.36,
+    opacity: 0.30,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  moteMat.customProgramCacheKey = () => 'horizon_air_motes_v2';
+  moteMat.customProgramCacheKey = () => 'horizon_air_motes_v3';
   moteMat.onBeforeCompile = (shader) => {
     shader.uniforms.uMoteTime = moteUniforms.uMoteTime;
     shader.uniforms.uCamCenter = moteUniforms.uCamCenter;
@@ -258,7 +258,8 @@ export function createVfxManager({ scene, assetManager }) {
         '#include <common>',
         `#include <common>
         uniform float uMoteTime;
-        uniform vec3 uCamCenter;`
+        uniform vec3 uCamCenter;
+        varying float vMoteCamFade;`
       )
       .replace(
         '#include <begin_vertex>',
@@ -271,6 +272,22 @@ export function createVfxManager({ scene, assetManager }) {
         vec3 wrapped = mod(rel - uCamCenter + boxSpan * 0.5, boxSpan) - boxSpan * 0.5;
         transformed = uCamCenter + wrapped;
         transformed.y = max(uCamCenter.y - 1.4, transformed.y);`
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vMoteCamFade = smoothstep(4.2, 10.0, length(mvPosition.xyz));`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying float vMoteCamFade;`
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        gl_FragColor.a *= vMoteCamFade;`
       );
   };
   const motePoints = new THREE.Points(moteGeo, moteMat);
@@ -559,12 +576,12 @@ export function createVfxManager({ scene, assetManager }) {
     if (wantDriftSmoke || wantCurbDust || wantOffRoadDust) {
       const smokeHex =
         st.zone === 'desert'
-          ? 0xe7b68a
+          ? wantOffRoadDust ? 0xd47c4e : 0xe5b98e
           : wantOffRoadDust
-            ? 0x9b8e68
+            ? 0xa4966e
             : wantCurbDust && !wantDriftSmoke
               ? 0xd6ccb8
-              : 0xe2e8f0;
+              : 0xf1f5f9;
       spawnSmoke(pos.x + backX - cosY * 0.72, pos.y, pos.z + backZ + sinY * 0.72, st.velocityX, st.velocityZ, smokeHex);
       spawnSmoke(pos.x + backX + cosY * 0.72, pos.y, pos.z + backZ - sinY * 0.72, st.velocityX, st.velocityZ, smokeHex);
       if (wantDriftSmoke) {
@@ -584,13 +601,13 @@ export function createVfxManager({ scene, assetManager }) {
       moteUniforms.uCamCenter.value.copy(camera.position);
       if (activeZone === 'desert') {
         moteMat.color.setHex(0xffcba0);
-        moteMat.opacity = 0.46;
+        moteMat.opacity = 0.36;
       } else if (activeZone === 'town') {
         moteMat.color.setHex(0xe0f2fe);
-        moteMat.opacity = 0.34;
+        moteMat.opacity = 0.26;
       } else {
         moteMat.color.setHex(0xfff7d6);
-        moteMat.opacity = 0.38;
+        moteMat.opacity = 0.30;
       }
     } else {
       motePoints.visible = false;
