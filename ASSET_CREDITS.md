@@ -1,43 +1,45 @@
 # HORIZON — Asset Credits & License Register
 
-**Last updated:** `2026-11-25` (Complete Game Polish & Next-Gen Visual Overhaul)
-**Policy:** Every external asset integrated into HORIZON is 100% free and open-licensed (**CC0 1.0 Universal Public Domain**, **CC-BY 3.0**, **MIT**, or **SIL Open Font License 1.1** for fonts). No commercial, pirated, or franchise-ripped assets are used.
+**Last updated:** `2026-11-27` (Unified Art Style Pass: *Sunlit Graphic Motorsport*)
+**Policy:** Every external asset integrated into HORIZON is 100% free and open-licensed (**CC0 1.0 Universal Public Domain**, **CC-BY 3.0**, **MIT**, **Apache-2.0**, **Zlib**, or **SIL Open Font License 1.1** for fonts). No commercial, pirated, or franchise-ripped assets are used.
 
 ---
 
-## 1. 3D Vehicle Models (Poly Pizza CC-BY & Kenney CC0)
+## 1. 3D Vehicle Models (Poly Pizza CC-BY 3.0 & Kenney CC0)
 
-All playable and AI supercar/coupe/4x4 GLB models are normalized inside `CarVisualRoot` (`yawCorrectionRad`, true metric automotive proportions, centered X/Z, `minY = 0.00 m`, dynamically rigged wheels via `src/vehicle/WheelRig.js`, and opaque Clearcoat paint atlases via `src/vehicle/CarBuilder.js`).
+All playable and AI supercar/coupe/4x4 GLB models are normalized inside `CarVisualRoot` (`yawCorrectionRad`, true metric automotive proportions, centered X/Z, `minY = 0.00 m`, dynamically rigged wheels via `src/vehicle/WheelRig.js`, cohesive `#161B26` smoked glass, `#1A1E26` vulcanized tires, and opaque Clearcoat paint atlases via `src/vehicle/CarBuilder.js`). Every playable vehicle is capped under `<= 16,000` triangles (`4,323–14,772` tris). Four Poly Pizza CC-BY 3.0 models (`Kuro RX`, `Atlas 4x4`, `Nomad V8 SUV`, `Dune Raid`) were directly modified (geometry decimation/cleanup and unified 6-spoke wheel replacement), and `Apex V12`'s baked front emblem decal is dynamically painted over at runtime.
 
-| Asset Key | Title & Creator | Source URL | License | Local Path | Use |
+| Asset Key | Title & Creator | Source URL | License | Local Path | Use & Modification Notes |
 |---|---|---|---|---|---|
-| `supercar-v12` | **CAR Model** by **Ignition Labs** | `https://poly.pizza/m/5zUWP5UsLg-` | CC-BY 3.0 | `public/assets/models/supercars/supercar-v12.glb` | Playable **Apex V12** Supercar + AI Rival |
-| `supercar-rx` | **Mazda RX-7** by **IvOfficial** | `https://poly.pizza/m/SnIoWlh7S2` | CC-BY 3.0 | `public/assets/models/supercars/supercar-rx.glb` | Playable **Kuro RX** Street Coupe + AI Rival |
+| `supercar-v12` | **CAR Model** by **Ignition Labs** | `https://poly.pizza/m/5zUWP5UsLg-` | CC-BY 3.0 | `public/assets/models/supercars/supercar-v12.glb` | Playable **Apex V12** Supercar + AI Rival *(front emblem crest masked via runtime canvas paint)* |
+| `supercar-rx` | **Mazda RX-7** by **IvOfficial** | `https://poly.pizza/m/SnIoWlh7S2` | CC-BY 3.0 | `public/assets/models/supercars/supercar-rx.glb` | Playable **Kuro RX** Street Coupe + AI Rival *(modified: vertex-welded & decimated from 19,720 to 9,184 tris; unified 6-spoke wheels)* |
 | `supercar-muscle` | **2015 Dodge Challenger** by **Grzybek** | `https://poly.pizza/m/1jB8I4t5w4` | CC-BY 3.0 | `public/assets/models/supercars/supercar-muscle.glb` | Playable **Titan V8** Muscle GT + AI Rival |
 | `supercar-wedge` | **Ferrari F40** by **PuKkBuMXDD** | `https://poly.pizza/m/RTwim9bhNd` | CC-BY 3.0 | `public/assets/models/supercars/supercar-wedge.glb` | Playable **Veloce F40** Supercar + AI Rival |
 | `supercar-gtr` | **Nissan GTR** by **David Sirera** | `https://poly.pizza/m/a_HKCtYAv2W` | CC-BY 3.0 | `public/assets/models/supercars/supercar-gtr.glb` | Playable **Spectre GT-R** Hyper + AI Rival |
-| `vehicle-pickup` | **Mitsubishi L200** by **Muhammad Reyhan** | `https://poly.pizza/m/4qjS9tFhsJg` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-pickup.glb` | Playable **Atlas 4x4** Pickup Truck |
-| `vehicle-suv` | **Range Rover** by **IvOfficial** | `https://poly.pizza/m/8zk4o6nALW` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-suv.glb` | Playable **Nomad V8 SUV** |
-| `vehicle-buggy` | **Buggy** by **Nick Slough** | `https://poly.pizza/m/eZ_13w7qZh7` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-buggy.glb` | Playable **Dune Raid** Off-Road Buggy |
-| `car-sedan`, `car-suv`, `car-taxi`, `car-hatchback`, `car-sports-sedan`, `car-van` | **Kenney Car Kit** | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/cars/{sedan,suv-luxury,taxi,hatchback,sports-sedan,van}.gltf` | Parked Town Vehicles |
+| `vehicle-pickup` | **Mitsubishi L200** by **Muhammad Reyhan** | `https://poly.pizza/m/4qjS9tFhsJg` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-pickup.glb` | Playable **Atlas 4x4** Pickup Truck *(modified: octagonal wheel discs replaced with unified 6-spoke 4x4 wheels, 4,323 tris; headlamp bloom toned)* |
+| `vehicle-suv` | **Range Rover** by **IvOfficial** | `https://poly.pizza/m/8zk4o6nALW` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-suv.glb` | Playable **Nomad V8 SUV** *(modified: decimated from 31,418 to 13,416 tris, roof bag & spare tire removed, unified 6-spoke wheels, satin trim)* |
+| `vehicle-buggy` | **Buggy** by **Nick Slough** | `https://poly.pizza/m/eZ_13w7qZh7` | CC-BY 3.0 | `public/assets/models/supercars/vehicle-buggy.glb` | Playable **Dune Raid** Off-Road Buggy *(modified: bull skull/horn meshes & pipe shard stripped, unified 6-spoke knobby wheels, 6,660 tris)* |
+| `car-sedan`, `car-suv`, `car-taxi`, `car-hatchback`, `car-sports-sedan`, `car-van` | **Kenney Car Kit** | `https://kenney.nl` / `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/cars/{sedan,suv-luxury,taxi,hatchback,sports-sedan,van}.gltf` | Parked Town Vehicles *(harmonized coastal paints, `#182B45` smoked glass, `#15181F` tires)* |
 
 ---
 
 ## 2. 3D Architecture, Foliage, Crops, Marine & Racing Props (CC0 1.0 Public Domain)
 
-| Asset Keys | Creator | Source URL | License | Local Path | Use |
+All newly sourced Quaternius assets in the Unified Art Style Pass were downloaded directly from official `quaternius.com` / `quaternius.itch.io` distributions and verified via pack `License.txt` (**CC0 1.0 Universal Public Domain**).
+
+| Asset Keys | Creator & Pack | Official Source URL | License | Local Path | Use |
 |---|---|---|---|---|---|
-| `q-bldg-balcony2`, `q-bldg-columns2`, `q-bldg-gable2`, `q-bldg-shop2`, `q-bldg-wide2`, `q-bldg-balcony3`, `q-bldg-slim3`, `q-bldg-center4`, `q-cottage-gable1`, `q-cottage-round1` | **Quaternius** (*Ultimate Modular Buildings Pack*) | `https://quaternius.com` / `https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/buildings_pack_3` | CC0 1.0 | `public/assets/models/town/q-*.glb` | Harbor Town Coastal Architecture & Countryside Cottages |
-| `q-windmill`, `q-gazebo`, `q-market-1`, `q-market-2`, `q-crate` | **Quaternius** (*Village & Market Props Pack*) | `https://quaternius.com` / `https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/medieval_village_pack` | CC0 1.0 | `public/assets/models/town/q-{windmill,gazebo,market-1,market-2,crate}.glb` | Animated Countryside Windmills, Park Gazebos, Waterfront Market Stalls & Dock Crates |
-| `q-streetlight-double` | **Quaternius** (*Ultimate Street Pack*) | `https://quaternius.com` / `https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/street_pack` | CC0 1.0 | `public/assets/models/town/q-streetlight-double.glb` | Harbor Town Boulevard Double-Arm Streetlights |
-| `q-oak-1`, `q-oak-2`, `q-oak-autumn`, `q-birch-1`, `q-pine-1`, `q-pine-2`, `q-willow`, `q-dead-tree`, `q-palm-1`, `q-palm-2`, `q-bush-1`, `q-bush-berries`, `q-flowers`, `q-grass-1`, `q-grass-2`, `q-rock-moss`, `q-wood-log`, `q-cactus-1`, `q-cactus-2`, `q-cactus-flower`, `q-agave` | **Quaternius** (*Ultimate Nature Pack*) | `https://quaternius.com` / `https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/nature_pack` | CC0 1.0 | `public/assets/models/nature/q-*.glb` | Woodlands, Weeping Willows, Wind-Swaying 3D Grass Tufts, Mossy Boulders, Fallen Logs, Palms, Cacti & Canyon Deadwood |
-| `q-wheat` | **Quaternius** (*Ultimate Crops Pack*) | `https://quaternius.com` / `https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/crops_pack` | CC0 1.0 | `public/assets/models/nature/q-wheat.glb` | Golden Countryside Farmstead Wheat Fields |
-| `q-sailboat`, `q-cruiseship`, `q-tallship`, `q-boat-row` | **Quaternius** (*Ships Pack*) | `https://quaternius.com` / `https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/ships_pack` | CC0 1.0 | `public/assets/models/town/q-{sailboat,cruiseship,tallship,boat-row}.glb` | Buoyant Harbor Marina Sailboats, Skiffs, Cruiser & Tall Ship |
-| `racing-tents`, `track-tents` | **Kenney** | `https://github.com/KenneyNL/Starter-Kit-Racing` | CC0 1.0 | `public/assets/models/kit-racing/*.glb` | Paddock Tents & Racing Props |
-| `fountain` | **Kenney** | `https://github.com/KenneyNL/Starter-Kit-City-Builder` | CC0 1.0 | `public/assets/models/kit-city/fountain.glb` | Harbor Town Finish Plaza Animated Fountain |
-| `flag`, `cloud` | **Kenney** | `https://github.com/KenneyNL/Starter-Kit-3D-Platformer` | CC0 1.0 | `public/assets/models/kit-platformer/*.glb` | Trackside Flags & Drifting 3D Sky Cumulus Clouds |
-| `library-large`, `tower`, `ferris-wheel`, `house-3`, `house-5` | **Kenney** | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/town/*.gltf` | Town Civic Hall, Coastal Lighthouse, Spinning Festival Ferris Wheel & Rural Houses |
-| `tractor`, `rock-large`, `rock-small`, `stone-large`, `barrel` | **Kenney** | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/{nature,racing}/*.gltf` | Farm Tractors, Canyon Boulders, Sandstone Arches & Pit Props |
+| `q-bldg-balcony2`, `q-bldg-columns2`, `q-bldg-gable2`, `q-bldg-shop2`, `q-bldg-wide2`, `q-bldg-balcony3`, `q-bldg-slim3`, `q-bldg-center4`, `q-cottage-gable1`, `q-cottage-round1` | **Quaternius** (*Modular Buildings Pack*) | `https://quaternius.com` | CC0 1.0 | `public/assets/models/town/q-{bldg-*,cottage-*}.glb` | Harbor Town Coastal Architecture & Greenvale Cottages |
+| `q-barn`, `q-silo` | **Quaternius** (*Farm Buildings Pack*) | `https://quaternius.itch.io/lowpoly-farm-buildings` (`https://quaternius.com`) | CC0 1.0 | `public/assets/models/nature/q-{barn,silo}.glb` | Greenvale Countryside Timber Barns & Grain Silos |
+| `q-windmill`, `q-gazebo`, `q-market-1`, `q-market-2`, `q-crate` | **Quaternius** (*Medieval Village MegaKit* / *Village & Market Props*) | `https://quaternius.itch.io/medieval-village-megakit` (`https://quaternius.com`) | CC0 1.0 | `public/assets/models/town/q-{windmill,gazebo,market-1,market-2,crate}.glb` | Animated Countryside Windmills, Park Gazebos, Waterfront Market Stalls & Dock Crates |
+| `q-streetlight-single`, `q-streetlight-double` | **Quaternius** (*Modular Street Pack*) | `https://quaternius.itch.io/lowpoly-modular-street` (`https://quaternius.com`) | CC0 1.0 | `public/assets/models/town/q-streetlight-{single,double}.glb` | Harbor Town & Greenvale Single- & Double-Arm Streetlights (`#1E293B` dark iron) |
+| `q-oak-1`, `q-oak-2`, `q-oak-autumn`, `q-birch-1`, `q-pine-1`, `q-pine-2`, `q-willow`, `q-dead-tree`, `q-palm-1`, `q-palm-2`, `q-bush-1`, `q-bush-berries`, `q-flowers`, `q-grass-1`, `q-grass-2`, `q-rock-1`, `q-rock-4`, `q-rock-6`, `q-rock-moss`, `q-wood-log`, `q-cactus-1`, `q-cactus-2`, `q-cactus-flower`, `q-agave` | **Quaternius** (*Ultimate Nature Pack*) | `https://quaternius.itch.io/150-lowpoly-nature-models` (`https://quaternius.com`) | CC0 1.0 | `public/assets/models/nature/q-*.glb` | Woodlands, Weeping Willows, Wind-Swaying 3D Grass, Stratified Redrock Boulders (`q-rock-1/4/6`), Mossy Rocks, Fallen Logs, Palms, Cacti & Canyon Deadwood |
+| `q-wheat` | **Quaternius** (*Crops Pack*) | `https://quaternius.com` | CC0 1.0 | `public/assets/models/nature/q-wheat.glb` | Golden Countryside Farmstead Wheat Fields |
+| `q-sailboat`, `q-cruiseship`, `q-tallship`, `q-boat-row` | **Quaternius** (*Ships Pack*) | `https://quaternius.com` | CC0 1.0 | `public/assets/models/town/q-{sailboat,cruiseship,tallship,boat-row}.glb` | Buoyant Harbor Marina Sailboats, Skiffs, Cruiser & Tall Ship |
+| `fountain` | **Kenney** (*Starter Kit City Builder*) | `https://kenney.nl` / `https://github.com/KenneyNL/Starter-Kit-City-Builder` | CC0 1.0 | `public/assets/models/kit-city/fountain.glb` | Harbor Town Finish Plaza Animated Fountain |
+| `flag`, `cloud` | **Kenney** (*Starter Kit 3D Platformer*) | `https://kenney.nl` / `https://github.com/KenneyNL/Starter-Kit-3D-Platformer` | CC0 1.0 | `public/assets/models/kit-platformer/*.glb` | Trackside Flags & Drifting 3D Sky Cumulus Clouds |
+| `library-large`, `tower`, `ferris-wheel` | **Kenney** | `https://kenney.nl` / `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/town/{library-large,tower,ferris-wheel}.gltf` | Harbor Civic Hall, Coastal Lighthouse & Spinning Festival Ferris Wheel *(coastal limestone tint pass)* |
+| `tractor`, `barrel` | **Kenney** | `https://kenney.nl` / `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/{nature,racing}/{tractor,barrel}.gltf` | Farm Tractors & Trackside Pit Props |
 | `bench` | **Sara Vieira** (via pmndrs) | `https://github.com/pmndrs/market-assets/tree/main/files/models/` | CC0 1.0 | `public/assets/models/town/bench.gltf` | Promenade & Sidewalk Benches |
 | `wind-turbine` | **CreativeTrio** (via pmndrs) | `https://github.com/pmndrs/market-assets/tree/main/files/models/wind-turbine` | CC0 1.0 | `public/assets/models/nature/wind-turbine.gltf` | Animated Ridge Wind Turbines |
 
@@ -72,10 +74,11 @@ All playable and AI supercar/coupe/4x4 GLB models are normalized inside `CarVisu
 
 ---
 
-## 5. Typography & Libraries
+## 5. Typography, UI Icons & Libraries
 
 | Asset | Creator / License | Local Path / Package |
 |---|---|---|
 | **Russo One** & **Barlow Condensed** | Google Fonts — SIL Open Font License 1.1 | `public/assets/fonts/*.woff2` |
+| **Unified Vector UI Iconography** | Project-original inline SVG (`24×24`, `2px` stroke) | `src/ui/icons.js`, `index.html` |
 | **Three.js** + local **DRACO WASM Decoder** | MIT / Apache-2.0 | `three`, `public/draco/*` |
 | **pmndrs/postprocessing** | Zlib License | `postprocessing` |

@@ -41,9 +41,9 @@ npm test         # Run Vitest unit, session & CC0 asset integrity suite
 
 ### 3 Full-Scale Spline Tracks (Zero Terrain Clipping)
 Every track uses a single canonical 3D spline (`src/track/TrackSampler.js`) that drives crowned rubberized PBR asphalt, red/white apex curbs, continuous Armco guardrails with glowing reflectors, motorsport sector truss portals, start/finish gantries, a smooth spline-carved heightfield terrain (`src/world/TerrainBuilder.js`), and the live directional SVG minimap:
-1. **Greenvale Circuit** — 3-Lap sunlit countryside circuit (~1.9 km/lap) with wind-swaying 3D grass verges, golden wheat fields, red timber barns & grain silos, animated stone windmills, farm tractors, hay bales, illuminated Festival Ferris Wheel, cheering grandstand crowds, soaring birds, and festival hot-air balloons.
-2. **Harbor Town Sprint** — Point-to-point coastal sprint (~2.6 km) diving from highland overlooks through cobblestone boulevards, double-arm streetlights, waterfront market stalls, a turquoise-to-cobalt dual-wave harbor marina with buoyant ships/skiffs & rotating headland lighthouse, into an unobstructed Grand Civic Hall & animated Fountain Finish Plaza.
-3. **Redrock Canyon GP** — Golden-hour desert canyon Grand Prix (2 Laps, ~2.1 km/lap) under a 2K Poly Haven sunset sky with tri-planar stratified Utah sandstone mesas, architectural lantern-lit natural stone arches, sun-bleached canyon deadwood, saguaro cacti, soaring hawks, and festival hot-air balloons.
+1. **Greenvale Circuit** — 3-Lap sunlit countryside circuit (~1.9 km/lap) with wind-swaying 3D grass verges, golden wheat fields, Quaternius red timber barns & grain silos, animated stone windmills, farm tractors, hay bales, illuminated Festival Ferris Wheel, cheering grandstand crowds, soaring birds, and festival hot-air balloons.
+2. **Harbor Town Sprint** — Point-to-point coastal sprint (~2.6 km) diving from highland overlooks through cobblestone boulevards, Quaternius single- & double-arm streetlights, waterfront market stalls, a turquoise-to-cobalt dual-wave harbor marina with buoyant ships/skiffs & rotating headland lighthouse, into an unobstructed Grand Civic Hall & animated Fountain Finish Plaza.
+3. **Redrock Canyon GP** — Golden-hour desert canyon Grand Prix (2 Laps, ~2.1 km/lap) under a softened 2K Poly Haven sunset sky with tri-planar stratified Utah sandstone mesas, faceted stratified canyon arches, Quaternius desert boulders, sun-bleached canyon deadwood, saguaro cacti, soaring hawks, and festival hot-air balloons.
 
 ### Garage & 8 Playable Vehicles
 - **8 Distinct Vehicles** unlocked from the start: **Apex V12** (Supercar), **Veloce F40** (Classic Super), **Spectre GT-R** (AWD Hyper), **Kuro RX** (Street Tuner), **Titan V8** (Muscle GT), **Atlas 4x4** (Pickup Truck), **Nomad V8 SUV** (Sport SUV), and **Dune Raid** (Off-Road Buggy).
@@ -70,6 +70,6 @@ Every track uses a single canonical 3D spline (`src/track/TrackSampler.js`) that
 | `R` | Safe Track Reset (or Quick Retry on Results) |
 | `P` or `Escape` | Pause / Resume / Back in Menus |
 | `M` | Toggle Mute |
-| Touch / Gamepad | On-screen GAS / BRAKE / ◄ ► / DRIFT / N2O pedals · Standard Gamepad Triggers, Stick & Face Buttons |
+| Touch / Gamepad | On-screen GAS / BRAKE / L-R / DRIFT / N2O graphic plates · Standard Gamepad Triggers, Stick & Face Buttons |
 
 See [ASSET_CREDITS.md](ASSET_CREDITS.md) for full CC0, CC-BY 3.0, MIT, Zlib, and OFL provenance for every integrated model, HDRI, texture, sound, and font.

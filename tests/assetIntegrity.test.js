@@ -46,11 +46,40 @@ describe('CC0 Asset Manifest & UI Hygiene Verification', () => {
     }
   });
 
-  it('verifies index.html contains zero academic/dev jargon', () => {
+  it('verifies no unreferenced .gltf, .glb, or .hdr model files linger in public/assets/', () => {
+    const amSrc = fs.readFileSync(path.join(ROOT, 'src/core/AssetManager.js'), 'utf8');
+    const envSrc = fs.readFileSync(path.join(ROOT, 'src/render/Environment.js'), 'utf8');
+    const referenced = new Set();
+    for (const src of [amSrc, envSrc]) {
+      for (const m of src.matchAll(/\/assets\/[^'"`]+/g)) {
+        referenced.add(path.join(PUBLIC, m[0].replace(/^\/assets\//, 'assets/')));
+      }
+    }
+    const walk = (dir) =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((ent) => {
+        const p = path.join(dir, ent.name);
+        return ent.isDirectory() ? walk(p) : [p];
+      });
+    const lingering = walk(path.join(PUBLIC, 'assets'))
+      .filter((f) => /\.(glb|gltf|hdr)$/i.test(f))
+      .filter((f) => !referenced.has(f));
+    expect(lingering, `Unused assets left on disk: ${lingering.join(', ')}`).toEqual([]);
+  });
+
+  it('verifies index.html and runtime UI modules contain zero emojis or dev jargon', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     expect(html).not.toMatch(/Handout\s*0?5/i);
     expect(html).not.toMatch(/0\.88x|1\.07x/i);
     expect(html).not.toMatch(/Unlock All Stages/i);
     expect(html).not.toMatch(/Quick Showcase/i);
+
+    const emojiRe = /[\u{1F300}-\u{1FAFF}\u2600-\u26FF\u2700-\u27BF]/gu;
+    for (const rel of ['index.html', 'src/ui/MenuController.js', 'src/ui/HudController.js', 'src/race/RaceScene.js']) {
+      const text = fs
+        .readFileSync(path.join(ROOT, rel), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*$/gm, '');
+      expect(text.match(emojiRe), `Unexpected emoji/dingbat in ${rel}`).toBeNull();
+    }
   });
 });

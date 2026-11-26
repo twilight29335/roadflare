@@ -376,3 +376,31 @@ Execute Phase 8 per `PHASE_PROMPTS.md`, `PROJECT_BRIEF.md` §9, §10, §11 & §1
 - `npm test` (`vitest run`): **`6 / 6` test files (`34 / 34` tests) PASSED**.
 - `npm run build` (`vite build`): **`45` modules built cleanly**, `0` errors, `0` warnings; `PROD_DEBUG_STRIPPED_OK: true`.
 - Hardware-accelerated Chrome Stable (`TEST-PC-01`) verified across `1920×1080`, `1366×768`, and `844×390` touch viewports with `0` console/page errors and `0` clipped modal/HUD controls.
+
+
+---
+
+## Unified Art Style Pass: Sunlit Graphic Motorsport (`2026-11-27`)
+
+### 1. Summary of Phased Visual Cohesiveness & Performance Upgrades
+- **Phase 1 — Sky, Atmosphere & Surface Harmony (`src/render/Environment.js`, `src/render/PostFX.js`, `src/world/TerrainBuilder.js`, `src/track/TrackMeshBuilder.js`, `src/world/Backdrop.js`):**
+  - Applied softened sky IBL (`scene.backgroundBlurriness = 0.042`), tuned unified biome sun/ambient/fog temperatures, selective bloom threshold (`1.12` / intensity `0.36` / vignette `0.24`), capped all `19` PBR textures to `<= 1K` (`16,909.6 KB -> 3,796.2 KB`, `-77.5%`) with gentler `normalScale` (`0.18–0.32`), and raised backdrop hot-air balloon minimum radius/elevation to keep sightlines clean.
+- **Phase 2 — Playable Vehicle Consolidation & Traffic Harmony (`public/assets/models/supercars/*.glb`, `src/vehicle/CarBuilder.js`, `src/world/WorldPopulator.js`):**
+  - Upgraded `supercar-rx.glb` (`19,720 -> 9,184 tris`), `vehicle-suv.glb` (`31,418 -> 13,416 tris`, stripped roof bag & rear spare tire), `vehicle-pickup.glb` (`2,899 -> 4,323 tris` w/ chunky 6-spoke wheels), and `vehicle-buggy.glb` (`6,563 -> 6,660 tris`, stripped bull skull/horns & pipe shard, unified 6-spoke wheels). All 8 playable vehicles comply strictly with `<= 16,000` tris (`4,323–14,772`). Masked `Apex V12`'s baked front emblem decal, toned pickup headlamps, set satin SUV trim, and harmonized parked Kenney town vehicles with muted coastal paints, `#182B45` glass, `#15181F` rubber, and round wheel scaling.
+- **Phase 3a — Typography & Trackside Signage (`index.html`, `src/main.js`, `src/world/GarageStage.js`, `src/track/TrackMeshBuilder.js`):**
+  - Awaited `document.fonts.ready` (900ms cap) before generating showroom banners and rebuilt `HORIZON` / `FINISH` / `SECTOR 01..07` / `HARBOR TOWN` canvases with `Russo One` + `Barlow Condensed` aspect-locked drawing (`drawAspectLockedCentered`) plus `256×256` brake distance boards.
+- **Phase 3b — Official Quaternius Geology & Stratified Canyon Arches (`public/assets/models/nature/q-rock-{1,4,6}.glb`, `src/world/WorldPopulator.js`, `src/core/AssetManager.js`):**
+  - Replaced Kenney boulders & removed UV-less `rock_diff` noise overrides with official Quaternius CC0 *Ultimate Nature Pack* rocks (`q-rock-1/4/6`), and replaced the 11-cube primitive Redrock Canyon arches with faceted stratified geological sandstone arches (`Inst_DesertStratifiedArch`) + scree clusters (`Redrock` tris reduced `706k -> 647k` before final tuning).
+- **Phase 3c — Official Quaternius Architecture & Draw-Call Consolidation (`public/assets/models/{nature/q-barn,q-silo,town/q-streetlight-single}.glb`, `src/world/WorldPopulator.js`, `src/track/TrackMeshBuilder.js`, `src/vehicle/CarBuilder.js`):**
+  - Replaced Kenney paddock tents, rural houses (`house-3/5`), cylinder streetlights, and Box+Cone farm primitives with unified Horizon Orange/Titanium paddock canopies, Quaternius CC0 *Farm Buildings* (`q-barn`, `q-silo`), *Modular Street Pack* single- & double-arm streetlights (`#1E293B`), windmills, merged Ferris lights, consolidated 4-key parked cars, and `TrackPortalStructures` instancing — bringing **Harbor Results-orbit draw calls down from `306` to `207`** (`<= 220` mandatory target) and **mobile race triangles from `1.48M` to `1.30M`**.
+- **Phase 4 — Cohesive Graphic Particle VFX (`src/vfx/VfxManager.js`):**
+  - Slimmed collision sparks into needle speed-streaks (`0.032×0.032×0.44`), boosted drift smoke readability (`0.42` opacity w/ biome dust tint), and added vertex-shader camera proximity fade on air motes (`smoothstep(4.2, 10.0, length(mvPosition.xyz))`) eliminating close-lens bokeh blobs.
+- **Phase 5 — Unified Vector UI Iconography & `2px` Touch Plates (`src/ui/icons.js`, `index.html`, `src/ui/styles/horizon.css`, `src/ui/MenuController.js`, `src/ui/HudController.js`, `src/race/RaceScene.js`):**
+  - Replaced all OS emojis (`🔊`, `⏱`, `★`, `🏁`, `⚡`, `🎮`, `📷`, `💡`, `🏆`, `🔒`, `📸`, `☀`, `🌊`, `🌅`) and inconsistent dingbats with crisp `24×24`, `2px`-stroke inline SVG icons across menus, badges, HUD callouts, corner cues, coaching pills, and touch top-utility pills; updated mobile `.touch-btn` and `.start-lights-pod` to `2px` bevels with color-coded bottom/top accent bars and identical hitboxes.
+- **Phase 6 — Asset Cleanup, CC-BY/CC0 Credits, Tests & Final Verification:**
+  - Deleted 7 replaced/unused model files (`rock-large.gltf`, `rock-small.gltf`, `stone-large.gltf`, `house-3.gltf`, `house-5.gltf`, `tents.glb`, `track-tents.glb`), added unused-asset & emoji-hygiene tests to `tests/assetIntegrity.test.js`, and finalized `ASSET_CREDITS.md` (with official `quaternius.itch.io` CC0 verification and modified Poly Pizza CC-BY 3.0 disclosures), `README.md`, and `TEST_REPORT.md`.
+
+### 2. Final Verification Evidence
+- `npx vitest run`: **`6 / 6` test files (`35 / 35` tests) PASSED**.
+- `npm run build` (`vite build`): **`46` modules transformed in `1.72 s`**, `0` errors, `0` warnings; `PROD_DEBUG_LEAKS: 0` (`33.96 MB` `dist/`).
+- Live hardware Chrome verification (`TEST-PC-01`): **`95–96 FPS` (`10.39–10.51 ms` avg)** across Showroom (`49` calls), Greenvale (`166` calls), Harbor Results orbit (`207` calls `<= 220`), Redrock (`84` calls), Laptop `1366×768` (`110` calls), and emulated Mobile `844×390` (`209` calls, `1.30M` tris), with **`0` console/shader errors**.
