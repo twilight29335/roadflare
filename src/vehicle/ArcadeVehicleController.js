@@ -34,6 +34,7 @@ export const DEFAULT_VEHICLE_CONFIG = Object.freeze({
   boundarySlideRetentionMin: 0.72,
   boundaryInwardNudgeMps: 1.4,
   boundaryYawAlignRate: 6.5,
+  offroadRetention: 0.82,
   nitroDrainPerSecond: 26.0,
   nitroPassiveRegenPerSecond: 6.5,
   nitroDriftBonusRegenPerSecond: 14.0
@@ -77,11 +78,36 @@ export function createArcadeVehicleController({
     brakeLightIntensity: 0,
     nitroAmount: 100,
     isBoosting: false,
+    isManualNitro: false,
     isDrifting: false,
+    wasHandbraking: false,
     isDrafting: false,
+    isOnCurb: false,
+    isOffRoad: false,
+    surfaceType: 'asphalt',
     isTouchingBoundary: false,
     isWrongWay: false,
+    upcomingTurnDir: 0,
+    upcomingTurnSeverity: 0,
     slipRatio: 0,
+    launchBoostTimer: 0,
+    launchBoostStrength: 0,
+    draftCharge: 0,
+    slingshotReady: false,
+    slingshotTimer: 0,
+    justTriggeredSlingshot: false,
+    justLandedCrest: 0,
+    wrongWayTimer: 0,
+    driftDurationSec: 0,
+    driftChargeTier: 0,
+    justChargedDriftTier: 0,
+    pendingDriftBoostTier: 0,
+    pendingDriftBoostTimer: 0,
+    driftGripRecoveryTimer: 0,
+    driftExitBoostTimer: 0,
+    driftExitBoostTier: 0,
+    justTriggeredDriftPop: 0,
+    dynamicSpeedCapMps: cfg.maxForwardSpeedMps,
 
     // Track projection state
     sampleIndex: 0,
@@ -89,6 +115,9 @@ export function createArcadeVehicleController({
     routeDistanceMeters: 0,
     normalizedProgress: 0,
     roadSurfaceY: 0,
+    suspensionOffsetY: 0,
+    suspensionVelY: 0,
+    prevRoadPitchRad: 0,
     zone: 'countryside',
     barrierImpactCooldown: 0
   };
@@ -127,33 +156,167 @@ export function createArcadeVehicleController({
     state.brakeLightIntensity = 0;
     state.isBoosting = false;
     state.isDrifting = false;
+    state.wasHandbraking = false;
     state.isDrafting = false;
+    state.isOnCurb = false;
+    state.isOffRoad = false;
+    state.surfaceType = 'asphalt';
     state.isTouchingBoundary = false;
     state.isWrongWay = false;
+    state.upcomingTurnDir = 0;
+    state.upcomingTurnSeverity = 0;
     state.slipRatio = 0;
+    state.launchBoostTimer = 0;
+    state.launchBoostStrength = 0;
+    state.draftCharge = 0;
+    state.slingshotReady = false;
+    state.slingshotTimer = 0;
+    state.justTriggeredSlingshot = false;
+    state.justLandedCrest = 0;
+    state.wrongWayTimer = 0;
+    state.driftDurationSec = 0;
+    state.driftChargeTier = 0;
+    state.justChargedDriftTier = 0;
+    state.pendingDriftBoostTier = 0;
+    state.pendingDriftBoostTimer = 0;
+    state.driftGripRecoveryTimer = 0;
+    state.driftExitBoostTimer = 0;
+    state.driftExitBoostTier = 0;
+    state.justTriggeredDriftPop = 0;
+    state.dynamicSpeedCapMps = cfg.maxForwardSpeedMps;
     state.sampleIndex = s.index;
     state.lateralOffsetMeters = lateralOffsetMeters;
     state.routeDistanceMeters = s.distanceMeters;
     state.normalizedProgress = s.u;
     state.roadSurfaceY = y;
+    state.suspensionOffsetY = 0;
+    state.suspensionVelY = 0;
+    state.prevRoadPitchRad = s.slopeRad;
     state.zone = s.zone;
     gearbox.reset();
 
     carWrapper.setPose(x, y, z, yaw, s.slopeRad, s.bankRad);
   }
 
+  function enforceTrackBoundary() {
+    if (!activeTrack) return;
+    const pos = carWrapper.carPhysicsRoot.position;
+    const proj = activeTrack.projectWorldPosition(pos.x, pos.z, state.sampleIndex);
+    state.sampleIndex = proj.sampleIndex;
+    state.routeDistanceMeters = proj.routeDistanceMeters;
+    state.normalizedProgress = proj.normalizedU;
+    state.lateralOffsetMeters = proj.lateralOffsetMeters;
+    state.zone = proj.zone;
+    state.roadSurfaceY = proj.roadSurfaceY + 0.04;
+
+    const maxLat = proj.widthMeters * 0.5 + proj.boundaryOffsetMeters - cfg.carHalfWidthMeters;
+    if (Math.abs(proj.lateralOffsetMeters) > maxLat) {
+      const side = Math.sign(proj.lateralOffsetMeters);
+      const clampedLat = side * maxLat;
+      const nr = proj.sample.flatRight;
+      pos.x = proj.closestPointX + nr.x * clampedLat;
+      pos.z = proj.closestPointZ + nr.z * clampedLat;
+      state.lateralOffsetMeters = clampedLat;
+      state.isTouchingBoundary = true;
+    }
+
+    pos.y = state.roadSurfaceY + state.suspensionOffsetY;
+    carWrapper.setPose(
+      pos.x,
+      pos.y,
+      pos.z,
+      state.headingYawRad,
+      state.roadPitchRad,
+      state.roadRollRad
+    );
+  }
+
   function resetNitro(amount = 100) {
     state.nitroAmount = THREE.MathUtils.clamp(amount, 0, 100);
   }
 
-  function updateFixed(dt, input = {}, { speedScale = 1.0, draftingBoost = false } = {}) {
+  function addNitro(deltaAmount = 0) {
+    state.nitroAmount = THREE.MathUtils.clamp(state.nitroAmount + deltaAmount, 0, 100);
+  }
+
+  /**
+   * Stationary engine revving during the 3-2-1 countdown:
+   * - Builds RPM needle based on throttle input so the player can time a Perfect Launch
+   * - Rocks the chassis with engine torque twist and lights brake lamps
+   */
+  function updateCountdownRev(dt, input = {}) {
+    const throttle = THREE.MathUtils.clamp(input.throttle || 0, 0, 1);
+    const steerInput = THREE.MathUtils.clamp(input.steer || 0, -1, 1);
+
+    // Deterministic rev climb: holding 100% throttle climbs cleanly past 0.88 into redline
+    // so hitting the green [0.54..0.88] launch window rewards real throttle timing.
+    const jitter = throttle > 0.15 ? Math.sin(performance.now() * 0.022) * 0.008 : 0;
+    const targetRpmNorm = throttle > 0.05 ? THREE.MathUtils.clamp(throttle * 0.96 + jitter, 0.02, 0.98) : 0.02;
+    const rate = throttle > 0.05 ? 2.45 : 2.3;
+    state.rpmNorm = THREE.MathUtils.clamp(state.rpmNorm + (targetRpmNorm - state.rpmNorm) * Math.min(1, dt * rate), 0, 1);
+    state.rpm = 1150 + state.rpmNorm * 7050;
+    state.gear = '1';
+    state.gearNumber = 1;
+    state.justShifted = 0;
+
+    const targetSteer = -steerInput * cfg.lowSpeedMaxSteerRad;
+    state.steerAngleRad += (targetSteer - state.steerAngleRad) * Math.min(1, cfg.steerResponseRate * dt);
+
+    // Subtle chassis torque rock when revving on the grid
+    const revRock = state.rpmNorm * Math.sin(performance.now() * 0.038) * 0.014;
+    state.bodyRollRad += (revRock - state.bodyRollRad) * Math.min(1, dt * 14);
+    state.bodyPitchRad += (state.rpmNorm * 0.018 - state.bodyPitchRad) * Math.min(1, dt * 10);
+    state.brakeLightIntensity = 1.0;
+
+    carWrapper.applyVisualFeedback({
+      steerAngleRad: state.steerAngleRad,
+      forwardSpeedMps: 0,
+      dt,
+      bodyRollRad: state.bodyRollRad,
+      bodyPitchRad: state.bodyPitchRad,
+      brakeIntensity: 1.0,
+      nitroIntensity: state.rpmNorm > 0.72 ? 0.35 : 0
+    });
+  }
+
+  function triggerLaunchBoost(strength = 1.0) {
+    state.launchBoostTimer = 1.15;
+    state.launchBoostStrength = THREE.MathUtils.clamp(strength, 0.2, 1.2);
+  }
+
+  function triggerSlingshotBurst() {
+    if (state.slingshotTimer > 0.3) return false;
+    state.slingshotTimer = 1.15;
+    state.slingshotReady = false;
+    state.draftCharge = 0;
+    state.justTriggeredSlingshot = true;
+    addNitro(5);
+    return true;
+  }
+
+  function updateFixed(
+    dt,
+    input = {},
+    { speedScale = 1.0, draftingBoost = false, steeringSensitivity = 1.0, steerSensitivity = null } = {}
+  ) {
     const throttle = THREE.MathUtils.clamp(input.throttle || 0, 0, 1);
     const brake = THREE.MathUtils.clamp(input.brake || 0, 0, 1);
-    const steerInput = THREE.MathUtils.clamp(input.steer || 0, -1, 1);
+    const steerSens = THREE.MathUtils.clamp(steerSensitivity ?? steeringSensitivity ?? 1.0, 0.7, 1.4);
+    const steerInput = THREE.MathUtils.clamp((input.steer || 0) * steerSens, -1, 1);
     const handbrake = Boolean(input.handbrake);
     const wantNitro = Boolean(input.nitro);
 
     state.barrierImpactCooldown = Math.max(0, state.barrierImpactCooldown - dt);
+    state.launchBoostTimer = Math.max(0, state.launchBoostTimer - dt);
+    state.driftExitBoostTimer = Math.max(0, state.driftExitBoostTimer - dt);
+    state.pendingDriftBoostTimer = Math.max(0, state.pendingDriftBoostTimer - dt);
+    if (state.pendingDriftBoostTimer <= 0) state.pendingDriftBoostTier = 0;
+    state.driftGripRecoveryTimer = Math.max(0, state.driftGripRecoveryTimer - dt);
+    state.slingshotTimer = Math.max(0, state.slingshotTimer - dt);
+    state.justChargedDriftTier = 0;
+    state.justTriggeredDriftPop = 0;
+    state.justTriggeredSlingshot = false;
+    state.justLandedCrest = 0;
     state.isDrafting = Boolean(draftingBoost);
 
     // 1. Heading basis (-Z forward in Three.js)
@@ -165,24 +328,60 @@ export function createArcadeVehicleController({
     let vFwd = state.velocityX * _fwd.x + state.velocityZ * _fwd.z;
     let vLat = state.velocityX * _right.x + state.velocityZ * _right.z;
 
-    // 2. Nitro boost & regeneration
-    const canBoost = wantNitro && throttle > 0.1 && state.nitroAmount > 1.5 && vFwd > 2.0;
-    state.isBoosting = canBoost;
-    if (canBoost) {
+    // Slipstream Slingshot charging & pull-out burst
+    if (state.isDrafting && vFwd > 24.0) {
+      state.draftCharge = Math.min(1.0, state.draftCharge + dt * 0.84);
+      if (state.draftCharge >= 0.99) {
+        state.slingshotReady = true;
+      }
+    } else {
+      if (state.slingshotReady && throttle > 0.45 && vFwd > 26.0) {
+        triggerSlingshotBurst();
+      } else {
+        state.draftCharge = Math.max(0, state.draftCharge - dt * 0.45);
+        if (state.draftCharge < 0.25) state.slingshotReady = false;
+      }
+    }
+
+    // 2. Nitro boost, launch boost, slingshot, apex curb bonus & regeneration
+    const canNitro = wantNitro && throttle > 0.1 && state.nitroAmount > 1.5 && vFwd > 2.0;
+    const hasLaunchOrDriftPop = state.launchBoostTimer > 0 || state.driftExitBoostTimer > 0 || state.slingshotTimer > 0;
+    state.isManualNitro = canNitro;
+    state.isBoosting = canNitro || hasLaunchOrDriftPop;
+    if (canNitro) {
       state.nitroAmount = Math.max(0, state.nitroAmount - cfg.nitroDrainPerSecond * dt);
     } else {
       const driftRegen = state.isDrifting ? cfg.nitroDriftBonusRegenPerSecond : 0;
       const draftRegen = state.isDrafting ? 7.5 : 0;
+      const apexCurbRegen = state.isOnCurb && !state.isTouchingBoundary && vFwd > 22 ? 5.5 : 0;
       state.nitroAmount = Math.min(
         100,
-        state.nitroAmount + (cfg.nitroPassiveRegenPerSecond + driftRegen + draftRegen) * dt
+        state.nitroAmount + (cfg.nitroPassiveRegenPerSecond + driftRegen + draftRegen + apexCurbRegen) * dt
       );
     }
 
-    // 3. Longitudinal forces (acceleration, slope gravity feel, braking, reverse)
-    const draftMult = state.isDrafting ? 1.07 : 1.0;
-    const topSpeed = (canBoost ? cfg.maxNitroSpeedMps : cfg.maxForwardSpeedMps) * speedScale * draftMult;
-    const accelRate = (canBoost ? cfg.nitroAccelMps2 : cfg.forwardAccelMps2) * speedScale;
+    // 3. Longitudinal forces (smooth overspeed coasting + gentle off-road rolling resistance!)
+    const draftMult = state.slingshotTimer > 0 ? 1.11 : state.isDrafting ? 1.07 : 1.0;
+    const offroadRet = state.isOffRoad ? (cfg.offroadRetention ?? 0.82) : 1.0;
+    const targetTopSpeed = (state.isBoosting ? cfg.maxNitroSpeedMps : cfg.maxForwardSpeedMps) * speedScale * draftMult * offroadRet;
+    if (targetTopSpeed >= state.dynamicSpeedCapMps) {
+      state.dynamicSpeedCapMps = targetTopSpeed;
+    } else {
+      state.dynamicSpeedCapMps = Math.max(targetTopSpeed, state.dynamicSpeedCapMps - (state.isOffRoad ? 12.0 : 11.0) * dt);
+    }
+    const topSpeed = state.dynamicSpeedCapMps;
+    const baseAccelRate = (canNitro ? cfg.nitroAccelMps2 : cfg.forwardAccelMps2) * speedScale;
+    const bonusAccelMult =
+      state.launchBoostTimer > 0
+        ? 1.0 + 0.34 * state.launchBoostStrength
+        : state.slingshotTimer > 0
+          ? 1.26
+          : state.driftExitBoostTimer > 0
+            ? state.driftExitBoostTier >= 2
+              ? 1.24
+              : 1.15
+            : 1.0;
+    const accelRate = baseAccelRate * bonusAccelMult;
 
     let longAccel = 0;
     let brakingActive = false;
@@ -192,10 +391,16 @@ export function createArcadeVehicleController({
 
     if (throttle > 0.01) {
       state.reverseHoldTimer = 0;
-      // Curve acceleration slightly so launch is punchy and top speed tapers smoothly
-      const speedNorm = THREE.MathUtils.clamp(Math.max(0, vFwd) / topSpeed, 0, 1.1);
-      const torqueCurve = Math.max(0.28, 1.12 - speedNorm * 0.72);
-      longAccel += throttle * accelRate * torqueCurve + slopeGravity;
+      if (vFwd < -0.5) {
+        // Snappy braking out of reverse before accelerating forward
+        longAccel += throttle * cfg.serviceBrakeDecelMps2;
+      } else if (vFwd < targetTopSpeed) {
+        const speedNorm = THREE.MathUtils.clamp(Math.max(0, vFwd) / Math.max(1, targetTopSpeed), 0, 1.1);
+        const torqueCurve = Math.max(0.28, 1.12 - speedNorm * 0.72);
+        longAccel += throttle * accelRate * torqueCurve + slopeGravity;
+      } else {
+        longAccel += slopeGravity * 0.5;
+      }
     }
 
     if (brake > 0.01) {
@@ -216,28 +421,38 @@ export function createArcadeVehicleController({
     }
 
     if (handbrake && Math.abs(vFwd) > 1.5) {
-      longAccel -= Math.sign(vFwd) * cfg.handbrakeDragMps2;
+      const driftDrag = throttle > 0.5 && state.isDrifting ? cfg.handbrakeDragMps2 * 0.48 : cfg.handbrakeDragMps2;
+      longAccel -= Math.sign(vFwd) * driftDrag;
       brakingActive = true;
     }
 
-    // Natural coasting + aerodynamic drag
+    // Natural coasting + aerodynamic drag + off-road surface resistance
     if (throttle < 0.01 && brake < 0.01) {
       const coastSign = Math.sign(vFwd);
       const coastDecel = Math.min(Math.abs(vFwd) / dt, cfg.coastingDragMps2);
       longAccel -= coastSign * coastDecel + slopeGravity * 0.4;
+    }
+    if (state.isOffRoad && !state.isBoosting && Math.abs(vFwd) > 8.0) {
+      const offroadDrag = (1.0 - (cfg.offroadRetention ?? 0.82)) * 20.0;
+      longAccel -= Math.sign(vFwd) * offroadDrag;
     }
     longAccel -= Math.sign(vFwd) * vFwd * vFwd * cfg.aeroDragFactor;
 
     vFwd += longAccel * dt;
     vFwd = THREE.MathUtils.clamp(vFwd, -cfg.maxReverseSpeedMps, topSpeed);
 
-    // 4. Speed-sensitive steering & arcade drift dynamics
+    // 4. Speed-sensitive steering, lift-off / trail-brake turn-in bite & arcade drift dynamics
     const speedRatio = THREE.MathUtils.clamp(Math.abs(vFwd) / cfg.maxForwardSpeedMps, 0, 1);
-    const maxSteer = THREE.MathUtils.lerp(
+    const baseMaxSteer = THREE.MathUtils.lerp(
       cfg.lowSpeedMaxSteerRad,
       cfg.highSpeedMaxSteerRad,
       Math.pow(speedRatio, 0.75)
     );
+    const trailTurnInBonus =
+      vFwd > 14.0 && !handbrake
+        ? 1.0 + (1.0 - throttle) * 0.08 + Math.min(0.08, brake * 0.12)
+        : 1.0;
+    const maxSteer = baseMaxSteer * trailTurnInBonus;
     const targetSteer = -steerInput * maxSteer; // +steerInput = right turn -> negative yaw
     state.steerAngleRad += (targetSteer - state.steerAngleRad) * Math.min(1, cfg.steerResponseRate * dt);
 
@@ -245,8 +460,9 @@ export function createArcadeVehicleController({
     const reverseSign = vFwd < -0.2 ? -1 : 1;
     const yawBoost = handbrake ? cfg.handbrakeYawBoost : 1.0;
 
-    // Slight natural oversteer when turning hard at high speed
-    const desiredYawRate = state.steerAngleRad * cfg.baseYawRateFactor * yawBoost * speedTurnFactor * reverseSign;
+    // Slight natural oversteer when turning hard at high speed + gentle counter-steer stability
+    const driftStabilizer = state.isDrifting && Math.abs(steerInput) < 0.2 ? -vLat * 0.045 : 0;
+    const desiredYawRate = state.steerAngleRad * cfg.baseYawRateFactor * yawBoost * speedTurnFactor * reverseSign + driftStabilizer;
     state.yawRateRadPerSec += (desiredYawRate - state.yawRateRadPerSec) * Math.min(1, 14.0 * dt);
     state.headingYawRad += state.yawRateRadPerSec * dt;
 
@@ -261,13 +477,64 @@ export function createArcadeVehicleController({
     const prevWorldVz = state.velocityZ;
     const carriedLat = prevWorldVx * _right.x + prevWorldVz * _right.z;
 
-    const lateralGrip = handbrake ? cfg.handbrakeLateralGripRate : cfg.normalLateralGripRate;
+    const recoveryFrac = state.driftGripRecoveryTimer > 0 ? 1.0 - state.driftGripRecoveryTimer / 0.16 : 1.0;
+    const baseLateralGrip = handbrake
+      ? cfg.handbrakeLateralGripRate
+      : THREE.MathUtils.lerp(cfg.handbrakeLateralGripRate, cfg.normalLateralGripRate, recoveryFrac);
+    const surfaceGripMult = state.isOffRoad
+      ? 0.68 + 0.24 * (cfg.offroadRetention ?? 0.82)
+      : state.surfaceType === 'cobble'
+        ? 0.94
+        : 1.0;
+    const lateralGrip = baseLateralGrip * surfaceGripMult;
     vLat = carriedLat * Math.exp(-lateralGrip * dt);
 
+    const wasDrifting = state.isDrifting;
     state.isDrifting =
       (handbrake && Math.abs(vFwd) > 10 && Math.abs(steerInput) > 0.15) ||
       (Math.abs(vLat) > 4.2 && Math.abs(vFwd) > 14);
     state.slipRatio = THREE.MathUtils.clamp(Math.abs(vLat) / Math.max(8, Math.abs(vFwd)), 0, 1);
+
+    const releasedHandbrake = state.wasHandbraking && !handbrake;
+    if (releasedHandbrake && wasDrifting) {
+      state.driftGripRecoveryTimer = 0.16;
+    }
+    state.wasHandbraking = handbrake;
+
+    // Trigger Drift Exit Boost when releasing a charged drift (with a 0.36s grace window if throttle resumes right after apex!)
+    if (state.driftChargeTier > 0 && (releasedHandbrake || (wasDrifting && !state.isDrifting))) {
+      state.pendingDriftBoostTier = state.driftChargeTier;
+      state.pendingDriftBoostTimer = 0.36;
+      state.driftDurationSec = 0;
+      state.driftChargeTier = 0;
+    }
+
+    if (
+      state.pendingDriftBoostTier > 0 &&
+      state.pendingDriftBoostTimer > 0 &&
+      throttle > 0.40 &&
+      vFwd > 14 &&
+      !state.isTouchingBoundary
+    ) {
+      const popTier = state.pendingDriftBoostTier;
+      state.driftExitBoostTier = popTier;
+      state.driftExitBoostTimer = popTier >= 2 ? 0.95 : 0.62;
+      state.isBoosting = true;
+      state.justTriggeredDriftPop = popTier;
+      addNitro(popTier >= 2 ? 10 : 5);
+      state.pendingDriftBoostTier = 0;
+      state.pendingDriftBoostTimer = 0;
+    } else if (state.isDrifting) {
+      const prevTier = state.driftChargeTier;
+      state.driftDurationSec += dt;
+      state.driftChargeTier = state.driftDurationSec >= 0.90 ? 2 : state.driftDurationSec >= 0.42 ? 1 : 0;
+      if (state.driftChargeTier > prevTier) {
+        state.justChargedDriftTier = state.driftChargeTier;
+      }
+    } else {
+      state.driftDurationSec = 0;
+      state.driftChargeTier = 0;
+    }
 
     // Reconstruct world XZ velocity
     state.velocityX = _fwd.x * vFwd + _right.x * vLat;
@@ -278,8 +545,13 @@ export function createArcadeVehicleController({
     pos.x += state.velocityX * dt;
     pos.z += state.velocityZ * dt;
 
-    // 5. Track projection, 3D elevation/banking, and forgiving physical barrier sliding
+    // 5. Track projection, 3D elevation/banking, surface type, apex curb rumble, and forgiving physical barrier sliding
     state.isTouchingBoundary = false;
+    state.isOnCurb = false;
+    state.isOffRoad = false;
+    state.surfaceType = 'asphalt';
+    state.upcomingTurnDir = 0;
+    state.upcomingTurnSeverity = 0;
 
     if (activeTrack) {
       const proj = activeTrack.projectWorldPosition(pos.x, pos.z, state.sampleIndex);
@@ -289,10 +561,68 @@ export function createArcadeVehicleController({
       state.lateralOffsetMeters = proj.lateralOffsetMeters;
       state.zone = proj.zone;
 
-      // Smoothly match 3D road elevation, pitch & banking
+      // Check if tires are riding over red-and-white apex racing curbs or off-road grass/sand shoulders
+      // Ensure legal FIA apex curbs (up to halfW + 1.05m) reward N2O trickle instead of triggering off-road drag!
+      const halfW = proj.widthMeters * 0.5;
+      const absLat = Math.abs(proj.lateralOffsetMeters);
+      if (proj.zone !== 'town' && proj.sample.curbSide !== 0 && absLat > halfW - 1.35 && absLat < halfW + 1.05) {
+        state.isOnCurb = true;
+      }
+      const offRoadLimit = halfW + (state.isOnCurb ? 1.18 : 0.72);
+      if (absLat > offRoadLimit) {
+        if (proj.zone === 'town') {
+          state.surfaceType = 'cobble';
+        } else {
+          state.surfaceType = 'offroad';
+          state.isOffRoad = true;
+        }
+      }
+
+      // Upcoming sharp corner lookahead (for player HUD motorsport pace-note cue)
+      if (state.speedMps > 24) {
+        const samplesArr = activeTrack.samples;
+        const sCount = samplesArr.length;
+        const isLp = activeTrack.isLoop;
+        const maxLook = Math.min(54, Math.round(22 + state.speedMps * 0.45));
+        let peakCurv = 0;
+        let peakAbs = 0;
+        for (let k = 10; k <= maxLook; k += 2) {
+          if (!isLp && proj.sampleIndex + k >= sCount) break;
+          const idxLook = isLp ? (proj.sampleIndex + k) % sCount : proj.sampleIndex + k;
+          const c = samplesArr[idxLook].curvature;
+          if (Math.abs(c) > peakAbs) {
+            peakAbs = Math.abs(c);
+            peakCurv = c;
+          }
+        }
+        if (peakAbs > 0.0085 && Math.abs(proj.curvature) < 0.0095) {
+          // curvature > 0 => left (-1), curvature < 0 => right (+1)
+          state.upcomingTurnDir = peakCurv > 0 ? -1 : 1;
+          state.upcomingTurnSeverity = peakAbs > 0.0155 ? 2 : 1;
+        }
+      }
+
+      // Smoothly match 3D road elevation, pitch & banking + tactile crest suspension spring + curb/off-road rumble
       const targetY = proj.roadSurfaceY + 0.04;
       state.roadSurfaceY = targetY;
-      pos.y = targetY;
+      const pitchDelta = proj.slopeRad - state.prevRoadPitchRad;
+      state.prevRoadPitchRad = proj.slopeRad;
+      // Cresting a hill (pitch drops) gives a light upward heave; bottoming out compresses slightly
+      const prevSuspVelY = state.suspensionVelY;
+      state.suspensionVelY += -pitchDelta * Math.min(2.8, state.speedMps * 0.045);
+      const springForce = -state.suspensionOffsetY * 40.0 - state.suspensionVelY * 8.8;
+      state.suspensionVelY += springForce * dt;
+      state.suspensionOffsetY = THREE.MathUtils.clamp(
+        state.suspensionOffsetY + state.suspensionVelY * dt,
+        -0.08,
+        0.16
+      );
+      if (prevSuspVelY < -0.26 && state.suspensionOffsetY <= -0.025 && state.speedMps > 25) {
+        state.justLandedCrest = Math.min(1, Math.abs(prevSuspVelY) / 0.9);
+      }
+      const curbVibration = state.isOnCurb && state.speedMps > 8 ? Math.sin(state.routeDistanceMeters * 3.4) * 0.015 : 0;
+      const offroadVibration = state.isOffRoad && state.speedMps > 10 ? Math.sin(state.routeDistanceMeters * 4.7) * 0.014 : 0;
+      pos.y = targetY + state.suspensionOffsetY + curbVibration + offroadVibration;
       state.roadPitchRad += (proj.slopeRad - state.roadPitchRad) * Math.min(1, dt * 10);
       state.roadRollRad += (proj.bankRad - state.roadRollRad) * Math.min(1, dt * 10);
 
@@ -324,12 +654,13 @@ export function createArcadeVehicleController({
           state.velocityX = nt.x * keptTan + nr.x * inwardKick;
           state.velocityZ = nt.z * keptTan + nr.z * inwardKick;
 
-          // Gently align heading toward track tangent so car never snags
+          // Gently align heading toward track tangent (stronger deflection on steep hits so car never snags)
           const roadYaw = Math.atan2(-nt.x, -nt.z);
           let diff = roadYaw - state.headingYawRad;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          state.headingYawRad += diff * Math.min(1, cfg.boundaryYawAlignRate * dt);
+          const deflectRate = cfg.boundaryYawAlignRate * (1.0 + impactIntensity * 2.2);
+          state.headingYawRad += diff * Math.min(1, deflectRate * dt);
 
           if (onBarrierImpact && vOut > 2.2 && state.barrierImpactCooldown <= 0) {
             state.barrierImpactCooldown = 0.14;
@@ -341,11 +672,25 @@ export function createArcadeVehicleController({
             });
           }
         }
+
+        // Prevent getting wedged perpendicular to a guardrail when trying to accelerate out
+        if (throttle > 0.25 && Math.hypot(state.velocityX, state.velocityZ) < 5.0) {
+          const roadYaw = Math.atan2(-nt.x, -nt.z);
+          let diff = roadYaw - state.headingYawRad;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          state.headingYawRad += diff * Math.min(1, 3.2 * dt);
+        }
       }
 
-      // Wrong-way detection
+      // Wrong-way detection (debounced 0.42s so quick drift recoveries never false-trigger)
       const alignDot = _fwd.x * proj.sample.flatTangent.x + _fwd.z * proj.sample.flatTangent.z;
-      state.isWrongWay = alignDot < -0.35 && Math.hypot(state.velocityX, state.velocityZ) > 3.5;
+      if (alignDot < -0.40 && Math.hypot(state.velocityX, state.velocityZ) > 3.5) {
+        state.wrongWayTimer += dt;
+      } else {
+        state.wrongWayTimer = 0;
+      }
+      state.isWrongWay = state.wrongWayTimer >= 0.42;
     }
 
     // 6. Final kinematics & Gearbox update
@@ -391,7 +736,9 @@ export function createArcadeVehicleController({
       bodyRollRad: state.bodyRollRad,
       bodyPitchRad: state.bodyPitchRad,
       brakeIntensity: state.brakeLightIntensity,
-      nitroIntensity: state.isBoosting ? 1.0 : 0.0
+      nitroIntensity: state.isBoosting ? 1.0 : 0.0,
+      isReversing: state.gear === 'R',
+      justShifted: throttle > 0.5 && state.forwardSpeedMps > 24 ? state.justShifted : 0
     });
   }
 
@@ -401,7 +748,13 @@ export function createArcadeVehicleController({
     setConfig,
     setTrack,
     placeAtTrackDistance,
+    enforceTrackBoundary,
     resetNitro,
+    addNitro,
+    getBaseMaxSpeedMps: () => cfg.maxForwardSpeedMps,
+    updateCountdownRev,
+    triggerLaunchBoost,
+    triggerSlingshotBurst,
     updateFixed
   };
 }

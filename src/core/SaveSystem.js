@@ -1,13 +1,22 @@
+import { TRACK_DEFINITIONS } from '../track/TrackDefinitions.js';
+import { PAINT_BY_ID } from '../vehicle/CarCatalog.js';
+
 /**
- * Versioned localStorage save system for HORIZON progression, garage choices, and settings.
+ * Session-based in-memory gameplay state + lightweight localStorage preferences.
+ *
+ * Design rules:
+ * - Gameplay progress (driver rank, FP, medals, lap/race records, selections, unlocks)
+ *   lives strictly in memory for the active play session and resets on every fresh launch.
+ * - Only basic user configuration preferences (audio, graphics, camera, sensitivity, touch UI)
+ *   are persisted locally under `HORIZON_SETTINGS_V1`.
  */
-const STORAGE_KEY = 'HORIZON_SAVE_V2';
-const SAVE_VERSION = 2;
+const SETTINGS_STORAGE_KEY = 'HORIZON_SETTINGS_V1';
+const SETTINGS_VERSION = 1;
 
 export const DEFAULT_TRACK_ORDER = Object.freeze([
   'greenvale-circuit',
   'harbor-town-sprint',
-  'pine-ridge-pass'
+  'redrock-canyon-gp'
 ]);
 
 export const ALL_CAR_IDS = Object.freeze([
@@ -21,29 +30,172 @@ export const ALL_CAR_IDS = Object.freeze([
   'dune-buggy'
 ]);
 
+export const DRIVER_RANK_TIERS = Object.freeze([
+  { level: 1, minPoints: 0, title: 'Rookie Contender' },
+  { level: 2, minPoints: 300, title: 'Club Racer' },
+  { level: 3, minPoints: 750, title: 'Street Apex' },
+  { level: 4, minPoints: 1400, title: 'Pro Grand Prix' },
+  { level: 5, minPoints: 2300, title: 'Horizon Champion' },
+  { level: 6, minPoints: 3500, title: 'Festival Legend' }
+]);
+
+const MEDAL_ORDER = { none: 0, bronze: 1, silver: 2, gold: 3 };
+
+export function evaluateEventMedal(trackId, rank, totalTimeSec) {
+  const targets = TRACK_DEFINITIONS[trackId]?.targetTimesSec;
+  let byRank = 'none';
+  if (rank === 1) byRank = 'gold';
+  else if (rank === 2) byRank = 'silver';
+  else if (rank === 3) byRank = 'bronze';
+
+  let byTime = 'none';
+  if (targets && typeof totalTimeSec === 'number') {
+    if (totalTimeSec <= targets.gold) byTime = 'gold';
+    else if (totalTimeSec <= targets.silver) byTime = 'silver';
+    else if (totalTimeSec <= targets.bronze) byTime = 'bronze';
+  }
+
+  return MEDAL_ORDER[byRank] >= MEDAL_ORDER[byTime] ? byRank : byTime;
+}
+
+export function getDriverProfile(festivalPoints = 0) {
+  const pts = Math.max(0, Math.round(festivalPoints || 0));
+  let cur = DRIVER_RANK_TIERS[0];
+  let next = null;
+  for (let i = 0; i < DRIVER_RANK_TIERS.length; i++) {
+    if (pts >= DRIVER_RANK_TIERS[i].minPoints) {
+      cur = DRIVER_RANK_TIERS[i];
+      next = DRIVER_RANK_TIERS[i + 1] || null;
+    }
+  }
+  const progressPct = next
+    ? Math.min(100, Math.round(((pts - cur.minPoints) / Math.max(1, next.minPoints - cur.minPoints)) * 100))
+    : 100;
+  return {
+    level: cur.level,
+    title: cur.title,
+    festivalPoints: pts,
+    nextTitle: next?.title || null,
+    nextMinPoints: next?.minPoints || cur.minPoints,
+    progressPct
+  };
+}
+
+export const DEFAULT_KEY_BINDINGS = Object.freeze({
+  throttle: 'KeyW',
+  brake: 'KeyS',
+  steerLeft: 'KeyA',
+  steerRight: 'KeyD',
+  handbrake: 'Space',
+  nitro: 'ShiftLeft',
+  camera: 'KeyC',
+  lookBack: 'KeyB',
+  reset: 'KeyR'
+});
+
+const RESERVED_BINDING_CODES = new Set(['Escape', 'KeyP', 'KeyM', 'Tab', 'Enter']);
+
+function sanitizeKeyBindings(raw) {
+  const clean = { ...DEFAULT_KEY_BINDINGS };
+  if (!raw || typeof raw !== 'object') return clean;
+  const used = new Set();
+  for (const action of Object.keys(DEFAULT_KEY_BINDINGS)) {
+    const candidate = typeof raw[action] === 'string' && raw[action].length <= 24 ? raw[action] : clean[action];
+    if (!RESERVED_BINDING_CODES.has(candidate) && !used.has(candidate)) {
+      clean[action] = candidate;
+      used.add(candidate);
+    } else {
+      used.add(clean[action]);
+    }
+  }
+  return clean;
+}
+
+function prefersReducedMotionDefault() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  try {
+    return Boolean(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch {
+    return false;
+  }
+}
+
+export function createDefaultSettings() {
+  return {
+    masterVolume: 0.85,
+    sfxVolume: 0.9,
+    uiVolume: 0.85,
+    musicVolume: 0.45,
+    muted: false,
+    cameraMode: 'chase-near',
+    cameraShake: true,
+    speedLinesEnabled: true,
+    drivingHints: true,
+    reducedMotion: prefersReducedMotionDefault(),
+    uiScale: 1.0,
+    speedUnit: 'kmh',
+    steeringSensitivity: 1.0,
+    touchControls: 'auto',
+    resolutionScale: 1.0,
+    postFxEnabled: true,
+    keyBindings: { ...DEFAULT_KEY_BINDINGS }
+  };
+}
+
 export function createDefaultSaveData() {
   return {
-    version: SAVE_VERSION,
+    version: SETTINGS_VERSION,
     selectedCarId: 'apex-v12',
     selectedPaintId: 'crimson',
     selectedTrackId: 'greenvale-circuit',
     selectedDifficulty: 'pro',
     unlockedCars: [...ALL_CAR_IDS],
     unlockedTracks: [...DEFAULT_TRACK_ORDER],
-    tracks: {
-      'greenvale-circuit': { bestTimeSec: null, bestLapSec: null, bestRank: null, wins: 0 },
-      'harbor-town-sprint': { bestTimeSec: null, bestLapSec: null, bestRank: null, wins: 0 },
-      'pine-ridge-pass': { bestTimeSec: null, bestLapSec: null, bestRank: null, wins: 0 }
+    career: {
+      festivalPoints: 0,
+      totalRaces: 0,
+      cleanOvertakes: 0,
+      nearMisses: 0,
+      cleanSectors: 0,
+      topSpeedKmh: 0,
+      cupWins: 0,
+      bestCupRank: null
     },
-    settings: {
-      masterVolume: 0.85,
-      sfxVolume: 0.9,
-      musicVolume: 0.45,
-      muted: false,
-      cameraMode: 'chase-near',
-      resolutionScale: 1.0,
-      postFxEnabled: true
-    }
+    tracks: {
+      'greenvale-circuit': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
+      'harbor-town-sprint': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
+      'redrock-canyon-gp': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' }
+    },
+    settings: createDefaultSettings()
+  };
+}
+
+function clampFinite(val, min, max, fallback) {
+  return typeof val === 'number' && Number.isFinite(val) ? Math.min(max, Math.max(min, val)) : fallback;
+}
+
+function sanitizeSettings(raw) {
+  const def = createDefaultSettings();
+  if (!raw || typeof raw !== 'object') return def;
+  return {
+    masterVolume: clampFinite(raw.masterVolume, 0, 1, def.masterVolume),
+    sfxVolume: clampFinite(raw.sfxVolume, 0, 1, def.sfxVolume),
+    uiVolume: clampFinite(raw.uiVolume, 0, 1, def.uiVolume),
+    musicVolume: clampFinite(raw.musicVolume, 0, 1, def.musicVolume),
+    muted: typeof raw.muted === 'boolean' ? raw.muted : def.muted,
+    cameraMode: ['chase-near', 'chase-far', 'hood'].includes(raw.cameraMode) ? raw.cameraMode : def.cameraMode,
+    cameraShake: typeof raw.cameraShake === 'boolean' ? raw.cameraShake : def.cameraShake,
+    speedLinesEnabled:
+      typeof raw.speedLinesEnabled === 'boolean' ? raw.speedLinesEnabled : def.speedLinesEnabled,
+    drivingHints: typeof raw.drivingHints === 'boolean' ? raw.drivingHints : def.drivingHints,
+    reducedMotion: typeof raw.reducedMotion === 'boolean' ? raw.reducedMotion : def.reducedMotion,
+    uiScale: clampFinite(raw.uiScale, 0.9, 1.15, def.uiScale),
+    speedUnit: ['kmh', 'mph'].includes(raw.speedUnit) ? raw.speedUnit : def.speedUnit,
+    steeringSensitivity: clampFinite(raw.steeringSensitivity, 0.7, 1.4, def.steeringSensitivity),
+    touchControls: ['auto', 'on', 'off'].includes(raw.touchControls) ? raw.touchControls : def.touchControls,
+    resolutionScale: clampFinite(raw.resolutionScale, 0.5, 1.0, def.resolutionScale),
+    postFxEnabled: typeof raw.postFxEnabled === 'boolean' ? raw.postFxEnabled : def.postFxEnabled,
+    keyBindings: sanitizeKeyBindings(raw.keyBindings)
   };
 }
 
@@ -53,87 +205,69 @@ export function createSaveSystem(storage = null) {
 
   let data = load();
 
-  function mergeDefaults(raw) {
-    const def = createDefaultSaveData();
-    if (!raw || typeof raw !== 'object') return def;
-
-    const validCars = new Set(ALL_CAR_IDS);
-    const merged = {
-      ...def,
-      selectedCarId:
-        typeof raw.selectedCarId === 'string' && validCars.has(raw.selectedCarId)
-          ? raw.selectedCarId
-          : def.selectedCarId,
-      selectedPaintId:
-        typeof raw.selectedPaintId === 'string' ? raw.selectedPaintId : def.selectedPaintId,
-      selectedTrackId:
-        typeof raw.selectedTrackId === 'string' && def.tracks[raw.selectedTrackId]
-          ? raw.selectedTrackId
-          : def.selectedTrackId,
-      selectedDifficulty: ['rookie', 'pro', 'ace'].includes(raw.selectedDifficulty)
-        ? raw.selectedDifficulty
-        : def.selectedDifficulty,
-      // All cars and all tracks are freely playable from the start
-      unlockedCars: [...ALL_CAR_IDS],
-      unlockedTracks: [...DEFAULT_TRACK_ORDER],
-      tracks: { ...def.tracks },
-      settings: { ...def.settings, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) }
-    };
-
-    if (raw.tracks && typeof raw.tracks === 'object') {
-      for (const id of DEFAULT_TRACK_ORDER) {
-        if (raw.tracks[id] && typeof raw.tracks[id] === 'object') {
-          merged.tracks[id] = {
-            bestTimeSec:
-              typeof raw.tracks[id].bestTimeSec === 'number' ? raw.tracks[id].bestTimeSec : null,
-            bestLapSec:
-              typeof raw.tracks[id].bestLapSec === 'number' ? raw.tracks[id].bestLapSec : null,
-            bestRank: typeof raw.tracks[id].bestRank === 'number' ? raw.tracks[id].bestRank : null,
-            wins: typeof raw.tracks[id].wins === 'number' ? raw.tracks[id].wins : 0
-          };
-        }
-      }
-    }
-
-    // Ensure selected track is always unlocked
-    if (!merged.unlockedTracks.includes(merged.selectedTrackId)) {
-      merged.selectedTrackId = 'greenvale-circuit';
-    }
-    if (!merged.unlockedCars.includes(merged.selectedCarId)) {
-      merged.selectedCarId = 'apex-v12';
-    }
-
-    return merged;
-  }
-
   function load() {
-    if (!store) return createDefaultSaveData();
+    const def = createDefaultSaveData();
+    if (!store) return def;
     try {
-      const text = store.getItem(STORAGE_KEY);
-      if (!text) return createDefaultSaveData();
-      return mergeDefaults(JSON.parse(text));
+      const text = store.getItem(SETTINGS_STORAGE_KEY);
+      if (!text) return def;
+      const parsed = JSON.parse(text);
+      def.settings = sanitizeSettings(parsed?.settings ?? parsed);
+      return def;
     } catch {
-      return createDefaultSaveData();
+      return def;
     }
   }
 
   function save() {
     if (!store) return;
     try {
-      store.setItem(STORAGE_KEY, JSON.stringify(data));
+      // Persist ONLY user configuration preferences — never gameplay progress.
+      store.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify({ version: SETTINGS_VERSION, settings: data.settings })
+      );
     } catch {
       // Ignore quota / privacy mode errors
     }
   }
 
-  function recordRaceResult({ trackId, rank, totalTimeSec, bestLapSec = null }) {
+  function recordRaceResult({
+    trackId,
+    rank,
+    totalTimeSec,
+    bestLapSec = null,
+    mode = 'race',
+    difficultyId = data.selectedDifficulty,
+    cleanOvertakes = 0,
+    nearMisses = 0,
+    cleanSectors = 0,
+    wallHits = null,
+    driftBoosts = 0,
+    perfectLaunch = false,
+    speedTrapBestKmh = 0,
+    speedTrapBeaten = 0,
+    topSpeedKmh = 0
+  }) {
     const rec = data.tracks[trackId];
+    const prevProfile = getDriverProfile(data.career.festivalPoints);
     if (!rec) {
-      return { isNewBest: false, newlyUnlockedTrackId: null, newlyUnlockedCarId: null };
+      return {
+        isNewBest: false,
+        prevBestTimeSec: null,
+        medal: 'none',
+        isNewMedal: false,
+        pointsGained: 0,
+        leveledUp: false,
+        driverProfile: prevProfile,
+        newlyUnlockedTrackId: null,
+        newlyUnlockedCarId: null
+      };
     }
 
+    const prevBestTimeSec = rec.bestTimeSec;
     let isNewBest = false;
-    if (rec.bestRank === null || rank < rec.bestRank) {
+    if (mode !== 'time-attack' && (rec.bestRank === null || rank < rec.bestRank)) {
       rec.bestRank = rank;
     }
     if (typeof totalTimeSec === 'number' && (rec.bestTimeSec === null || totalTimeSec < rec.bestTimeSec)) {
@@ -143,50 +277,140 @@ export function createSaveSystem(storage = null) {
     if (typeof bestLapSec === 'number' && (rec.bestLapSec === null || bestLapSec < rec.bestLapSec)) {
       rec.bestLapSec = bestLapSec;
     }
+    if (typeof speedTrapBestKmh === 'number' && speedTrapBestKmh > (rec.bestTrapKmh || 0)) {
+      rec.bestTrapKmh = Math.round(speedTrapBestKmh);
+    }
 
-    let newlyUnlockedTrackId = null;
-    let newlyUnlockedCarId = null;
-
-    // Finishing podium (top 3) on Rookie/Pro/Ace unlocks next track; 1st place unlocks cars!
-    if (rank === 1) {
+    if (mode !== 'time-attack' && rank === 1) {
       rec.wins += 1;
     }
-    if (rank <= 3) {
-      const idx = DEFAULT_TRACK_ORDER.indexOf(trackId);
-      if (idx >= 0 && idx + 1 < DEFAULT_TRACK_ORDER.length) {
-        const nextTrack = DEFAULT_TRACK_ORDER[idx + 1];
-        if (!data.unlockedTracks.includes(nextTrack)) {
-          data.unlockedTracks.push(nextTrack);
-          newlyUnlockedTrackId = nextTrack;
-        }
-      }
-      if (trackId === 'greenvale-circuit' && !data.unlockedCars.includes('veloce-f40')) {
-        data.unlockedCars.push('veloce-f40');
-        newlyUnlockedCarId = 'veloce-f40';
-      } else if (trackId === 'harbor-town-sprint' && !data.unlockedCars.includes('spectre-gtr')) {
-        data.unlockedCars.push('spectre-gtr');
-        newlyUnlockedCarId = 'spectre-gtr';
-      }
+
+    const effectiveRank = mode === 'time-attack' ? 99 : rank;
+    const earnedMedal = evaluateEventMedal(trackId, effectiveRank, totalTimeSec);
+    const prevMedalVal = MEDAL_ORDER[rec.medal || 'none'] || 0;
+    const isNewMedal = MEDAL_ORDER[earnedMedal] > prevMedalVal;
+    if (isNewMedal) {
+      rec.medal = earnedMedal;
     }
 
-    save();
-    return { isNewBest, newlyUnlockedTrackId, newlyUnlockedCarId };
+    const medalFpFallback = earnedMedal === 'gold' ? 220 : earnedMedal === 'silver' ? 165 : earnedMedal === 'bronze' ? 125 : 85;
+    const baseByRank = mode === 'time-attack' ? medalFpFallback : [0, 240, 180, 145, 110, 85, 65][rank] || 65;
+    const diffMult = mode === 'time-attack' ? 1.0 : difficultyId === 'ace' ? 1.45 : difficultyId === 'rookie' ? 1.0 : 1.2;
+    const raceFinishFp = Math.round(baseByRank * diffMult);
+    const recordFp = (isNewBest ? 45 : 0) + (isNewMedal ? 35 : 0);
+    const overtakeFp = Math.min(8, cleanOvertakes) * 15;
+    const nearMissFp = Math.min(6, nearMisses) * 10;
+    const sectorFp = Math.min(12, cleanSectors) * 12;
+    const cleanRaceBonus = wallHits === 0 ? 40 : 0;
+    const driftMasterBonus = driftBoosts >= 2 ? 30 : 0;
+    const launchBonus = perfectLaunch ? 25 : 0;
+    const speedTrapBonus = speedTrapBeaten > 0 ? Math.min(3, speedTrapBeaten) * 20 : 0;
+    const bonusFp = cleanRaceBonus + driftMasterBonus + launchBonus + speedTrapBonus;
+    const pointsGained = raceFinishFp + recordFp + overtakeFp + nearMissFp + sectorFp + bonusFp;
+
+    data.career.festivalPoints = (data.career.festivalPoints || 0) + pointsGained;
+    data.career.totalRaces = (data.career.totalRaces || 0) + 1;
+    data.career.cleanOvertakes = (data.career.cleanOvertakes || 0) + Math.max(0, cleanOvertakes);
+    data.career.nearMisses = (data.career.nearMisses || 0) + Math.max(0, nearMisses);
+    data.career.cleanSectors = (data.career.cleanSectors || 0) + Math.max(0, cleanSectors);
+    if (typeof topSpeedKmh === 'number' && topSpeedKmh > (data.career.topSpeedKmh || 0)) {
+      data.career.topSpeedKmh = Math.round(topSpeedKmh);
+    }
+
+    const driverProfile = getDriverProfile(data.career.festivalPoints);
+    const leveledUp = driverProfile.level > prevProfile.level;
+
+    return {
+      isNewBest,
+      prevBestTimeSec,
+      medal: earnedMedal,
+      bestMedal: rec.medal,
+      isNewMedal,
+      pointsGained,
+      fpBreakdown: {
+        raceFinishFp,
+        recordFp,
+        overtakeFp,
+        nearMissFp,
+        sectorFp,
+        bonusFp,
+        cleanRaceBonus,
+        driftMasterBonus,
+        launchBonus,
+        speedTrapBonus
+      },
+      leveledUp,
+      driverProfile,
+      newlyUnlockedTrackId: null,
+      newlyUnlockedCarId: null
+    };
+  }
+
+  function recordCupCompletion(finalCupRank) {
+    const prevProfile = getDriverProfile(data.career.festivalPoints || 0);
+    let cupBonusFp = 0;
+    if (finalCupRank === 1) {
+      data.career.cupWins = (data.career.cupWins || 0) + 1;
+      cupBonusFp = 300;
+      data.career.festivalPoints = (data.career.festivalPoints || 0) + cupBonusFp;
+    } else if (finalCupRank <= 3) {
+      cupBonusFp = 150;
+      data.career.festivalPoints = (data.career.festivalPoints || 0) + cupBonusFp;
+    }
+    if (data.career.bestCupRank === null || finalCupRank < data.career.bestCupRank) {
+      data.career.bestCupRank = finalCupRank;
+    }
+    const nextProfile = getDriverProfile(data.career.festivalPoints);
+    return {
+      ...nextProfile,
+      cupBonusFp,
+      leveledUp: nextProfile.level > prevProfile.level
+    };
   }
 
   function unlockAllForDebug() {
     data.unlockedTracks = [...DEFAULT_TRACK_ORDER];
     data.unlockedCars = [...ALL_CAR_IDS];
-    save();
   }
 
   function updateSettings(partial) {
-    data.settings = { ...data.settings, ...partial };
+    const mergedBindings = partial?.keyBindings
+      ? { ...data.settings.keyBindings, ...partial.keyBindings }
+      : data.settings.keyBindings;
+    data.settings = sanitizeSettings({ ...data.settings, ...partial, keyBindings: mergedBindings });
     save();
+  }
+
+  function resetSettingsToDefaults() {
+    const preservedMuted = data.settings.muted;
+    data.settings = { ...createDefaultSettings(), muted: preservedMuted };
+    save();
+    return data.settings;
+  }
+
+  function resetSession() {
+    const currentSettings = { ...data.settings };
+    data = createDefaultSaveData();
+    data.settings = currentSettings;
   }
 
   function resetAll() {
     data = createDefaultSaveData();
     save();
+  }
+
+  function isPaintUnlocked(paintId) {
+    const paint = PAINT_BY_ID[paintId];
+    if (!paint || !paint.unlockReq) return true;
+    const req = paint.unlockReq;
+    const profile = getDriverProfile(data.career?.festivalPoints || 0);
+    const goldCount = Object.values(data.tracks || {}).filter(
+      (t) => t.medal === 'gold' || (t.wins || 0) > 0
+    ).length;
+    if (req.minLevel && profile.level < req.minLevel) return false;
+    if (req.minGolds && goldCount < req.minGolds) return false;
+    if (req.cupWin && (data.career?.cupWins || 0) < req.cupWin) return false;
+    return true;
   }
 
   return {
@@ -195,31 +419,34 @@ export function createSaveSystem(storage = null) {
     },
     isTrackUnlocked: (id) => data.unlockedTracks.includes(id),
     isCarUnlocked: (id) => data.unlockedCars.includes(id),
+    isPaintUnlocked,
     selectCar(carId) {
       if (!data.unlockedCars.includes(carId)) return false;
       data.selectedCarId = carId;
-      save();
       return true;
     },
     selectPaint(paintId) {
+      if (!isPaintUnlocked(paintId)) return false;
       data.selectedPaintId = paintId;
-      save();
+      return true;
     },
     selectTrack(trackId) {
       if (!data.unlockedTracks.includes(trackId)) return false;
       data.selectedTrackId = trackId;
-      save();
       return true;
     },
     selectDifficulty(diff) {
       if (!['rookie', 'pro', 'ace'].includes(diff)) return false;
       data.selectedDifficulty = diff;
-      save();
       return true;
     },
     recordRaceResult,
+    recordCupCompletion,
+    getDriverProfile: () => getDriverProfile(data.career?.festivalPoints || 0),
     updateSettings,
+    resetSettingsToDefaults,
     unlockAllForDebug,
+    resetSession,
     resetAll,
     save
   };

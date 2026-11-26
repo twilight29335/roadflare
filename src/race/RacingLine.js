@@ -38,16 +38,17 @@ export function buildRacingLine(sampledTrack) {
     }
   }
 
-  // 2. Curvature-based safe cornering speed + backward braking propagation
+  // 2. Curvature + camber banking safe cornering speed + backward braking propagation
   for (let i = 0; i < N; i++) {
     const absCurv = Math.abs(samples[i].curvature);
-    // v = sqrt(a_lat / k), with arcade lateral grip ~18 m/s^2
-    const safeCorner = absCurv > 0.002 ? Math.sqrt(18.5 / absCurv) : 90.0;
-    targetSpeedsMps[i] = THREE.MathUtils.clamp(safeCorner, 22.0, 74.0);
+    const bankBonus = Math.abs(samples[i].bankRad || 0) * 48.0;
+    const effectiveGrip = 22.8 + bankBonus;
+    const safeCorner = absCurv > 0.002 ? Math.sqrt(effectiveGrip / absCurv) : 92.0;
+    targetSpeedsMps[i] = THREE.MathUtils.clamp(safeCorner, 24.0, 78.0);
   }
 
   // Propagate braking zones backward (2 passes for loops)
-  const brakeDecel = 20.0;
+  const brakeDecel = 24.5;
   const ds = sampledTrack.spacingMeters;
   const passes = isLoop ? 2 : 1;
   for (let p = 0; p < passes; p++) {

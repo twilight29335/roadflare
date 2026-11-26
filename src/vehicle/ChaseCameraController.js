@@ -9,25 +9,30 @@ export const CAMERA_MODES = Object.freeze(['chase-near', 'chase-far', 'hood']);
 
 /**
  * Dynamic Arcade Racing Camera Controller:
- * - 3 driving views (Chase Near, Chase Far, Hood)
- * - Look-back support (B / Q)
- * - Speed & Nitro FOV expansion (60° -> 78°), drift lateral swing, impact camera shake
- * - Smooth showroom turntable orbit for Main Menu & Garage
+ * - 3 driving views (Chase Near, Chase Far, Hood) + Look-back (B / Q)
+ * - Cinematic Pre-Race Grid Intro Sweep during the 3-2-1 Countdown -> locks smoothly behind car before GO!
+ * - Speed & Nitro FOV expansion (60° -> 79°), drift lateral swing, road banking roll, upshift kick & impact shake
+ * - Screen-space-offset Showroom turntable orbit
  */
 export function createChaseCameraController({ camera }) {
   let targetCar = null;
   let targetController = null;
   let mode = 'chase-near';
+  let shakeEnabled = true;
   let shakeIntensity = 0;
+  let upshiftKick = 0;
   let currentFov = 60;
+  let currentRoll = 0;
 
   const smoothPos = new THREE.Vector3(0, 4, 10);
   const smoothLook = new THREE.Vector3(0, 1, 0);
 
-  // Showroom turntable orbit state
-  let orbitYaw = 0.65;
-  let orbitPitch = 0.24;
+  // Showroom turntable orbit state (heroic front-3/4 angle on launch)
+  let orbitYaw = Math.PI * 0.78;
+  let orbitPitch = 0.20;
   let orbitDist = 6.6;
+  let targetOrbitYaw = null;
+  let targetOrbitPitch = null;
   let autoSpin = true;
 
   function setTarget(carWrapper, vehicleController) {
@@ -48,7 +53,15 @@ export function createChaseCameraController({ camera }) {
     return mode;
   }
 
+  function setShakeEnabled(enabled) {
+    shakeEnabled = Boolean(enabled);
+    if (!shakeEnabled) {
+      shakeIntensity = 0;
+    }
+  }
+
   function addShake(amount) {
+    if (!shakeEnabled) return;
     shakeIntensity = Math.min(1.0, shakeIntensity + amount);
   }
 
@@ -57,16 +70,21 @@ export function createChaseCameraController({ camera }) {
     const pos = targetCar.carPhysicsRoot.position;
     const yaw = targetController.state.headingYawRad;
     _fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-    smoothPos.set(pos.x - _fwd.x * 7.2, pos.y + 3.0, pos.z - _fwd.z * 7.2);
-    smoothLook.set(pos.x + _fwd.x * 8.0, pos.y + 1.2, pos.z + _fwd.z * 8.0);
+    smoothPos.set(pos.x - _fwd.x * 7.0, pos.y + 2.8, pos.z - _fwd.z * 7.0);
+    smoothLook.set(pos.x + _fwd.x * 8.5, pos.y + 1.2, pos.z + _fwd.z * 8.5);
+    camera.up.set(0, 1, 0);
     camera.position.copy(smoothPos);
     camera.lookAt(smoothLook);
-    currentFov = 62;
+    shakeIntensity = 0;
+    upshiftKick = 0;
+    finishOrbitAngle = 0;
+    currentFov = 61;
+    currentRoll = 0;
     camera.fov = currentFov;
     camera.updateProjectionMatrix();
   }
 
-  function updateRace(dt, { lookBack = false } = {}) {
+  function updateRace(dt, { lookBack = false, countdownSeconds = 0, raceState = 'RACING' } = {}) {
     if (!targetCar || !targetController) return;
 
     const st = targetController.state;
@@ -75,10 +93,37 @@ export function createChaseCameraController({ camera }) {
     _fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
 
+    if (st.justShifted > 0 && st.speedMps > 12) {
+      upshiftKick = 1.0;
+    }
+    upshiftKick = Math.max(0, upshiftKick - dt * 5.2);
+
     const speedNorm = THREE.MathUtils.clamp(st.speedMps / 65.0, 0, 1.2);
     const boostAdd = st.isBoosting ? 1.0 : 0.0;
 
-    if (mode === 'hood' && !lookBack) {
+    // Cinematic Pre-Race Grid Sweep during 3..2..1 Countdown (sweeps from ¾ side grid angle into behind-car view)
+    if (raceState === 'COUNTDOWN' && countdownSeconds > 0.01 && !lookBack) {
+      const u = THREE.MathUtils.clamp(countdownSeconds / 3.0, 0, 1); // 1.0 at start -> 0.0 at GO!
+      const sweepEase = u * u * (3 - 2 * u);
+      const sideAngle = sweepEase * 0.44; // Hero grid angle sweeping cleanly without cropping left-lane grid cars
+      const camYaw = yaw + sideAngle;
+      const dist = 6.1 + sweepEase * 1.45;
+      const h = 2.15 - sweepEase * 0.28;
+
+      _desiredPos.set(
+        pos.x + Math.sin(camYaw) * dist,
+        pos.y + h,
+        pos.z + Math.cos(camYaw) * dist
+      );
+      _desiredLook.set(
+        pos.x + _fwd.x * (13.4 - sweepEase * 6.8),
+        pos.y + 1.12 + sweepEase * 0.35,
+        pos.z + _fwd.z * (13.4 - sweepEase * 6.8)
+      );
+      smoothPos.lerp(_desiredPos, 1.0 - Math.exp(-9.0 * dt));
+      smoothLook.lerp(_desiredLook, 1.0 - Math.exp(-11.0 * dt));
+      currentRoll += (0 - currentRoll) * Math.min(1, dt * 8);
+    } else if (mode === 'hood' && !lookBack) {
       _desiredPos.set(
         pos.x + _fwd.x * 0.45,
         pos.y + 1.48,
@@ -91,34 +136,40 @@ export function createChaseCameraController({ camera }) {
       );
       smoothPos.copy(_desiredPos);
       smoothLook.copy(_desiredLook);
+      const targetRoll = THREE.MathUtils.clamp(-st.roadRollRad * 0.45 - st.bodyRollRad * 0.25, -0.09, 0.09);
+      currentRoll += (targetRoll - currentRoll) * Math.min(1, dt * 10);
     } else {
-      const backDist = mode === 'chase-far' ? 7.2 : 5.5;
-      const height = mode === 'chase-far' ? 2.85 : 2.22;
+      const backDist = mode === 'chase-far' ? 7.45 : 5.85;
+      const height = mode === 'chase-far' ? 2.68 : 2.08;
       const dirSign = lookBack ? -1 : 1;
 
-      // Subtle lateral swing on drift so player sees the exciting car angle!
-      const driftSwing = lookBack ? 0 : THREE.MathUtils.clamp(-st.lateralSpeedMps * 0.12, -1.4, 1.4);
-      const pullBack = backDist + speedNorm * 0.65 + boostAdd * 0.75;
+      const driftSwing = lookBack ? 0 : THREE.MathUtils.clamp(-st.lateralSpeedMps * 0.125, -1.4, 1.4);
+      const steerLookOffset = lookBack ? 0 : THREE.MathUtils.clamp(-st.steerAngleRad * 3.15, -1.6, 1.6);
+      const pullBack = backDist + speedNorm * 0.58 + boostAdd * 0.74 - upshiftKick * 0.24;
 
       _desiredPos.set(
         pos.x - _fwd.x * pullBack * dirSign + _right.x * driftSwing,
-        pos.y + height - Math.sin(st.roadPitchRad) * 1.2,
+        pos.y + height - Math.sin(st.roadPitchRad) * 1.15,
         pos.z - _fwd.z * pullBack * dirSign + _right.z * driftSwing
       );
 
       _desiredLook.set(
-        pos.x + _fwd.x * 11.5 * dirSign,
-        pos.y + 1.15 + Math.sin(st.roadPitchRad) * 5.0,
-        pos.z + _fwd.z * 11.5 * dirSign
+        pos.x + _fwd.x * 13.4 * dirSign + _right.x * steerLookOffset,
+        pos.y + 1.12 + Math.sin(st.roadPitchRad) * 5.2,
+        pos.z + _fwd.z * 13.4 * dirSign + _right.z * steerLookOffset
       );
 
-      const posDamp = lookBack ? 1.0 : 1.0 - Math.exp(-10.5 * dt);
-      const lookDamp = lookBack ? 1.0 : 1.0 - Math.exp(-14.0 * dt);
+      const posDamp = lookBack ? 1.0 : 1.0 - Math.exp(-11.2 * dt);
+      const lookDamp = lookBack ? 1.0 : 1.0 - Math.exp(-14.8 * dt);
       smoothPos.lerp(_desiredPos, posDamp);
       smoothLook.lerp(_desiredLook, lookDamp);
+
+      const targetRoll = lookBack
+        ? 0
+        : THREE.MathUtils.clamp(-st.roadRollRad * 0.28 - st.bodyRollRad * 0.20, -0.065, 0.065);
+      currentRoll += (targetRoll - currentRoll) * Math.min(1, dt * 8.5);
     }
 
-    // Impact shake decay
     let sx = 0;
     let sy = 0;
     if (shakeIntensity > 0.005) {
@@ -127,13 +178,16 @@ export function createChaseCameraController({ camera }) {
       shakeIntensity = Math.max(0, shakeIntensity - dt * 2.8);
     }
 
+    camera.up.set(0, 1, 0);
     camera.position.set(smoothPos.x + sx, smoothPos.y + sy, smoothPos.z);
     camera.lookAt(smoothLook);
+    if (Math.abs(currentRoll) > 0.0005) {
+      camera.rotateZ(currentRoll);
+    }
 
-    // Dynamic speed + nitro FOV punch
     const baseFov = mode === 'hood' ? 68 : 60;
-    const targetFov = baseFov + speedNorm * 10.5 + boostAdd * 7.5;
-    currentFov += (targetFov - currentFov) * Math.min(1, dt * 6.5);
+    const targetFov = baseFov + speedNorm * 10.8 + boostAdd * 8.2 + upshiftKick * 1.8;
+    currentFov += (targetFov - currentFov) * Math.min(1, dt * 7.0);
     if (Math.abs(camera.fov - currentFov) > 0.05) {
       camera.fov = currentFov;
       camera.updateProjectionMatrix();
@@ -141,34 +195,111 @@ export function createChaseCameraController({ camera }) {
   }
 
   function updateShowroom(dt, { isGarage = false } = {}) {
-    if (autoSpin) {
-      orbitYaw += dt * (isGarage ? 0.32 : 0.24);
+    if (targetOrbitYaw !== null) {
+      let diff = targetOrbitYaw - orbitYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      orbitYaw += diff * Math.min(1, dt * 6.5);
+      if (targetOrbitPitch !== null) {
+        orbitPitch += (targetOrbitPitch - orbitPitch) * Math.min(1, dt * 6.5);
+      }
+      if (Math.abs(diff) < 0.01) {
+        targetOrbitYaw = null;
+        targetOrbitPitch = null;
+      }
+    } else if (autoSpin) {
+      orbitYaw += dt * (isGarage ? 0.28 : 0.22);
     }
-    const targetDist = isGarage ? 6.2 : 7.0;
-    orbitDist += (targetDist - orbitDist) * Math.min(1, dt * 4);
-    const lookX = isGarage ? -0.9 : -1.1; // Offset car slightly right so left menu doesn't cover it!
 
-    const cx = Math.sin(orbitYaw) * Math.cos(orbitPitch) * orbitDist;
-    const cy = 1.45 + Math.sin(orbitPitch) * orbitDist;
-    const cz = Math.cos(orbitYaw) * Math.cos(orbitPitch) * orbitDist;
+    const targetDist = isGarage ? 7.15 : 6.65;
+    orbitDist += (targetDist - orbitDist) * Math.min(1, dt * 4.5);
 
-    camera.position.lerp(_desiredPos.set(cx + lookX, cy, cz), Math.min(1, dt * 6));
-    camera.lookAt(lookX * 0.65, 0.95, 0);
+    const sinY = Math.sin(orbitYaw);
+    const cosY = Math.cos(orbitYaw);
+    const cosP = Math.cos(orbitPitch);
 
-    if (Math.abs(camera.fov - 46) > 0.1) {
-      camera.fov += (46 - camera.fov) * Math.min(1, dt * 6);
+    const camRightX = cosY;
+    const camRightZ = -sinY;
+
+    const screenShift = isGarage ? 1.30 : 0.92;
+    const shiftX = -camRightX * screenShift;
+    const shiftZ = -camRightZ * screenShift;
+
+    const cx = sinY * cosP * orbitDist + shiftX;
+    const cy = 1.28 + Math.sin(orbitPitch) * orbitDist;
+    const cz = cosY * cosP * orbitDist + shiftZ;
+
+    camera.up.set(0, 1, 0);
+    camera.position.lerp(_desiredPos.set(cx, cy, cz), Math.min(1, dt * 7.0));
+    _desiredLook.set(shiftX, 0.78, shiftZ);
+    smoothLook.lerp(_desiredLook, Math.min(1, dt * 7.0));
+    camera.lookAt(smoothLook);
+
+    if (Math.abs(camera.fov - 44) > 0.1) {
+      camera.fov += (44 - camera.fov) * Math.min(1, dt * 6);
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  function setShowroomPreset(preset) {
+    if (preset === 'orbit') {
+      autoSpin = true;
+      targetOrbitYaw = null;
+      targetOrbitPitch = null;
+      return;
+    }
+    autoSpin = false;
+    if (preset === 'front') {
+      targetOrbitYaw = Math.PI * 0.74;
+      targetOrbitPitch = 0.20;
+    } else if (preset === 'side') {
+      targetOrbitYaw = Math.PI * 0.5;
+      targetOrbitPitch = 0.14;
+    } else if (preset === 'rear') {
+      targetOrbitYaw = 0.24;
+      targetOrbitPitch = 0.21;
+    } else if (preset === 'top') {
+      targetOrbitYaw = 0.65;
+      targetOrbitPitch = 0.52;
+    }
+  }
+
+  let finishOrbitAngle = 0;
+
+  function updateFinishOrbit(dt) {
+    if (!targetCar || !targetController) return;
+    finishOrbitAngle += dt * 0.72;
+    const pos = targetCar.carPhysicsRoot.position;
+    const yaw = targetController.state.headingYawRad + 0.55 + finishOrbitAngle;
+    const radius = 6.2;
+    _desiredPos.set(
+      pos.x + Math.sin(yaw) * radius,
+      pos.y + 1.85,
+      pos.z + Math.cos(yaw) * radius
+    );
+    _desiredLook.set(pos.x, pos.y + 0.85, pos.z);
+    smoothPos.lerp(_desiredPos, 1.0 - Math.exp(-5.0 * dt));
+    smoothLook.lerp(_desiredLook, 1.0 - Math.exp(-9.0 * dt));
+    camera.up.set(0, 1, 0);
+    camera.position.copy(smoothPos);
+    camera.lookAt(smoothLook);
+    if (Math.abs(camera.fov - 52) > 0.1) {
+      camera.fov += (52 - camera.fov) * Math.min(1, dt * 4.5);
       camera.updateProjectionMatrix();
     }
   }
 
   function dragOrbit(deltaX, deltaY) {
     autoSpin = false;
+    targetOrbitYaw = null;
+    targetOrbitPitch = null;
     orbitYaw -= deltaX * 0.008;
-    orbitPitch = THREE.MathUtils.clamp(orbitPitch + deltaY * 0.005, 0.06, 0.72);
+    orbitPitch = THREE.MathUtils.clamp(orbitPitch + deltaY * 0.005, 0.06, 0.70);
   }
 
   function resumeAutoOrbit() {
     autoSpin = true;
+    targetOrbitYaw = null;
   }
 
   return {
@@ -176,10 +307,13 @@ export function createChaseCameraController({ camera }) {
     setMode,
     getMode: () => mode,
     cycleMode,
+    setShakeEnabled,
     addShake,
     snapToTarget,
     updateRace,
+    updateFinishOrbit,
     updateShowroom,
+    setShowroomPreset,
     dragOrbit,
     resumeAutoOrbit
   };

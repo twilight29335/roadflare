@@ -1,14 +1,66 @@
+import { DEFAULT_KEY_BINDINGS } from './SaveSystem.js';
+
+const KEY_LABELS = Object.freeze({
+  Space: 'SPACE',
+  ShiftLeft: 'SHIFT',
+  ShiftRight: 'R-SHIFT',
+  ControlLeft: 'CTRL',
+  ControlRight: 'R-CTRL',
+  AltLeft: 'ALT',
+  AltRight: 'R-ALT',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  Backspace: 'BACKSPACE',
+  CapsLock: 'CAPS',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Backslash: '\\',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Minus: '-',
+  Equal: '='
+});
+
+export function formatKeyCode(code) {
+  if (!code || typeof code !== 'string') return '?';
+  if (KEY_LABELS[code]) return KEY_LABELS[code];
+  if (code.startsWith('Key') && code.length === 4) return code.slice(3).toUpperCase();
+  if (code.startsWith('Digit') && code.length === 6) return code.slice(5);
+  if (code.startsWith('Numpad')) return `NUM ${code.slice(6).toUpperCase()}`;
+  return code.toUpperCase();
+}
+
 /**
- * Keyboard Input Manager supporting driving controls + camera switch (C) + look-back (B/Q).
- * Cleanly blocks driving inputs when a menu or pause overlay is active.
+ * Keyboard + Multi-Touch + Gamepad Input Manager supporting remappable driving controls,
+ * active input-device detection ('keyboard' | 'gamepad' | 'touch'), focus-loss callbacks,
+ * and nitro press edge detection for empty-tank feedback.
  */
-export function createInputManager() {
+export function createInputManager({ initialBindings = null, onFocusLost = null } = {}) {
   const keys = new Set();
+  let bindings = { ...DEFAULT_KEY_BINDINGS, ...(initialBindings || {}) };
+  let activeDevice = 'keyboard';
+  let rebindCaptureActive = false;
+
+  const touchState = {
+    left: false,
+    right: false,
+    throttle: false,
+    brake: false,
+    handbrake: false,
+    nitro: false,
+    lookBack: false
+  };
   let blocked = false;
   let resetQueued = false;
   let pauseQueued = false;
   let muteQueued = false;
   let cameraCycleQueued = false;
+  let nitroAttemptQueued = false;
 
   const state = {
     throttle: 0,
@@ -19,6 +71,45 @@ export function createInputManager() {
     lookBack: false
   };
 
+  function clearTouchState() {
+    touchState.left = false;
+    touchState.right = false;
+    touchState.throttle = false;
+    touchState.brake = false;
+    touchState.handbrake = false;
+    touchState.nitro = false;
+    touchState.lookBack = false;
+  }
+
+  let prevPadPause = false;
+  let prevPadCam = false;
+  let prevPadReset = false;
+  let prevNitroInput = false;
+
+  function pollGamepad() {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null;
+    const pads = navigator.getGamepads();
+    if (!pads) return null;
+    for (let i = 0; i < pads.length; i++) {
+      const gp = pads[i];
+      if (gp && gp.connected) return gp;
+    }
+    return null;
+  }
+
+  function isActionKeyPressed(action, fallbackCode = null) {
+    const primary = bindings[action];
+    if (primary && keys.has(primary)) return true;
+    if (fallbackCode && keys.has(fallbackCode)) {
+      // Only honor secondary arrow/shift fallback if not explicitly bound to another action
+      for (const [otherAct, boundCode] of Object.entries(bindings)) {
+        if (otherAct !== action && boundCode === fallbackCode) return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
   function recomputeState() {
     if (blocked) {
       state.throttle = 0;
@@ -27,39 +118,123 @@ export function createInputManager() {
       state.handbrake = false;
       state.nitro = false;
       state.lookBack = false;
+      prevPadPause = false;
+      prevPadCam = false;
+      prevPadReset = false;
+      prevNitroInput = false;
       return;
     }
 
-    const up = keys.has('KeyW') || keys.has('ArrowUp');
-    const down = keys.has('KeyS') || keys.has('ArrowDown');
-    const left = keys.has('KeyA') || keys.has('ArrowLeft');
-    const right = keys.has('KeyD') || keys.has('ArrowRight');
+    const up = isActionKeyPressed('throttle', 'ArrowUp') || touchState.throttle;
+    const down = isActionKeyPressed('brake', 'ArrowDown') || touchState.brake;
+    const left = isActionKeyPressed('steerLeft', 'ArrowLeft') || touchState.left;
+    const right = isActionKeyPressed('steerRight', 'ArrowRight') || touchState.right;
 
-    state.throttle = up ? 1 : 0;
-    state.brake = down ? 1 : 0;
-    state.steer = (right ? 1 : 0) - (left ? 1 : 0);
-    state.handbrake = keys.has('Space');
-    state.nitro = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    state.lookBack = keys.has('KeyB') || keys.has('KeyQ');
+    let throttle = up ? 1 : 0;
+    let brake = down ? 1 : 0;
+    let steer = (right ? 1 : 0) - (left ? 1 : 0);
+    let handbrake = isActionKeyPressed('handbrake') || touchState.handbrake;
+    let nitro =
+      isActionKeyPressed('nitro', bindings.nitro === 'ShiftLeft' ? 'ShiftRight' : null) || touchState.nitro;
+    let lookBack = isActionKeyPressed('lookBack', 'KeyQ') || touchState.lookBack;
+
+    const gp = pollGamepad();
+    if (gp) {
+      const btns = gp.buttons || [];
+      const axes = gp.axes || [];
+      const rt = btns[7]?.value || 0;
+      const lt = btns[6]?.value || 0;
+      const gpThrottle = Math.max(rt, btns[0]?.pressed ? 1 : 0);
+      const gpBrake = Math.max(lt, btns[2]?.pressed ? 1 : 0);
+
+      const rawStick = axes[0] || 0;
+      const deadzone = 0.14;
+      let gpSteer = 0;
+      if (Math.abs(rawStick) > deadzone) {
+        const norm = (Math.abs(rawStick) - deadzone) / (1 - deadzone);
+        gpSteer = Math.sign(rawStick) * Math.min(1, norm);
+      }
+      if (btns[14]?.pressed) gpSteer = -1;
+      if (btns[15]?.pressed) gpSteer = 1;
+
+      const gpHandbrake = Boolean(btns[1]?.pressed || btns[5]?.pressed);
+      const gpNitro = Boolean(btns[3]?.pressed || btns[4]?.pressed);
+      const gpLookBack = Boolean(btns[11]?.pressed || btns[13]?.pressed);
+
+      if (
+        gpThrottle > 0.15 ||
+        gpBrake > 0.15 ||
+        Math.abs(gpSteer) > 0.15 ||
+        gpHandbrake ||
+        gpNitro ||
+        gpLookBack
+      ) {
+        activeDevice = 'gamepad';
+      }
+
+      if (gpThrottle > throttle) throttle = gpThrottle;
+      if (gpBrake > brake) brake = gpBrake;
+      if (Math.abs(gpSteer) > Math.abs(steer)) steer = gpSteer;
+      if (gpHandbrake) handbrake = true;
+      if (gpNitro) nitro = true;
+      if (gpLookBack) lookBack = true;
+
+      const padPause = Boolean(btns[9]?.pressed);
+      if (padPause && !prevPadPause) {
+        activeDevice = 'gamepad';
+        pauseQueued = true;
+      }
+      prevPadPause = padPause;
+
+      const padCam = Boolean(btns[8]?.pressed);
+      if (padCam && !prevPadCam) {
+        activeDevice = 'gamepad';
+        cameraCycleQueued = true;
+      }
+      prevPadCam = padCam;
+
+      const padReset = Boolean(btns[12]?.pressed);
+      if (padReset && !prevPadReset) {
+        activeDevice = 'gamepad';
+        resetQueued = true;
+      }
+      prevPadReset = padReset;
+    }
+
+    if (nitro && !prevNitroInput) {
+      nitroAttemptQueued = true;
+    }
+    prevNitroInput = nitro;
+
+    state.throttle = throttle;
+    state.brake = brake;
+    state.steer = steer;
+    state.handbrake = handbrake;
+    state.nitro = nitro;
+    state.lookBack = lookBack;
   }
 
   function onKeyDown(e) {
+    if (rebindCaptureActive) return;
     const code = e.code;
     if (
-      code === 'ArrowUp' ||
-      code === 'ArrowDown' ||
-      code === 'ArrowLeft' ||
-      code === 'ArrowRight' ||
-      code === 'Space'
+      !blocked &&
+      (code === 'ArrowUp' ||
+        code === 'ArrowDown' ||
+        code === 'ArrowLeft' ||
+        code === 'ArrowRight' ||
+        code === 'Space')
     ) {
       e.preventDefault();
     }
 
+    activeDevice = 'keyboard';
+
     if (!e.repeat) {
       if (code === 'KeyP' || code === 'Escape') pauseQueued = true;
       if (code === 'KeyM') muteQueued = true;
-      if (code === 'KeyR' && !blocked) resetQueued = true;
-      if (code === 'KeyC' && !blocked) cameraCycleQueued = true;
+      if (!blocked && code === bindings.reset) resetQueued = true;
+      if (!blocked && code === bindings.camera) cameraCycleQueued = true;
     }
 
     keys.add(code);
@@ -73,7 +248,11 @@ export function createInputManager() {
 
   function onBlur() {
     keys.clear();
+    clearTouchState();
     recomputeState();
+    if (typeof onFocusLost === 'function') {
+      onFocusLost();
+    }
   }
 
   window.addEventListener('keydown', onKeyDown, { passive: false });
@@ -83,12 +262,51 @@ export function createInputManager() {
   return {
     state,
     recomputeState,
+    getActiveDevice: () => activeDevice,
+    setActiveDevice(dev) {
+      if (dev === 'keyboard' || dev === 'gamepad' || dev === 'touch') {
+        activeDevice = dev;
+      }
+    },
+    getBindings: () => ({ ...bindings }),
+    setKeyBindings(nextBindings) {
+      if (nextBindings && typeof nextBindings === 'object') {
+        bindings = { ...DEFAULT_KEY_BINDINGS, ...nextBindings };
+        recomputeState();
+      }
+    },
+    setRebindCaptureActive(active) {
+      rebindCaptureActive = Boolean(active);
+      if (rebindCaptureActive) {
+        keys.clear();
+        recomputeState();
+      }
+    },
+    setTouchControl(controlName, active) {
+      if (controlName in touchState) {
+        if (active) activeDevice = 'touch';
+        touchState[controlName] = Boolean(active);
+        recomputeState();
+      }
+    },
+    clearTouchControls() {
+      clearTouchState();
+      recomputeState();
+    },
+    triggerCameraCycle() {
+      if (!blocked) cameraCycleQueued = true;
+    },
+    triggerReset() {
+      if (!blocked) resetQueued = true;
+    },
     setBlocked(flag) {
       blocked = Boolean(flag);
       if (blocked) {
         keys.clear();
+        clearTouchState();
         resetQueued = false;
         cameraCycleQueued = false;
+        nitroAttemptQueued = false;
       }
       recomputeState();
     },
@@ -110,6 +328,11 @@ export function createInputManager() {
     consumeCameraCycle() {
       const v = cameraCycleQueued;
       cameraCycleQueued = false;
+      return v;
+    },
+    consumeNitroAttempt() {
+      const v = nitroAttemptQueued;
+      nitroAttemptQueued = false;
       return v;
     },
     dispose() {

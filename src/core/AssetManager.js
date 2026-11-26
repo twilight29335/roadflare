@@ -15,7 +15,6 @@ export const ASSET_MANIFEST = Object.freeze({
     'supercar-rx': '/assets/models/supercars/supercar-rx.glb',
     'supercar-gtr': '/assets/models/supercars/supercar-gtr.glb',
     'supercar-muscle': '/assets/models/supercars/supercar-muscle.glb',
-    'supercar-quaternius': '/assets/models/supercars/supercar-quaternius.glb',
     'vehicle-pickup': '/assets/models/supercars/vehicle-pickup.glb',
     'vehicle-suv': '/assets/models/supercars/vehicle-suv.glb',
     'vehicle-buggy': '/assets/models/supercars/vehicle-buggy.glb',
@@ -24,40 +23,73 @@ export const ASSET_MANIFEST = Object.freeze({
     'car-sedan': '/assets/models/cars/sedan.gltf',
     'car-suv': '/assets/models/cars/suv-luxury.gltf',
     'car-taxi': '/assets/models/cars/taxi.gltf',
+    'car-hatchback': '/assets/models/cars/hatchback.gltf',
+    'car-sports-sedan': '/assets/models/cars/sports-sedan.gltf',
+    'car-van': '/assets/models/cars/van.gltf',
 
-    // Nature Props (Kenney / CreativeTrio / SaraVieira CC0)
-    'tree-big': '/assets/models/nature/tree-big.gltf',
-    'tree-small': '/assets/models/nature/tree-small.gltf',
-    'tree-pine': '/assets/models/nature/low-poly-tree.gltf',
+    // Nature & Crop Props (Quaternius Ultimate Nature / Crops Pack & Kenney CC0)
+    'q-oak-1': '/assets/models/nature/q-oak-1.glb',
+    'q-oak-2': '/assets/models/nature/q-oak-2.glb',
+    'q-oak-autumn': '/assets/models/nature/q-oak-autumn.glb',
+    'q-birch-1': '/assets/models/nature/q-birch-1.glb',
+    'q-pine-1': '/assets/models/nature/q-pine-1.glb',
+    'q-pine-2': '/assets/models/nature/q-pine-2.glb',
+    'q-willow': '/assets/models/nature/q-willow.glb',
+    'q-dead-tree': '/assets/models/nature/q-dead-tree.glb',
+    'q-palm-1': '/assets/models/nature/q-palm-1.glb',
+    'q-palm-2': '/assets/models/nature/q-palm-2.glb',
+    'q-bush-1': '/assets/models/nature/q-bush-1.glb',
+    'q-bush-berries': '/assets/models/nature/q-bush-berries.glb',
+    'q-flowers': '/assets/models/nature/q-flowers.glb',
+    'q-grass-1': '/assets/models/nature/q-grass-1.glb',
+    'q-grass-2': '/assets/models/nature/q-grass-2.glb',
+    'q-wheat': '/assets/models/nature/q-wheat.glb',
+    'q-rock-moss': '/assets/models/nature/q-rock-moss.glb',
+    'q-wood-log': '/assets/models/nature/q-wood-log.glb',
+    'q-cactus-1': '/assets/models/nature/q-cactus-1.glb',
+    'q-cactus-2': '/assets/models/nature/q-cactus-2.glb',
+    'q-cactus-flower': '/assets/models/nature/q-cactus-flower.glb',
+    'q-agave': '/assets/models/nature/q-agave.glb',
+    'tractor': '/assets/models/nature/tractor.gltf',
     'rock-large': '/assets/models/nature/rock-large.gltf',
     'rock-small': '/assets/models/nature/rock-small.gltf',
     'stone-large': '/assets/models/nature/stone-large.gltf',
     'wind-turbine': '/assets/models/nature/wind-turbine.gltf',
-    'trees-cluster': '/assets/models/kit-city/trees-cluster.glb',
-    'trees-tall': '/assets/models/kit-city/trees-tall.glb',
-    'forest-cluster': '/assets/models/kit-racing/forest-cluster.glb',
     'cloud': '/assets/models/kit-platformer/cloud.glb',
 
     // Racing Props (Kenney Starter-Kit-Racing / Platformer CC0)
-    'track-finish': '/assets/models/kit-racing/track-finish.glb',
     'racing-tents': '/assets/models/kit-racing/tents.glb',
     'track-tents': '/assets/models/kit-racing/track-tents.glb',
     'flag': '/assets/models/kit-platformer/flag.glb',
     'barrel': '/assets/models/racing/barrel.gltf',
 
-    // Town Buildings & Props (Kenney City Builder / Suburban CC0)
-    'building-a': '/assets/models/kit-city/building-a.glb',
-    'building-b': '/assets/models/kit-city/building-b.glb',
-    'building-c': '/assets/models/kit-city/building-c.glb',
-    'building-d': '/assets/models/kit-city/building-d.glb',
-    'building-garage': '/assets/models/kit-city/building-garage.glb',
+    // Town Buildings, Harbor Vessels, Streetscape & Landmarks (Quaternius & Kenney CC0)
+    'q-bldg-balcony2': '/assets/models/town/q-bldg-balcony2.glb',
+    'q-bldg-columns2': '/assets/models/town/q-bldg-columns2.glb',
+    'q-bldg-gable2': '/assets/models/town/q-bldg-gable2.glb',
+    'q-bldg-shop2': '/assets/models/town/q-bldg-shop2.glb',
+    'q-bldg-wide2': '/assets/models/town/q-bldg-wide2.glb',
+    'q-bldg-balcony3': '/assets/models/town/q-bldg-balcony3.glb',
+    'q-bldg-slim3': '/assets/models/town/q-bldg-slim3.glb',
+    'q-bldg-center4': '/assets/models/town/q-bldg-center4.glb',
+    'q-cottage-gable1': '/assets/models/town/q-cottage-gable1.glb',
+    'q-cottage-round1': '/assets/models/town/q-cottage-round1.glb',
+    'q-windmill': '/assets/models/town/q-windmill.glb',
+    'q-gazebo': '/assets/models/town/q-gazebo.glb',
+    'q-market-1': '/assets/models/town/q-market-1.glb',
+    'q-market-2': '/assets/models/town/q-market-2.glb',
+    'q-crate': '/assets/models/town/q-crate.glb',
+    'q-streetlight-double': '/assets/models/town/q-streetlight-double.glb',
+    'q-sailboat': '/assets/models/town/q-sailboat.glb',
+    'q-cruiseship': '/assets/models/town/q-cruiseship.glb',
+    'q-tallship': '/assets/models/town/q-tallship.glb',
+    'q-boat-row': '/assets/models/town/q-boat-row.glb',
+    'library-large': '/assets/models/town/library-large.gltf',
+    'tower': '/assets/models/town/tower.gltf',
+    'ferris-wheel': '/assets/models/town/ferris-wheel.gltf',
     'fountain': '/assets/models/kit-city/fountain.glb',
     'house-3': '/assets/models/town/house-3.gltf',
-    'house-4': '/assets/models/town/house-4.gltf',
     'house-5': '/assets/models/town/house-5.gltf',
-    'house-6': '/assets/models/town/house-6.gltf',
-    'house-7': '/assets/models/town/house-7.gltf',
-    'house-18': '/assets/models/town/house-18.gltf',
     'bench': '/assets/models/town/bench.gltf'
   },
 
@@ -71,18 +103,26 @@ export const ASSET_MANIFEST = Object.freeze({
     'rock-diff': { url: '/assets/textures/rock_diff.jpg', srgb: true, repeat: true },
     'rock-nor': { url: '/assets/textures/rock_nor.jpg', srgb: false, repeat: true },
     'rock-rough': { url: '/assets/textures/rock_rough.jpg', srgb: false, repeat: true },
+    'sand-diff': { url: '/assets/textures/sand_diff.jpg', srgb: true, repeat: true },
+    'sand-nor': { url: '/assets/textures/sand_nor.jpg', srgb: false, repeat: true },
+    'sand-rough': { url: '/assets/textures/sand_rough.jpg', srgb: false, repeat: true },
     'concrete-diff': { url: '/assets/textures/concrete_diff.jpg', srgb: true, repeat: true },
     'concrete-nor': { url: '/assets/textures/concrete_nor.jpg', srgb: false, repeat: true },
     'concrete-rough': { url: '/assets/textures/concrete_rough.jpg', srgb: false, repeat: true },
+    'cobble-diff': { url: '/assets/textures/cobble_diff.jpg', srgb: true, repeat: true },
+    'cobble-nor': { url: '/assets/textures/cobble_nor.jpg', srgb: false, repeat: true },
+    'cobble-rough': { url: '/assets/textures/cobble_rough.jpg', srgb: false, repeat: true },
+    'water-nor': { url: '/assets/textures/water_nor.jpg', srgb: false, repeat: true },
     'sprite-smoke': { url: '/assets/sprites/smoke.png', srgb: true, repeat: false },
     'sprite-shadow': { url: '/assets/sprites/blob_shadow.png', srgb: true, repeat: false },
     'sprite-particle': { url: '/assets/sprites/particle.png', srgb: true, repeat: false }
   },
 
   hdris: {
+    showroom: '/assets/hdri/studio_showroom.hdr',
     countryside: '/assets/hdri/countryside_sky.hdr',
     town: '/assets/hdri/town_sky.hdr',
-    mountain: '/assets/hdri/mountain_sky.hdr'
+    desert: '/assets/hdri/desert_sky.hdr'
   },
 
   audio: {
@@ -94,7 +134,10 @@ export const ASSET_MANIFEST = Object.freeze({
     'ui-click': '/assets/audio/ui-click.ogg',
     'ui-confirm': '/assets/audio/ui-confirm.ogg',
     'ui-hover': '/assets/audio/ui-hover.ogg',
-    checkpoint: '/assets/audio/checkpoint.ogg'
+    checkpoint: '/assets/audio/checkpoint.ogg',
+    'gear-shift': '/assets/audio/gear-shift.ogg',
+    'curb-rumble': '/assets/audio/curb-rumble.ogg',
+    'nitro-burst': '/assets/audio/nitro-burst.ogg'
   }
 });
 
@@ -161,10 +204,16 @@ export function createAssetManager() {
   }
 
   /**
-   * Preloads all core game assets with real progress callbacks.
-   * Non-critical failures are logged and skipped rather than crashing boot.
+   * Preloads core game assets with real progress callbacks.
+   * Non-critical HDRIs (countryside, mountain) can be deferred until after Main Menu boot
+   * so startup feels fast, then streamed in the background.
    */
-  async function preloadAll({ maxAnisotropy = 4, onProgress = null } = {}) {
+  async function preloadAll({
+    maxAnisotropy = 4,
+    onProgress = null,
+    deferHdriKeys = ['countryside', 'town', 'desert']
+  } = {}) {
+    const deferredSet = new Set(deferHdriKeys);
     const tasks = [];
 
     for (const key of Object.keys(ASSET_MANIFEST.models)) {
@@ -174,6 +223,7 @@ export function createAssetManager() {
       tasks.push({ label: `Texture: ${key}`, run: () => loadTexture(key, maxAnisotropy) });
     }
     for (const key of Object.keys(ASSET_MANIFEST.hdris)) {
+      if (deferredSet.has(key)) continue;
       tasks.push({ label: `Sky: ${key}`, run: () => loadHdri(key) });
     }
     for (const key of Object.keys(ASSET_MANIFEST.audio)) {
@@ -211,8 +261,22 @@ export function createAssetManager() {
     await Promise.all(workers);
   }
 
+  async function preloadDeferredHdris() {
+    for (const key of Object.keys(ASSET_MANIFEST.hdris)) {
+      if (!hdris.has(key)) {
+        try {
+          await loadHdri(key);
+          await new Promise((resolve) => setTimeout(resolve, 350));
+        } catch (err) {
+          console.warn(`[AssetManager] Background HDRI load warning (${key}):`, err);
+        }
+      }
+    }
+  }
+
   return {
     preloadAll,
+    preloadDeferredHdris,
     loadModel,
     loadTexture,
     loadHdri,

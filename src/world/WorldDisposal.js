@@ -14,7 +14,7 @@ function disposeMaterial(mat) {
   mat.dispose();
 }
 
-export function disposeHierarchy(object3D) {
+export function disposeHierarchy(object3D, { disposeTextures = false } = {}) {
   if (!object3D) return;
 
   object3D.traverse((child) => {
@@ -24,9 +24,13 @@ export function disposeHierarchy(object3D) {
       }
       if (child.material) {
         if (Array.isArray(child.material)) {
-          child.material.forEach((m) => disposeMaterial(m));
+          child.material.forEach((m) => (disposeTextures ? disposeMaterial(m) : m?.dispose()));
         } else {
-          disposeMaterial(child.material);
+          if (disposeTextures) {
+            disposeMaterial(child.material);
+          } else {
+            child.material.dispose();
+          }
         }
       }
     }

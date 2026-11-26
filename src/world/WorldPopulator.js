@@ -1,10 +1,84 @@
 import * as THREE from 'three';
 
 const _dummy = new THREE.Object3D();
-const _quat = new THREE.Quaternion();
-const _forwardNegZ = new THREE.Vector3(0, 0, -1);
 const _box = new THREE.Box3();
 const _mat4 = new THREE.Matrix4();
+const _col = new THREE.Color();
+const _tintCol = new THREE.Color();
+
+/**
+ * Merges static child Mesh nodes inside `container` that share the exact same Material reference
+ * into one single Mesh per Material, cutting multi-part landmark draw calls by 80–90%!
+ */
+function mergeStaticGroupMeshes(container) {
+  container.updateMatrixWorld(true);
+  const invRoot = container.matrixWorld.clone().invert();
+  const buckets = new Map();
+
+  container.traverse((child) => {
+    if (!child.isMesh || !child.geometry || Array.isArray(child.material)) return;
+    let list = buckets.get(child.material);
+    if (!list) {
+      list = [];
+      buckets.set(child.material, list);
+    }
+    _mat4.multiplyMatrices(invRoot, child.matrixWorld);
+    list.push({
+      mesh: child,
+      matrix: _mat4.clone(),
+      castShadow: child.castShadow,
+      receiveShadow: child.receiveShadow
+    });
+  });
+
+  for (const [mat, items] of buckets.entries()) {
+    if (items.length < 2) continue;
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+    let vOff = 0;
+    let anyCast = false;
+    let anyRecv = false;
+
+    for (const it of items) {
+      anyCast = anyCast || it.castShadow;
+      anyRecv = anyRecv || it.receiveShadow;
+      const g = it.mesh.geometry.clone();
+      if (!g.attributes.normal) g.computeVertexNormals();
+      g.applyMatrix4(it.matrix);
+      const pos = g.getAttribute('position');
+      const nor = g.getAttribute('normal');
+      const uv = g.getAttribute('uv');
+      for (let i = 0; i < pos.count; i++) {
+        positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+        if (nor) normals.push(nor.getX(i), nor.getY(i), nor.getZ(i));
+        else normals.push(0, 1, 0);
+        if (uv) uvs.push(uv.getX(i), uv.getY(i));
+        else uvs.push(0, 0);
+      }
+      if (g.index) {
+        const arr = g.index.array;
+        for (let i = 0; i < arr.length; i++) indices.push(arr[i] + vOff);
+      } else {
+        for (let i = 0; i < pos.count; i++) indices.push(vOff + i);
+      }
+      vOff += pos.count;
+      g.dispose();
+      if (it.mesh.parent) it.mesh.parent.remove(it.mesh);
+    }
+
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    mergedGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    mergedGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    mergedGeo.setIndex(indices);
+    const mergedMesh = new THREE.Mesh(mergedGeo, mat);
+    mergedMesh.castShadow = anyCast;
+    mergedMesh.receiveShadow = anyRecv;
+    container.add(mergedMesh);
+  }
+}
 
 function seededRng(seed) {
   let a = seed >>> 0;
@@ -17,30 +91,33 @@ function seededRng(seed) {
 }
 
 /**
- * Extracts all Mesh parts from a GLTF scene, bakes their local node transforms,
- * shifts their base so `minY === 0`, and returns reusable `{ geometry, material }` descriptors
- * ready for `THREE.InstancedMesh` batching.
+ * Extracts all Mesh parts from a GLTF/GLB scene, shifts base so `minY === 0`,
+ * and automatically bakes untextured palette materials (`!mat.map`) into vertex colors!
+ * This collapses 9-material architectural buildings into 2 InstancedMeshes (1 Matte + 1 Reflective Glass)
+ * and multi-material trees/ships/cars into 1–2 InstancedMeshes, keeping total draw calls ~120!
  */
-function extractInstancedParts(gltf, stripBelowY = 0) {
+function extractInstancedParts(gltf, { stripBelowY = 0, wallTintHex = null, wallTintStrength = 0.0 } = {}) {
   if (!gltf?.scene) return [];
   gltf.scene.updateMatrixWorld(true);
 
-  // Measure combined bounding box in scene root space
   _box.setFromObject(gltf.scene);
   const minY = Number.isFinite(_box.min.y) ? _box.min.y : 0;
   const centerX = Number.isFinite(_box.min.x) ? (_box.min.x + _box.max.x) * 0.5 : 0;
   const centerZ = Number.isFinite(_box.min.z) ? (_box.min.z + _box.max.z) * 0.5 : 0;
 
   const offsetMat = new THREE.Matrix4().makeTranslation(-centerX, -minY, -centerZ);
-  const parts = [];
+  const rawParts = [];
+  let postStripMinY = Infinity;
 
   gltf.scene.traverse((child) => {
     if (!child.isMesh || !child.geometry) return;
     const geo = child.geometry.clone();
+    if (!geo.attributes.normal) {
+      geo.computeVertexNormals();
+    }
     _mat4.multiplyMatrices(offsetMat, child.matrixWorld);
     geo.applyMatrix4(_mat4);
 
-    // Remove baked-in ground tile triangles (all 3 vertices at/below the slab top)
     if (stripBelowY > 0 && geo.index) {
       const pos = geo.getAttribute('position');
       const idx = geo.index.array;
@@ -49,364 +126,1790 @@ function extractInstancedParts(gltf, stripBelowY = 0) {
         const a = idx[i];
         const b = idx[i + 1];
         const c = idx[i + 2];
-        if (pos.getY(a) <= stripBelowY && pos.getY(b) <= stripBelowY && pos.getY(c) <= stripBelowY) {
+        const ya = pos.getY(a);
+        const yb = pos.getY(b);
+        const yc = pos.getY(c);
+        if (ya <= stripBelowY && yb <= stripBelowY && yc <= stripBelowY) {
           continue;
         }
         kept.push(a, b, c);
+        if (ya < postStripMinY) postStripMinY = ya;
+        if (yb < postStripMinY) postStripMinY = yb;
+        if (yc < postStripMinY) postStripMinY = yc;
+      }
+      if (kept.length === 0) {
+        geo.dispose();
+        return;
       }
       geo.setIndex(kept);
     }
 
-    // Clone material slightly so we can safely tune roughness/shadow without mutating asset cache
     const srcMat = Array.isArray(child.material) ? child.material[0] : child.material;
-    const mat = srcMat ? srcMat.clone() : new THREE.MeshStandardMaterial({ color: 0xcccccc });
-    if (mat.isMeshStandardMaterial) {
-      mat.roughness = Math.max(0.5, mat.roughness ?? 0.78);
+    const matName = (srcMat?.name || '').toLowerCase();
+    const hasMap = Boolean(srcMat?.map);
+
+    if (!hasMap) {
+      // Bake material baseColor into vertex colors and classify into Matte vs Glossy Glass!
+      const posAttr = geo.getAttribute('position');
+      const existingCol = geo.getAttribute('color');
+      const vCount = posAttr.count;
+      const bakedCols = new Float32Array(vCount * 3);
+
+      _col.copy(srcMat?.color || new THREE.Color(0xcccccc));
+      if (
+        wallTintHex !== null &&
+        wallTintStrength > 0.01 &&
+        (matName === 'main' || matName.startsWith('_defaultmat'))
+      ) {
+        _col.lerp(_tintCol.setHex(wallTintHex), wallTintStrength);
+      }
+
+      const isGlass = matName.includes('glass') || matName.includes('window') || matName.includes('wndow');
+      if (isGlass) {
+        _col.setHex(0x1b314b);
+      }
+
+      for (let i = 0; i < vCount; i++) {
+        const cr = existingCol ? existingCol.getX(i) * _col.r : _col.r;
+        const cg = existingCol ? existingCol.getY(i) * _col.g : _col.g;
+        const cb = existingCol ? existingCol.getZ(i) * _col.b : _col.b;
+        bakedCols[i * 3 + 0] = cr;
+        bakedCols[i * 3 + 1] = cg;
+        bakedCols[i * 3 + 2] = cb;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(bakedCols, 3));
+
+      const bucketKey = isGlass ? '__untex_glass__' : '__untex_matte__';
+      const sharedMat = isGlass
+        ? new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.12,
+            metalness: 0.42
+          })
+        : new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.80,
+            metalness: 0.04
+          });
+
+      rawParts.push({ geometry: geo, material: sharedMat, matSig: bucketKey, hasVertColor: true });
+    } else {
+      const mat = srcMat.clone();
+      const hasVertColor = Boolean(geo.attributes.color);
+      if (hasVertColor) mat.vertexColors = true;
+      if (mat.isMeshStandardMaterial) {
+        mat.roughness = Math.max(0.55, mat.roughness ?? 0.78);
+      }
+      const matSig = `tex_${mat.map?.uuid || ''}_${hasVertColor ? 'vc' : 'novc'}`;
+      rawParts.push({ geometry: geo, material: mat, matSig, hasVertColor });
     }
-    parts.push({ geometry: geo, material: mat });
   });
 
-  return parts;
+  if (stripBelowY > 0 && Number.isFinite(postStripMinY) && postStripMinY > 0.001) {
+    for (const part of rawParts) {
+      part.geometry.translate(0, -postStripMinY, 0);
+    }
+  }
+
+  const bySig = new Map();
+  for (const part of rawParts) {
+    let bucket = bySig.get(part.matSig);
+    if (!bucket) {
+      bucket = [];
+      bySig.set(part.matSig, bucket);
+    }
+    bucket.push(part);
+  }
+
+  const finalParts = [];
+  for (const bucket of bySig.values()) {
+    if (bucket.length === 1) {
+      finalParts.push({ geometry: bucket[0].geometry, material: bucket[0].material });
+      continue;
+    }
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const colors = [];
+    const indices = [];
+    const useColor = bucket[0].hasVertColor;
+    let vOff = 0;
+
+    for (const item of bucket) {
+      const g = item.geometry;
+      const posAttr = g.getAttribute('position');
+      const normAttr = g.getAttribute('normal');
+      const uvAttr = g.getAttribute('uv');
+      const colAttr = g.getAttribute('color');
+      const count = posAttr.count;
+
+      for (let i = 0; i < count; i++) {
+        positions.push(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i));
+        if (normAttr) normals.push(normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i));
+        else normals.push(0, 1, 0);
+        if (uvAttr) uvs.push(uvAttr.getX(i), uvAttr.getY(i));
+        else uvs.push(0, 0);
+        if (useColor) {
+          if (colAttr) colors.push(colAttr.getX(i), colAttr.getY(i), colAttr.getZ(i));
+          else colors.push(1, 1, 1);
+        }
+      }
+
+      if (g.index) {
+        const arr = g.index.array;
+        for (let i = 0; i < arr.length; i++) indices.push(arr[i] + vOff);
+      } else {
+        for (let i = 0; i < count; i++) indices.push(vOff + i);
+      }
+      vOff += count;
+      g.dispose();
+    }
+
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    mergedGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    mergedGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    if (useColor) {
+      mergedGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    }
+    mergedGeo.setIndex(indices);
+    finalParts.push({ geometry: mergedGeo, material: bucket[0].material });
+  }
+
+  return finalParts;
 }
 
-/**
- * Creates `THREE.InstancedMesh` batches from an array of `{ x, y, z, rotY, sx, sy, sz }` transforms.
- */
-function addInstancedBatch(parent, gltf, transforms, { castShadow = true, receiveShadow = true, name = 'Batch', stripBelowY = 0 } = {}) {
-  if (!gltf || !transforms.length) return;
-  const parts = extractInstancedParts(gltf, stripBelowY);
-  for (let p = 0; p < parts.length; p++) {
-    const { geometry, material } = parts[p];
-    const inst = new THREE.InstancedMesh(geometry, material, transforms.length);
-    inst.castShadow = castShadow;
-    inst.receiveShadow = receiveShadow;
-    inst.name = `${name}_Part${p}`;
-
+function addInstancedBatch(
+  parent,
+  gltf,
+  transforms,
+  {
+    castShadow = true,
+    receiveShadow = true,
+    name = 'Batch',
+    stripBelowY = 0,
+    tintHex = null,
+    tintStrength = 1.0,
+    wallTintHex = null,
+    wallTintStrength = 0.0,
+    overrideMap = null,
+    overrideNormalMap = null,
+    windSwayUniform = null,
+    windSwayStrength = 0.0
+  } = {}
+) {
+  if (!gltf || !transforms.length) return null;
+  const parts = extractInstancedParts(gltf, { stripBelowY, wallTintHex, wallTintStrength });
+  const created = [];
+  // Spatial Chunking for large batches:
+  // Enables Three.js frustum culling on behind-camera quarters while keeping draw calls tightly bounded!
+  let transformChunks = [transforms];
+  if (transforms.length >= 96) {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (let i = 0; i < transforms.length; i++) {
       const t = transforms[i];
-      _dummy.position.set(t.x, t.y, t.z);
-      _dummy.rotation.set(t.rotX || 0, t.rotY || 0, t.rotZ || 0);
-      _dummy.scale.set(t.sx, t.sy ?? t.sx, t.sz ?? t.sx);
-      _dummy.updateMatrix();
-      inst.setMatrixAt(i, _dummy.matrix);
+      if (t.x < minX) minX = t.x;
+      if (t.x > maxX) maxX = t.x;
+      if (t.z < minZ) minZ = t.z;
+      if (t.z > maxZ) maxZ = t.z;
     }
-    inst.instanceMatrix.needsUpdate = true;
-    inst.computeBoundingSphere();
-    parent.add(inst);
+    const spanX = maxX - minX;
+    const spanZ = maxZ - minZ;
+    if (Math.max(spanX, spanZ) > 240) {
+      if (transforms.length < 192) {
+        // 2-way split along dominant axis for medium-large batches
+        const splitX = spanX >= spanZ;
+        const mid = splitX ? (minX + maxX) * 0.5 : (minZ + maxZ) * 0.5;
+        const halves = [[], []];
+        for (let i = 0; i < transforms.length; i++) {
+          const t = transforms[i];
+          halves[(splitX ? t.x : t.z) >= mid ? 1 : 0].push(t);
+        }
+        const nonEmpty = halves.filter((h) => h.length > 0);
+        if (nonEmpty.length > 1) transformChunks = nonEmpty;
+      } else {
+        // 2x2 Quadrant split for dense batches (130+ instances)
+        const midX = (minX + maxX) * 0.5;
+        const midZ = (minZ + maxZ) * 0.5;
+        const quads = [[], [], [], []];
+        for (let i = 0; i < transforms.length; i++) {
+          const t = transforms[i];
+          const q = (t.x >= midX ? 1 : 0) + (t.z >= midZ ? 2 : 0);
+          quads[q].push(t);
+        }
+        const nonEmpty = quads.filter((q) => q.length > 0);
+        if (nonEmpty.length > 1) {
+          transformChunks = nonEmpty;
+        }
+      }
+    }
   }
+
+  for (let p = 0; p < parts.length; p++) {
+    const { geometry, material } = parts[p];
+    if (overrideMap && material) {
+      material.map = overrideMap;
+      material.vertexColors = false;
+      material.needsUpdate = true;
+    }
+    if (overrideNormalMap && material) {
+      material.normalMap = overrideNormalMap;
+      material.normalScale = new THREE.Vector2(0.75, 0.75);
+      material.needsUpdate = true;
+    }
+    if (tintHex !== null && material?.color) {
+      if (tintStrength >= 0.99) {
+        material.color.setHex(tintHex);
+      } else {
+        material.color.lerp(new THREE.Color(tintHex), tintStrength);
+      }
+    }
+    if (windSwayUniform && windSwayStrength > 0.001 && material) {
+      const swayAmt = windSwayStrength;
+      material.customProgramCacheKey = () => `horizon_wind_sway_${swayAmt.toFixed(3)}_${material.vertexColors ? 1 : 0}`;
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uWindTime = windSwayUniform;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform float uWindTime;`
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              vec3 instWorldOrigin = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+            #else
+              vec3 instWorldOrigin = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+            #endif
+            float hFactor = clamp(transformed.y * 1.15, 0.0, 1.6);
+            float gust = sin(uWindTime * 2.35 + instWorldOrigin.x * 0.28 + instWorldOrigin.z * 0.22)
+                       + 0.45 * cos(uWindTime * 3.8 - instWorldOrigin.z * 0.41);
+            transformed.x += gust * hFactor * ${swayAmt.toFixed(4)};
+            transformed.z += gust * hFactor * ${(swayAmt * 0.55).toFixed(4)};`
+          );
+      };
+    }
+
+    for (let chIdx = 0; chIdx < transformChunks.length; chIdx++) {
+      const chunkList = transformChunks[chIdx];
+      const chunkGeo = chIdx === 0 ? geometry : geometry.clone();
+      const inst = new THREE.InstancedMesh(chunkGeo, material, chunkList.length);
+      inst.castShadow = castShadow;
+      inst.receiveShadow = receiveShadow;
+      inst.name = transformChunks.length > 1 ? `${name}_Part${p}_C${chIdx}` : `${name}_Part${p}`;
+
+      for (let i = 0; i < chunkList.length; i++) {
+        const t = chunkList[i];
+        _dummy.position.set(t.x, t.y, t.z);
+        _dummy.rotation.set(t.rotX || 0, t.rotY || 0, t.rotZ || 0);
+        _dummy.scale.set(t.sx, t.sy ?? t.sx, t.sz ?? t.sx);
+        _dummy.updateMatrix();
+        inst.setMatrixAt(i, _dummy.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      inst.computeBoundingSphere();
+      parent.add(inst);
+      created.push(inst);
+    }
+  }
+  return created;
 }
 
 /**
- * Populates a track with real CC0 Kenney/Quaternius/pmndrs GLB props snapped flush to the
- * carved terrain heightfield, using `InstancedMesh` batching to stay well under 150 draw calls.
+ * Populates each track with cohesive, district-authentic Quaternius & Kenney CC0 scenery:
+ * - Greenvale Circuit: Lush oak/birch/pine woodlands, berry hedgerows, wildflowers, post-and-rail fences,
+ *   farm cottages with tractors & hay bales, grandstands, and Horizon Festival Ferris wheel.
+ * - Harbor Town Sprint: Multi-story coastal European shops, apartments & colonnaded townhouses facing
+ *   level granite/cobblestone plazas, palm-lined marina seawall, sailboats & tall ship, headland lighthouse,
+ *   and grand Civic Hall & fountain square at the Finish Gate.
+ * - Redrock Canyon GP: Terracotta & ochre sandstone spires, natural rock-formation arches, multi-species
+ *   saguaro/prickly-pear cacti & agave scrub, and desert motorsport pit canopies.
  */
 export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, assetManager }) {
   const group = new THREE.Group();
   group.name = 'WorldPopulatorGroup';
   const rng = seededRng(trackDef.order * 9187 + 1337);
+
   const animatedTurbines = [];
+  const animatedWindmillBlades = [];
+  const animatedBoats = [];
+  const animatedBoatBatches = [];
+  const animatedFountainJets = [];
+  const windUniform = { value: 0 };
+  const crowdUniform = { value: 0 };
+  let lighthouseBeam = null;
 
   const samples = sampledTrack.samples;
   const N = samples.length;
   const theme = trackDef.theme;
+  const hasGuardrailLeft = sampledTrack.hasGuardrailLeft;
+  const hasGuardrailRight = sampledTrack.hasGuardrailRight;
 
-  // Helper: verify a candidate (x, z) is safely outside the track corridor
-  function isClearOfRoad(x, z, extraClearance = 3.5) {
-    const near = sampledTrack.queryNearestForTerrain(x, z, 28);
+  function isClearOfRoad(x, z, extraClearance = 3.8) {
+    if (trackDef.hasHarborWater && x > 236 && z < -568) return false;
+    const near = sampledTrack.queryNearestForTerrain(x, z, 34);
     if (!near) return true;
     return near.distance >= near.halfWidth + near.shoulderWidth + extraClearance;
   }
 
-  // Transform buckets per model key
+  function groundMinY(x, z, radius = 3.0) {
+    let minY = terrain.getHeightAt(x, z);
+    minY = Math.min(minY, terrain.getHeightAt(x + radius, z));
+    minY = Math.min(minY, terrain.getHeightAt(x - radius, z));
+    minY = Math.min(minY, terrain.getHeightAt(x, z + radius));
+    minY = Math.min(minY, terrain.getHeightAt(x, z - radius));
+    return minY;
+  }
+
   const buckets = {
-    'tree-big': [],
-    'tree-small': [],
-    'tree-pine': [],
-    'trees-cluster': [],
-    'trees-tall': [],
+    'q-oak-1': [],
+    'q-oak-2': [],
+    'q-oak-autumn': [],
+    'q-birch-1': [],
+    'q-pine-1': [],
+    'q-pine-2': [],
+    'q-willow': [],
+    'q-dead-tree': [],
+    'q-palm-1': [],
+    'q-palm-2': [],
+    'q-bush-1': [],
+    'q-bush-berries': [],
+    'q-flowers': [],
+    'q-grass-1': [],
+    'q-grass-2': [],
+    'q-grass-desert': [],
+    'q-wheat': [],
+    'q-rock-moss': [],
+    'q-wood-log': [],
+    'q-cactus-1': [],
+    'q-cactus-2': [],
+    'q-cactus-flower': [],
+    'q-agave': [],
+    tractor: [],
     'rock-large': [],
+    'rock-large-ochre': [],
     'rock-small': [],
     'stone-large': [],
-    'building-a': [],
-    'building-b': [],
-    'building-c': [],
-    'building-d': [],
-    'building-garage': [],
+    'q-bldg-balcony2': [],
+    'q-bldg-columns2': [],
+    'q-bldg-gable2': [],
+    'q-bldg-shop2': [],
+    'q-bldg-wide2': [],
+    'q-bldg-balcony3': [],
+    'q-bldg-slim3': [],
+    'q-bldg-center4': [],
+    'q-cottage-gable1': [],
+    'q-cottage-round1': [],
+    'q-gazebo': [],
+    'q-market-1': [],
+    'q-market-2': [],
+    'q-crate': [],
+    'q-streetlight-double': [],
     'house-3': [],
-    'house-4': [],
     'house-5': [],
-    'house-6': [],
-    'house-7': [],
-    'house-18': [],
-    'bench': [],
+    bench: [],
     'racing-tents': [],
     'track-tents': [],
-    'flag': [],
-    'barrel': [],
+    flag: [],
+    barrel: [],
     'car-sedan': [],
     'car-taxi': [],
-    'car-suv': []
+    'car-suv': [],
+    'car-hatchback': [],
+    'car-sports-sedan': [],
+    'car-van': []
   };
 
   // =========================================================================
-  // 1. TRACKSIDE RACING PROPS (Start/Finish Paddock Tents, Flags, Barrels)
+  // 1. TRACKSIDE RACING PADDOCKS, TENTS & FLAGS (Grounded on Flattened Pads!)
   // =========================================================================
-  const startSample = samples[0];
-  const startYaw = Math.atan2(-startSample.flatTangent.x, -startSample.flatTangent.z);
-  for (let k = -2; k <= 2; k++) {
-    const sIdx = ((k * 8) % N + N) % N;
-    const s = samples[sIdx];
-    const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
-    for (const side of [-1, 1]) {
-      const lat = s.widthMeters * 0.5 + 9.5;
-      const x = s.position.x + s.flatRight.x * side * lat;
-      const z = s.position.z + s.flatRight.z * side * lat;
-      if (isClearOfRoad(x, z, 5.0)) {
-        const y = terrain.getHeightAt(x, z) - 0.08;
-        buckets[side > 0 ? 'racing-tents' : 'track-tents'].push({
+  if (theme !== 'desert') {
+    const tentIndices = sampledTrack.isLoop
+      ? [-16, -8, 0, 8, 16].map((off) => ((off % N) + N) % N)
+      : [6, 14];
+    for (const sIdx of tentIndices) {
+      const s = samples[sIdx];
+      if (!s) continue;
+      const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
+      const lat = s.widthMeters * 0.5 + 12.8;
+      const x = s.position.x + s.flatRight.x * lat;
+      const z = s.position.z + s.flatRight.z * lat;
+      if (isClearOfRoad(x, z, 6.2)) {
+        const y = groundMinY(x, z, 4.0) - 0.06;
+        buckets[sIdx % 2 === 0 ? 'racing-tents' : 'track-tents'].push({
           x,
           y,
           z,
-          rotY: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
-          sx: 1.05
+          rotY: yaw - Math.PI * 0.5,
+          sx: 1.0
         });
       }
     }
+  } else {
+    // Desert Horizon Motorsport Pit Canopies
+    const desertPaddockGroup = new THREE.Group();
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xd94814, roughness: 0.62 });
+    const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.62 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.55, roughness: 0.38 });
+    for (const off of [-20, -10, 0, 10, 20]) {
+      const sIdx = ((off % N) + N) % N;
+      const s = samples[sIdx];
+      const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
+      const lat = s.widthMeters * 0.5 + 12.2;
+      const x = s.position.x + s.flatRight.x * lat;
+      const z = s.position.z + s.flatRight.z * lat;
+      if (!isClearOfRoad(x, z, 5.8)) continue;
+      const y = groundMinY(x, z, 3.5);
+
+      const pav = new THREE.Group();
+      pav.position.set(x, y, z);
+      pav.rotation.y = yaw;
+      const fascia = new THREE.Mesh(
+        new THREE.BoxGeometry(6.0, 0.38, 6.0),
+        Math.abs(off) % 20 === 0 ? canopyMat : canopyAltMat
+      );
+      fascia.position.y = 3.25;
+      fascia.castShadow = true;
+      const peak = new THREE.Mesh(
+        new THREE.ConeGeometry(4.3, 1.25, 4),
+        Math.abs(off) % 20 === 0 ? canopyMat : canopyAltMat
+      );
+      peak.position.y = 4.05;
+      peak.rotation.y = Math.PI * 0.25;
+      peak.castShadow = true;
+      pav.add(fascia, peak);
+      for (const lx of [-2.75, 2.75]) {
+        for (const lz of [-2.75, 2.75]) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.25, 6), legMat);
+          pole.position.set(lx, 1.62, lz);
+          pav.add(pole);
+        }
+      }
+      desertPaddockGroup.add(pav);
+      buckets.barrel.push({ x: x - 3.3, y, z: z + 2.2, rotY: 0.4, sx: 1.4 });
+    }
+    mergeStaticGroupMeshes(desertPaddockGroup);
+    group.add(desertPaddockGroup);
   }
 
-  // Racing flags along sweeping corners & start/finish
+  // Trackside flags along corners & start/finish
   for (let i = 0; i < N; i += 14) {
     const s = samples[i];
-    if (Math.abs(s.curvature) < 0.0055 && i > 20 && i < N - 20) continue;
+    if (Math.abs(s.curvature) < 0.0055 && i > 22 && i < N - 22) continue;
     const side = s.curvature >= 0 ? 1 : -1;
-    const lat = s.widthMeters * 0.5 + s.boundaryOffsetMeters + 2.4;
+    const lat = s.widthMeters * 0.5 + (s.zone === 'town' ? 3.5 : s.boundaryOffsetMeters + 2.6);
     const x = s.position.x + s.flatRight.x * side * lat;
     const z = s.position.z + s.flatRight.z * side * lat;
     if (isClearOfRoad(x, z, 1.8)) {
-      buckets['flag'].push({
+      buckets.flag.push({
         x,
-        y: terrain.getHeightAt(x, z) - 0.05,
+        y: s.zone === 'town' ? s.position.y + 0.21 : terrain.getHeightAt(x, z) - 0.05,
         z,
         rotY: rng() * Math.PI * 2,
-        sx: 1.85
+        sx: 1.8
       });
     }
   }
 
   // =========================================================================
-  // 2. DISTRICT-SPECIFIC ROADSIDE ARCHITECTURE & PROPS
+  // 2. DISTRICT ARCHITECTURE, QUATERNIUS FOLIAGE & ENVIRONMENTAL DETAILS
   // =========================================================================
-  const townBuildingKeys = [
-    'building-a',
-    'building-b',
-    'building-c',
-    'building-d',
-    'building-garage',
-    'house-3',
-    'house-4',
-    'house-5',
-    'house-6',
-    'house-7',
-    'house-18'
+  const townBuildingSpecs = [
+    { key: 'q-bldg-balcony2', scale: 3.35, halfW: 3.7, halfD: 4.3 },
+    { key: 'q-bldg-columns2', scale: 3.35, halfW: 3.7, halfD: 4.3 },
+    { key: 'q-bldg-gable2', scale: 3.35, halfW: 3.7, halfD: 4.2 },
+    { key: 'q-bldg-shop2', scale: 3.35, halfW: 3.7, halfD: 4.2 },
+    { key: 'q-bldg-wide2', scale: 3.05, halfW: 5.8, halfD: 4.0 },
+    { key: 'q-bldg-balcony3', scale: 3.15, halfW: 3.5, halfD: 4.0 },
+    { key: 'q-bldg-slim3', scale: 3.25, halfW: 2.0, halfD: 3.6 },
+    { key: 'q-bldg-center4', scale: 2.95, halfW: 3.6, halfD: 3.8 }
   ];
+  const parkedCarKeys = ['car-sedan', 'car-taxi', 'car-suv', 'car-hatchback', 'car-sports-sedan', 'car-van'];
 
-  // Lamp posts for town zones (curved metal pole + warm glowing lantern)
   const lampTransforms = [];
+  const planterTransforms = [];
+  const buntingSpans = [];
+  const fenceTransforms = [];
+  const hayBaleTransforms = [];
+  const tireStackTransforms = [];
+  const placedTownStructures = [];
+  const placedSidewalkProps = [];
+
+  function isClearOfTownStructures(x, z, radius) {
+    for (let k = 0; k < placedTownStructures.length; k++) {
+      const st = placedTownStructures[k];
+      const dx = x - st.x;
+      const dz = z - st.z;
+      const minSep = radius + st.r;
+      if (dx * dx + dz * dz < minSep * minSep) return false;
+    }
+    return true;
+  }
+
+  function isClearOfSidewalkProps(x, z, radius) {
+    for (let k = 0; k < placedSidewalkProps.length; k++) {
+      const sp = placedSidewalkProps[k];
+      const dx = x - sp.x;
+      const dz = z - sp.z;
+      const minSep = radius + sp.r;
+      if (dx * dx + dz * dz < minSep * minSep) return false;
+    }
+    return true;
+  }
 
   for (let i = 4; i < N - 4; i++) {
     const s = samples[i];
     const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
 
+    // Red/White corner tire stacks on outside of tight turns
+    if (i % 4 === 0 && Math.abs(s.curvature) > 0.013 && s.zone !== 'town') {
+      const outSign = s.curvature > 0 ? 1 : -1;
+      const lat = s.widthMeters * 0.5 + s.boundaryOffsetMeters + 1.05;
+      const x = s.position.x + s.flatRight.x * outSign * lat;
+      const z = s.position.z + s.flatRight.z * outSign * lat;
+      tireStackTransforms.push({ x, y: s.position.y, z, isRed: i % 8 === 0 });
+    }
+
     if (s.zone === 'town') {
-      // Varied Kenney town buildings lining both sides of the street
-      if (i % 7 === 0) {
+      const onWaterfrontEast =
+        trackDef.hasHarborWater && s.position.x > 165 && s.position.z < -1035 && s.position.z > -1370;
+
+      // Cohesive Multi-Story Coastal European Architecture facing the street (`+Z` front facade!)
+      if (i % 6 === 0) {
         for (const side of [-1, 1]) {
-          const bKey = townBuildingKeys[Math.floor(rng() * townBuildingKeys.length)];
-          const isKitCity = bKey.startsWith('building-');
-          // Kit-city buildings are ~1m native -> scale 9.0x = ~9m tall; house-* are ~1.5m native -> scale 5.8x
-          const sc = isKitCity ? 8.5 + rng() * 2.8 : 5.4 + rng() * 1.5;
-          const lat = s.widthMeters * 0.5 + 10.5 + rng() * 2.5;
+          if (onWaterfrontEast && side === 1) continue;
+
+          const bSpec = townBuildingSpecs[Math.floor(rng() * townBuildingSpecs.length)];
+          const sc = bSpec.scale * (0.94 + rng() * 0.14);
+          // Front wall sits flush at outer edge of the 4.2m granite sidewalk (`halfW + 4.35 + halfD`)!
+          const lat = s.widthMeters * 0.5 + 4.45 + bSpec.halfD * (sc / bSpec.scale);
           const x = s.position.x + s.flatRight.x * side * lat;
           const z = s.position.z + s.flatRight.z * side * lat;
-          if (isClearOfRoad(x, z, 5.2)) {
-            buckets[bKey].push({
+          const bRadius = Math.max(bSpec.halfW, bSpec.halfD) * 0.92;
+
+          if (isClearOfRoad(x, z, 4.4) && isClearOfTownStructures(x, z, bRadius)) {
+            placedTownStructures.push({ x, z, r: bRadius });
+            // Left side (`side = -1`): rotate `+Z` front facade to `+flatRight` (`yaw + PI/2`)
+            // Right side (`side = +1`): rotate `+Z` front facade to `-flatRight` (`yaw - PI/2`)
+            buckets[bSpec.key].push({
               x,
-              y: terrain.getHeightAt(x, z) - 0.1,
+              y: s.position.y + 0.17,
               z,
-              rotY: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
+              rotY: yaw + (side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5),
               sx: sc
             });
           }
         }
       }
 
-      // Streetlamps + Benches + Parked Cars along town sidewalks
+      // Streetlights placed cleanly first on fixed 10-sample cadence so planters & benches never overlap lamp bases
       if (i % 10 === 0) {
         for (const side of [-1, 1]) {
-          const lat = s.widthMeters * 0.5 + 2.55;
+          const lat = s.widthMeters * 0.5 + 1.50;
           const x = s.position.x + s.flatRight.x * side * lat;
           const z = s.position.z + s.flatRight.z * side * lat;
-          lampTransforms.push({
-            x,
-            y: s.position.y + 0.16,
-            z,
-            rotY: yaw + (side > 0 ? Math.PI : 0)
+          if (!isClearOfSidewalkProps(x, z, 1.4)) continue;
+          placedSidewalkProps.push({ x, z, r: 1.5 });
+          if (onWaterfrontEast) {
+            buckets['q-streetlight-double'].push({
+              x,
+              y: s.position.y + 0.21,
+              z,
+              rotY: yaw + Math.PI * 0.5,
+              sx: 5.1
+            });
+          } else {
+            lampTransforms.push({
+              x,
+              y: s.position.y + 0.21,
+              z,
+              rotY: yaw + (side > 0 ? Math.PI : 0)
+            });
+          }
+        }
+      }
+
+      // Coastal Quaternius Palm Trees along Waterfront Promenade + Lush Oak Street Planters in Town
+      if (onWaterfrontEast && i % 10 === 5) {
+        const lat = s.widthMeters * 0.5 + 2.85;
+        const px = s.position.x + s.flatRight.x * lat;
+        const pz = s.position.z + s.flatRight.z * lat;
+        if (isClearOfSidewalkProps(px, pz, 2.2)) {
+          placedSidewalkProps.push({ x: px, z: pz, r: 2.0 });
+          planterTransforms.push({ x: px, y: s.position.y + 0.21, z: pz, rotY: yaw });
+          buckets[i % 20 === 5 ? 'q-palm-1' : 'q-palm-2'].push({
+            x: px,
+            y: s.position.y + 0.42,
+            z: pz,
+            rotY: rng() * Math.PI * 2,
+            sx: 2.05 + rng() * 0.35
+          });
+        }
+      } else if (!onWaterfrontEast && i % 16 === 4) {
+        const side = i % 32 === 4 ? -1 : 1;
+        const lat = s.widthMeters * 0.5 + 2.75;
+        const px = s.position.x + s.flatRight.x * side * lat;
+        const pz = s.position.z + s.flatRight.z * side * lat;
+        if (isClearOfRoad(px, pz, 1.4) && isClearOfSidewalkProps(px, pz, 2.2)) {
+          placedSidewalkProps.push({ x: px, z: pz, r: 1.9 });
+          planterTransforms.push({ x: px, y: s.position.y + 0.21, z: pz, rotY: yaw });
+          buckets['q-birch-1'].push({
+            x: px,
+            y: s.position.y + 0.42,
+            z: pz,
+            rotY: rng() * Math.PI * 2,
+            sx: 1.75 + rng() * 0.35
           });
         }
       }
-      if (i % 18 === 5) {
-        const side = rng() > 0.5 ? 1 : -1;
-        const lat = s.widthMeters * 0.5 + 3.8;
+
+      if (!onWaterfrontEast && i % 28 === 12) {
+        buntingSpans.push(s);
+      }
+
+      // Coastal Market Stalls & Cafe Bistros along Waterfront & Town Boulevards
+      if (i % 24 === 8) {
+        const side = onWaterfrontEast ? 1 : rng() > 0.5 ? 1 : -1;
+        const lat = s.widthMeters * 0.5 + (onWaterfrontEast ? 3.2 : 3.4);
+        const mx = s.position.x + s.flatRight.x * side * lat;
+        const mz = s.position.z + s.flatRight.z * side * lat;
+        if (isClearOfRoad(mx, mz, 2.0) && isClearOfTownStructures(mx, mz, 2.4) && isClearOfSidewalkProps(mx, mz, 2.4)) {
+          placedTownStructures.push({ x: mx, z: mz, r: 2.2 });
+          placedSidewalkProps.push({ x: mx, z: mz, r: 2.4 });
+          buckets[i % 48 === 8 ? 'q-market-1' : 'q-market-2'].push({
+            x: mx,
+            y: s.position.y + 0.21,
+            z: mz,
+            rotY: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
+            sx: 2.75
+          });
+          buckets['q-crate'].push({
+            x: mx + s.flatTangent.x * 2.1,
+            y: s.position.y + 0.21,
+            z: mz + s.flatTangent.z * 2.1,
+            rotY: yaw + 0.35,
+            sx: 5.4
+          });
+        }
+      }
+
+      if (i % 15 === 3) {
+        const side = onWaterfrontEast ? 1 : rng() > 0.5 ? 1 : -1;
+        const lat = s.widthMeters * 0.5 + 2.65;
         const x = s.position.x + s.flatRight.x * side * lat;
         const z = s.position.z + s.flatRight.z * side * lat;
-        if (isClearOfRoad(x, z, 1.4)) {
-          buckets['bench'].push({
+        if (isClearOfRoad(x, z, 1.4) && isClearOfSidewalkProps(x, z, 1.8)) {
+          placedSidewalkProps.push({ x, z, r: 1.5 });
+          buckets.bench.push({
             x,
-            y: s.position.y + 0.16,
+            y: s.position.y + 0.21,
             z,
             rotY: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
             sx: 0.9
           });
         }
       }
-      if (i % 24 === 12) {
-        const side = rng() > 0.5 ? 1 : -1;
-        const lat = s.widthMeters * 0.5 + 4.2;
+
+      if (i % 10 === 5) {
+        const side = onWaterfrontEast ? -1 : rng() > 0.5 ? 1 : -1;
+        const lat = s.widthMeters * 0.5 + 6.4;
         const x = s.position.x + s.flatRight.x * side * lat;
         const z = s.position.z + s.flatRight.z * side * lat;
-        if (isClearOfRoad(x, z, 2.2)) {
-          const parkedKeys = ['car-sedan', 'car-taxi', 'car-suv'];
-          const pKey = parkedKeys[Math.floor(rng() * parkedKeys.length)];
+        if (isClearOfRoad(x, z, 4.2) && isClearOfTownStructures(x, z, 2.8)) {
+          placedTownStructures.push({ x, z, r: 2.6 });
+          const pKey = parkedCarKeys[Math.floor(rng() * parkedCarKeys.length)];
           buckets[pKey].push({
             x,
-            y: terrain.getHeightAt(x, z) + 0.02,
+            y: s.position.y + 0.17,
             z,
             rotY: yaw + (side > 0 ? 0 : Math.PI),
-            sx: 1.55
+            sx: 1.48
           });
         }
       }
-      // Town trees tucked between buildings
+
+      // Lush backdrop oaks & pines rising behind town rooflines
       if (i % 9 === 3) {
-        const side = rng() > 0.5 ? 1 : -1;
-        const lat = s.widthMeters * 0.5 + 15.5 + rng() * 14;
+        const side = onWaterfrontEast ? -1 : rng() > 0.5 ? 1 : -1;
+        const lat = s.widthMeters * 0.5 + 19.5 + rng() * 16;
         const x = s.position.x + s.flatRight.x * side * lat;
         const z = s.position.z + s.flatRight.z * side * lat;
-        if (isClearOfRoad(x, z, 5.0)) {
-            buckets['trees-cluster'].push({
-              x,
-              y: terrain.getHeightAt(x, z) - 0.1,
-              z,
-              rotY: rng() * Math.PI * 2,
-              sx: 6.5 + rng() * 3.0
-            });
+        if (isClearOfRoad(x, z, 6.0) && isClearOfTownStructures(x, z, 4.2)) {
+          buckets[i % 14 === 3 ? 'q-oak-1' : 'q-pine-2'].push({
+            x,
+            y: groundMinY(x, z, 2.5) - 0.12,
+            z,
+            rotY: rng() * Math.PI * 2,
+            sx: 2.8 + rng() * 0.9
+          });
         }
       }
-    } else if (s.zone === 'mountain') {
-      // Alpine cliff rocks & towering pine forests
-      if (i % 4 === 0) {
+    } else if (s.zone === 'desert') {
+      // Redrock Canyon GP: Sedona boulders, sandstone spires, and real 3D Quaternius saguaro/prickly-pear cacti & agave!
+      if (i % 3 === 0) {
         for (const side of [-1, 1]) {
-          const lat = s.widthMeters * 0.5 + 7.5 + rng() * 34;
+          const lat = s.widthMeters * 0.5 + 8.5 + rng() * 52;
           const x = s.position.x + s.flatRight.x * side * lat;
           const z = s.position.z + s.flatRight.z * side * lat;
-          if (!isClearOfRoad(x, z, 4.2)) continue;
-          const y = terrain.getHeightAt(x, z) - 0.15;
+          if (!isClearOfRoad(x, z, 4.8)) continue;
+          const y = groundMinY(x, z, 2.4) - 0.28;
           const r = rng();
-          if (r < 0.36) {
-            buckets['trees-tall'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 7.5 + rng() * 4.0 });
-          } else if (r < 0.68) {
-            buckets['tree-pine'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 3.4 + rng() * 2.4 });
-          } else if (r < 0.86) {
-            buckets['rock-large'].push({ x, y: y - 0.3, z, rotY: rng() * Math.PI * 2, sx: 3.6 + rng() * 4.2 });
+          if (r < 0.24) {
+            buckets['rock-large'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 4.5 + rng() * 6.0, sy: 5.0 + rng() * 7.8 });
+          } else if (r < 0.44) {
+            buckets['rock-large-ochre'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 4.0 + rng() * 5.2, sy: 3.8 + rng() * 4.8 });
+          } else if (r < 0.62) {
+            buckets['stone-large'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 4.2 + rng() * 5.2 });
+          } else if (r < 0.78) {
+            buckets['rock-small'].push({ x, y: y + 0.12, z, rotY: rng() * Math.PI * 2, sx: 2.4 + rng() * 2.8 });
           } else {
-            buckets['stone-large'].push({ x, y: y - 0.3, z, rotY: rng() * Math.PI * 2, sx: 3.4 + rng() * 3.6 });
+            const cKey = r < 0.90 ? 'q-cactus-1' : 'q-cactus-flower';
+            buckets[cKey].push({
+              x,
+              y: terrain.getHeightAt(x, z) - 0.06,
+              z,
+              rotY: rng() * Math.PI * 2,
+              sx: cKey === 'q-cactus-1' ? 2.4 + rng() * 1.4 : 1.7 + rng() * 0.8
+            });
           }
         }
       }
-      // Occasional alpine cabins on flat shelves
-      if (i % 45 === 15) {
-        const side = rng() > 0.5 ? 1 : -1;
-        const lat = s.widthMeters * 0.5 + 18 + rng() * 10;
-        const x = s.position.x + s.flatRight.x * side * lat;
-        const z = s.position.z + s.flatRight.z * side * lat;
-        if (isClearOfRoad(x, z, 8.0)) {
-          buckets['house-18'].push({
-            x,
-            y: terrain.getHeightAt(x, z) - 0.35,
-            z,
-            rotY: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
-            sx: 5.8
+
+      // Roadside desert saguaro, prickly-pear, sun-bleached canyon deadwood & dry scrub grass
+      if (i % 4 === 1) {
+        for (const side of [-1, 1]) {
+          const lat = s.widthMeters * 0.5 + 6.4 + rng() * 15;
+          const x = s.position.x + s.flatRight.x * side * lat;
+          const z = s.position.z + s.flatRight.z * side * lat;
+          if (!isClearOfRoad(x, z, 3.4)) continue;
+          const ty = terrain.getHeightAt(x, z) - 0.05;
+          const r = rng();
+          if (r < 0.24) {
+            buckets['q-cactus-1'].push({ x, y: ty, z, rotY: rng() * Math.PI * 2, sx: 2.2 + rng() * 1.3 });
+          } else if (r < 0.42) {
+            buckets['q-cactus-2'].push({ x, y: ty, z, rotY: rng() * Math.PI * 2, sx: 1.9 + rng() * 0.9 });
+          } else if (r < 0.58) {
+            buckets['q-cactus-flower'].push({ x, y: ty, z, rotY: rng() * Math.PI * 2, sx: 1.5 + rng() * 0.7 });
+          } else if (r < 0.74) {
+            buckets['q-agave'].push({ x, y: ty, z, rotY: rng() * Math.PI * 2, sx: 1.2 + rng() * 0.8 });
+          } else if (r < 0.88) {
+            buckets['q-dead-tree'].push({ x, y: ty - 0.06, z, rotY: rng() * Math.PI * 2, sx: 2.4 + rng() * 1.1 });
+          } else {
+            buckets['q-wood-log'].push({ x, y: ty + 0.02, z, rotY: rng() * Math.PI * 2, sx: 1.3 + rng() * 0.5 });
+          }
+        }
+      }
+
+      // Dry desert bunchgrass tufts along canyon shoulders (wind-animated!)
+      if (i % 3 === 2) {
+        for (const side of [-1, 1]) {
+          const lat = s.widthMeters * 0.5 + s.shoulderWidthMeters + 2.4 + rng() * 7.5;
+          const gx = s.position.x + s.flatRight.x * side * lat;
+          const gz = s.position.z + s.flatRight.z * side * lat;
+          if (!isClearOfRoad(gx, gz, 1.9)) continue;
+          buckets['q-grass-desert'].push({
+            x: gx,
+            y: terrain.getHeightAt(gx, gz) - 0.04,
+            z: gz,
+            rotY: rng() * Math.PI * 2,
+            sx: 1.65 + rng() * 0.85,
+            sy: 1.35 + rng() * 0.65,
+            sz: 1.65 + rng() * 0.85
           });
         }
       }
     } else {
-      // Countryside: sunlit meadows, varied tree groves, boulders, scattered cottages
-      if (i % 3 === 0) {
+      // Countryside (Greenvale Circuit & Harbor Town Highland Overlook):
+      // Rich natural Quaternius oak, birch, pine, weeping willow & golden-autumn woodlands
+      if (i % 6 === 0) {
         for (const side of [-1, 1]) {
-          const lat = s.widthMeters * 0.5 + 8.0 + rng() * 44;
+          const lat = s.widthMeters * 0.5 + 9.2 + rng() * 52;
           const x = s.position.x + s.flatRight.x * side * lat;
           const z = s.position.z + s.flatRight.z * side * lat;
-          if (!isClearOfRoad(x, z, 4.5)) continue;
-          const y = terrain.getHeightAt(x, z) - 0.12;
+          if (!isClearOfRoad(x, z, 4.8)) continue;
+          const y = groundMinY(x, z, 2.2) - 0.14;
           const r = rng();
-          if (r < 0.32) {
-            buckets['trees-cluster'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 7.2 + rng() * 3.6 });
-          } else if (r < 0.56) {
-            buckets['trees-tall'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 7.4 + rng() * 3.8 });
-          } else if (r < 0.76) {
-            buckets['tree-pine'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 3.2 + rng() * 2.2 });
-          } else if (r < 0.88) {
-            buckets['tree-big'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 11.5 + rng() * 5.5 });
+          if (s.position.y < 4.5 && r < 0.22) {
+            buckets['q-willow'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 3.1 + rng() * 1.1 });
+          } else if (r < 0.28) {
+            buckets['q-oak-1'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 3.1 + rng() * 1.4 });
+          } else if (r < 0.48) {
+            buckets['q-oak-2'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 2.7 + rng() * 1.2 });
+          } else if (r < 0.62) {
+            buckets['q-birch-1'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 2.6 + rng() * 1.1 });
+          } else if (r < 0.78) {
+            buckets['q-pine-1'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 3.0 + rng() * 1.3 });
+          } else if (r < 0.90) {
+            buckets['q-oak-autumn'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 2.6 + rng() * 1.1 });
+          } else if (r < 0.96) {
+            buckets['q-rock-moss'].push({
+              x,
+              y: y + 0.05,
+              z,
+              rotY: rng() * Math.PI * 2,
+              sx: 2.4 + rng() * 1.8,
+              sy: 1.6 + rng() * 1.1,
+              sz: 2.4 + rng() * 1.8
+            });
           } else {
-            buckets['rock-small'].push({ x, y: y - 0.15, z, rotY: rng() * Math.PI * 2, sx: 2.6 + rng() * 2.4 });
+            buckets['q-wood-log'].push({ x, y: y + 0.10, z, rotY: rng() * Math.PI * 2, sx: 1.4 + rng() * 0.45 });
           }
         }
       }
-      // Rural cottages nestled in the countryside hills
-      if (i % 52 === 24) {
+
+      // Wind-Swaying 3D Countryside Verge Grass Tufts (`q-grass-1`, `q-grass-2`) — eliminates bare shoulder triangles!
+      if (i % 5 === 0) {
+        for (const side of [-1, 1]) {
+          const lat = s.widthMeters * 0.5 + s.shoulderWidthMeters + 1.95 + rng() * 8.0;
+          const gx = s.position.x + s.flatRight.x * side * lat;
+          const gz = s.position.z + s.flatRight.z * side * lat;
+          if (!isClearOfRoad(gx, gz, 1.5)) continue;
+          const gy = terrain.getHeightAt(gx, gz) - 0.04;
+          if (rng() < 0.52) {
+            buckets['q-grass-1'].push({
+              x: gx,
+              y: gy,
+              z: gz,
+              rotY: rng() * Math.PI * 2,
+              sx: 1.55 + rng() * 0.75,
+              sy: 0.78 + rng() * 0.35,
+              sz: 1.55 + rng() * 0.75
+            });
+          } else {
+            buckets['q-grass-2'].push({
+              x: gx,
+              y: gy,
+              z: gz,
+              rotY: rng() * Math.PI * 2,
+              sx: 2.15 + rng() * 0.90,
+              sy: 1.65 + rng() * 0.65,
+              sz: 2.15 + rng() * 0.90
+            });
+          }
+        }
+      }
+
+      // Lush 3D Quaternius Hedgerow Bushes, Berry Shrubs & Wildflowers
+      if (i % 6 === 2) {
+        for (const side of [-1, 1]) {
+          const lat = s.widthMeters * 0.5 + s.shoulderWidthMeters + 3.8 + rng() * 10.5;
+          const x = s.position.x + s.flatRight.x * side * lat;
+          const z = s.position.z + s.flatRight.z * side * lat;
+          if (!isClearOfRoad(x, z, 2.6)) continue;
+          const ty = terrain.getHeightAt(x, z) - 0.05;
+          buckets[rng() < 0.55 ? 'q-bush-1' : 'q-bush-berries'].push({
+            x,
+            y: ty,
+            z,
+            rotY: rng() * Math.PI * 2,
+            sx: 1.05 + rng() * 0.70
+          });
+          if (rng() < 0.65) {
+            const fx = x + (rng() - 0.5) * 2.4;
+            const fz = z + (rng() - 0.5) * 2.4;
+            buckets['q-flowers'].push({
+              x: fx,
+              y: terrain.getHeightAt(fx, fz) - 0.04,
+              z: fz,
+              rotY: rng() * Math.PI * 2,
+              sx: 1.25 + rng() * 0.65
+            });
+          }
+        }
+      }
+
+      // Countryside Wooden Post-and-Rail Fences ONLY on open sides WITHOUT steel guardrails!
+      if (i % 3 === 0) {
+        for (const side of [-1, 1]) {
+          const hasSteel = side < 0 ? hasGuardrailLeft?.[i] : hasGuardrailRight?.[i];
+          if (hasSteel) continue;
+          const lat = s.widthMeters * 0.5 + s.shoulderWidthMeters + 2.8;
+          const x = s.position.x + s.flatRight.x * side * lat;
+          const z = s.position.z + s.flatRight.z * side * lat;
+          if (isClearOfRoad(x, z, 1.8)) {
+            fenceTransforms.push({ x, y: terrain.getHeightAt(x, z), z, rotY: yaw });
+          }
+        }
+      }
+
+      // Distant hillside pine stands
+      if (i % 16 === 8) {
         const side = rng() > 0.5 ? 1 : -1;
-        const lat = s.widthMeters * 0.5 + 24 + rng() * 14;
+        const lat = s.widthMeters * 0.5 + 42 + rng() * 48;
+        const x = s.position.x + s.flatRight.x * side * lat;
+        const z = s.position.z + s.flatRight.z * side * lat;
+        if (isClearOfRoad(x, z, 14.0)) {
+          buckets['q-pine-2'].push({
+            x,
+            y: groundMinY(x, z, 3.0) - 0.25,
+            z,
+            rotY: rng() * Math.PI * 2,
+            sx: 3.8 + rng() * 1.6
+          });
+        }
+      }
+
+      // Rural Countryside Cottages (`q-cottage-*`), Farmsteads, Tractors & Golden Hay Bales
+      if (i % 46 === 22) {
+        const side = rng() > 0.5 ? 1 : -1;
+        const lat = s.widthMeters * 0.5 + 24 + rng() * 12;
         const x = s.position.x + s.flatRight.x * side * lat;
         const z = s.position.z + s.flatRight.z * side * lat;
         if (isClearOfRoad(x, z, 10.0)) {
-          const ruralHouses = ['house-3', 'house-4', 'house-5'];
-          buckets[ruralHouses[Math.floor(rng() * ruralHouses.length)]].push({
+          const ruralCottages = ['q-cottage-gable1', 'q-cottage-round1', 'house-3', 'house-5'];
+          const rKey = ruralCottages[Math.floor(rng() * ruralCottages.length)];
+          buckets[rKey].push({
             x,
-            y: terrain.getHeightAt(x, z) - 0.35,
+            y: groundMinY(x, z, 3.5) - 0.16,
             z,
-            rotY: yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5),
-            sx: 5.5
+            rotY: yaw + (side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5),
+            sx: rKey.startsWith('q-cottage') ? 3.2 : 5.4
+          });
+          buckets.tractor.push({
+            x: x + 6.4,
+            y: terrain.getHeightAt(x + 6.4, z + 3.0) - 0.04,
+            z: z + 3.0,
+            rotY: yaw + 0.6,
+            sx: 2.2
+          });
+          for (let b = 0; b < 3; b++) {
+            const bx = x + (b - 1) * 5.6 + 4.5;
+            const bz = z - 6.5 - b * 3.4;
+            if (isClearOfRoad(bx, bz, 6.0)) {
+              hayBaleTransforms.push({
+                x: bx,
+                y: terrain.getHeightAt(bx, bz) + 0.65,
+                z: bz,
+                rotY: rng() * Math.PI
+              });
+            }
+          }
+          // Golden wind-swaying wheat field patch beside each farmstead!
+          for (let wr = 0; wr < 4; wr++) {
+            for (let wc = 0; wc < 4; wc++) {
+              const wx = x + (side > 0 ? 11.5 : -11.5) + (wc - 1.5) * 2.1 + (rng() - 0.5) * 0.6;
+              const wz = z + (wr - 1.5) * 2.1 + (rng() - 0.5) * 0.6;
+              if (isClearOfRoad(wx, wz, 5.5)) {
+                buckets['q-wheat'].push({
+                  x: wx,
+                  y: terrain.getHeightAt(wx, wz) - 0.05,
+                  z: wz,
+                  rotY: rng() * Math.PI * 2,
+                  sx: 7.5 + rng() * 2.2,
+                  sy: 1.35 + rng() * 0.35,
+                  sz: 7.5 + rng() * 2.2
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 3. SIGNATURE BIOME LANDMARKS
+  // =========================================================================
+
+  // 3A. GREENVALE CIRCUIT: Festival Ferris Wheel + Paddock Village + Red Timber Barns, Grain Silos & Animated Windmills!
+  let ferrisLightWheel = null;
+  if (theme === 'countryside') {
+    const ferrisGltf = assetManager?.getModel('ferris-wheel');
+    if (ferrisGltf) {
+      const s = sampledTrack.getSampleAtDistance(52);
+      const fx = s.position.x + s.flatRight.x * 34;
+      const fz = s.position.z + s.flatRight.z * 34;
+      if (isClearOfRoad(fx, fz, 12)) {
+        const fy = groundMinY(fx, fz, 4.5) - 0.1;
+        addInstancedBatch(
+          group,
+          ferrisGltf,
+          [{ x: fx, y: fy, z: fz, rotY: 0.65, sx: 13.5 }],
+          { castShadow: true, receiveShadow: true, name: 'Inst_FestivalFerrisWheel' }
+        );
+
+        // Rotating illuminated Festival LED Rim & Gondola Lights around the Ferris wheel hub!
+        ferrisLightWheel = new THREE.Group();
+        ferrisLightWheel.position.set(fx, fy + 16.2, fz);
+        ferrisLightWheel.rotation.y = 0.65;
+        const ledRingMat = new THREE.MeshStandardMaterial({
+          color: 0xffedd5,
+          emissive: 0xff6b2b,
+          emissiveIntensity: 1.9,
+          roughness: 0.2
+        });
+        const ledCyanMat = new THREE.MeshStandardMaterial({
+          color: 0xe0f2fe,
+          emissive: 0x00e5ff,
+          emissiveIntensity: 1.9,
+          roughness: 0.2
+        });
+        const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.14, 8, 36), ledRingMat);
+        const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.11, 8, 28), ledCyanMat);
+        ferrisLightWheel.add(outerHalo, innerHalo);
+        for (let sp = 0; sp < 12; sp++) {
+          const a = (sp / 12) * Math.PI * 2;
+          const bulb = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 8, 6),
+            sp % 2 === 0 ? ledRingMat : ledCyanMat
+          );
+          bulb.position.set(Math.cos(a) * 9.2, Math.sin(a) * 9.2, 0.22);
+          ferrisLightWheel.add(bulb);
+        }
+        group.add(ferrisLightWheel);
+
+        // Festival Village Gazebo & Market Stalls beside the Ferris Wheel
+        buckets['q-gazebo'].push({ x: fx - 12.5, y: terrain.getHeightAt(fx - 12.5, fz + 8), z: fz + 8, rotY: -0.6, sx: 3.5 });
+        buckets['q-market-1'].push({ x: fx - 15.0, y: terrain.getHeightAt(fx - 15.0, fz - 4), z: fz - 4, rotY: -0.8, sx: 2.8 });
+        buckets['q-market-2'].push({ x: fx - 11.0, y: terrain.getHeightAt(fx - 11.0, fz - 9), z: fz - 9, rotY: -0.4, sx: 2.8 });
+      }
+    }
+
+    // Authentic Red Timber Barns & Silver Grain Silos on Countryside Ridges
+    const barnGroup = new THREE.Group();
+    barnGroup.name = 'CountrysideBarnsAndSilos';
+    const barnRedMat = new THREE.MeshStandardMaterial({ color: 0xa62626, roughness: 0.82 });
+    const barnRoofMat = new THREE.MeshStandardMaterial({ color: 0x2c3545, roughness: 0.65, metalness: 0.18 });
+    const barnTrimMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72 });
+    const siloMetalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.36, metalness: 0.68 });
+
+    for (const dFrac of [0.17, 0.64]) {
+      const bs = sampledTrack.getSampleAtDistance(sampledTrack.totalLengthMeters * dFrac);
+      const side = dFrac < 0.4 ? -1 : 1;
+      const bx = bs.position.x + bs.flatRight.x * side * 36;
+      const bz = bs.position.z + bs.flatRight.z * side * 36;
+      if (!isClearOfRoad(bx, bz, 14)) continue;
+      const by = groundMinY(bx, bz, 5.5) - 0.15;
+      const bYaw = Math.atan2(-bs.flatTangent.x, -bs.flatTangent.z) + (side < 0 ? 0.4 : -0.4);
+
+      const bNode = new THREE.Group();
+      bNode.position.set(bx, by, bz);
+      bNode.rotation.y = bYaw;
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(10.5, 6.2, 15.0), barnRedMat);
+      body.position.y = 3.1;
+      body.castShadow = true;
+      body.receiveShadow = true;
+
+      const gambrel = new THREE.Mesh(new THREE.ConeGeometry(8.2, 4.2, 4), barnRoofMat);
+      gambrel.position.y = 8.2;
+      gambrel.rotation.y = Math.PI * 0.25;
+      gambrel.scale.set(1.0, 1.0, 1.38);
+      gambrel.castShadow = true;
+
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(4.2, 4.0, 15.22), barnTrimMat);
+      doorFrame.position.y = 2.0;
+
+      const siloShaft = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.35, 11.8, 14), siloMetalMat);
+      siloShaft.position.set(7.6, 5.9, -3.5);
+      siloShaft.castShadow = true;
+
+      const siloDome = new THREE.Mesh(new THREE.SphereGeometry(2.36, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), siloMetalMat);
+      siloDome.position.set(7.6, 11.8, -3.5);
+
+      bNode.add(body, gambrel, doorFrame, siloShaft, siloDome);
+      barnGroup.add(bNode);
+    }
+    mergeStaticGroupMeshes(barnGroup);
+    group.add(barnGroup);
+
+    // Animated Stone & Timber Countryside Windmills (`q-windmill` with spinning `Mill_Blades`!)
+    const millGltf = assetManager?.getModel('q-windmill');
+    if (millGltf?.scene) {
+      for (const [mIdx, dFrac] of [0.34, 0.84].entries()) {
+        const ms = sampledTrack.getSampleAtDistance(sampledTrack.totalLengthMeters * dFrac);
+        const side = mIdx === 0 ? 1 : -1;
+        const mx = ms.position.x + ms.flatRight.x * side * 34;
+        const mz = ms.position.z + ms.flatRight.z * side * 34;
+        if (!isClearOfRoad(mx, mz, 12)) continue;
+
+        const millClone = millGltf.scene.clone(true);
+        millClone.position.set(mx, groundMinY(mx, mz, 4.0) - 0.12, mz);
+        millClone.scale.setScalar(3.35);
+        millClone.rotation.y = Math.atan2(-ms.flatTangent.x, -ms.flatTangent.z) + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5);
+
+        let bladesNode = null;
+        millClone.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = true;
+            c.receiveShadow = true;
+          }
+          if (c.name === 'Mill_Blades') {
+            bladesNode = c;
+          }
+        });
+        group.add(millClone);
+        if (bladesNode) {
+          animatedWindmillBlades.push({ node: bladesNode, speed: 0.95 + mIdx * 0.22 });
+        }
+      }
+    }
+  }
+
+  // 3B. HARBOR TOWN SPRINT: Grand Civic Hall (front entrance facing player!) & Fountain Plaza + Marina Fleet + Lighthouse
+  const townNearDetailGroup = new THREE.Group();
+  townNearDetailGroup.name = 'HarborTownNearDetails';
+  const townMidDetailGroup = new THREE.Group();
+  townMidDetailGroup.name = 'HarborTownMidDetails';
+  if (theme === 'town') {
+    group.add(townNearDetailGroup, townMidDetailGroup);
+    const finCp = sampledTrack.checkpoints[sampledTrack.checkpoints.length - 1];
+    const finS = sampledTrack.getSampleAtDistance(finCp.distanceMeters + 22);
+    const yawFin = Math.atan2(-finS.flatTangent.x, -finS.flatTangent.z);
+
+    const fountainGltf = assetManager?.getModel('fountain');
+    if (fountainGltf) {
+      const fx = finS.position.x + finS.flatRight.x * 14.0;
+      const fz = finS.position.z + finS.flatRight.z * 14.0;
+      const fy = finS.position.y + 0.17;
+      const plinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.6, 5.0, 0.30, 24),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.76 })
+      );
+      plinth.position.set(fx, fy + 0.08, fz);
+      plinth.receiveShadow = true;
+      townNearDetailGroup.add(plinth);
+
+      addInstancedBatch(
+        townNearDetailGroup,
+        fountainGltf,
+        [{ x: fx, y: fy + 0.20, z: fz, rotY: 0, sx: 6.5 }],
+        { castShadow: false, receiveShadow: true, name: 'Inst_fountain', stripBelowY: 0.055 }
+      );
+
+      // Shimmering turquoise basin disk + animated rising water spray plumes inside the Finish Plaza Fountain!
+      const basinWater = new THREE.Mesh(
+        new THREE.CircleGeometry(3.45, 24),
+        new THREE.MeshStandardMaterial({
+          color: 0x14b8a6,
+          emissive: 0x0d9488,
+          emissiveIntensity: 0.45,
+          roughness: 0.12,
+          metalness: 0.55
+        })
+      );
+      basinWater.rotation.x = -Math.PI * 0.5;
+      basinWater.position.set(fx, fy + 0.88, fz);
+      townNearDetailGroup.add(basinWater);
+
+      const jetMat = new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.68,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      for (let j = 0; j < 5; j++) {
+        const isCenter = j === 0;
+        const jGeo = new THREE.ConeGeometry(isCenter ? 0.45 : 0.28, isCenter ? 2.8 : 1.7, 10);
+        const jet = new THREE.Mesh(jGeo, jetMat);
+        const a = ((j - 1) / 4) * Math.PI * 2;
+        const rJet = isCenter ? 0 : 1.35;
+        const baseJetY = fy + (isCenter ? 2.45 : 1.65);
+        jet.position.set(fx + Math.cos(a) * rJet, baseJetY, fz + Math.sin(a) * rJet);
+        townNearDetailGroup.add(jet);
+        animatedFountainJets.push({ mesh: jet, baseY: baseJetY, phase: j * 1.1 });
+      }
+
+      // Flanking Scenic Park Gazebo & Market Stalls strictly off-road along the Civic Finish Square
+      const gazeboX = fx + finS.flatRight.x * 16.0;
+      const gazeboZ = fz + finS.flatRight.z * 16.0;
+      if (isClearOfRoad(gazeboX, gazeboZ, 4.5)) {
+        buckets['q-gazebo'].push({ x: gazeboX, y: fy + 0.05, z: gazeboZ, rotY: yawFin, sx: 3.6 });
+      }
+      for (const [mIdx, tangentOff] of [-9.5, 9.5].entries()) {
+        const mx = fx + finS.flatTangent.x * tangentOff + finS.flatRight.x * 4.5;
+        const mz = fz + finS.flatTangent.z * tangentOff + finS.flatRight.z * 4.5;
+        if (isClearOfRoad(mx, mz, 3.8)) {
+          buckets[mIdx === 0 ? 'q-market-1' : 'q-market-2'].push({
+            x: mx,
+            y: fy + 0.05,
+            z: mz,
+            rotY: yawFin + (mIdx === 0 ? -0.45 : 0.45),
+            sx: 2.8
           });
         }
       }
     }
-  }
 
-  // =========================================================================
-  // 3. TOWN SQUARE FOUNTAIN LANDMARK (at Finish Plaza on Harbor Town Sprint)
-  // =========================================================================
-  if (theme === 'town') {
-    const finCp = sampledTrack.checkpoints[sampledTrack.checkpoints.length - 1];
-    const finS = sampledTrack.getSampleAtDistance(finCp.distanceMeters + 26);
-    const fountainGltf = assetManager?.getModel('fountain');
-    if (fountainGltf) {
-      const fClone = fountainGltf.scene.clone(true);
-      const fx = finS.position.x + finS.flatRight.x * 16;
-      const fz = finS.position.z + finS.flatRight.z * 16;
-      fClone.position.set(fx, terrain.getHeightAt(fx, fz), fz);
-      fClone.scale.setScalar(9.5);
-      fClone.traverse((c) => {
-        if (c.isMesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
+    // Grand Civic Hall Landmark (`library-large`) with its front entrance facing approaching racers (`rotY: yawFin`)!
+    const libGltf = assetManager?.getModel('library-large');
+    if (libGltf) {
+      const endS = sampledTrack.samples[sampledTrack.samples.length - 1];
+      const lx = endS.position.x + endS.flatTangent.x * 24.0;
+      const lz = endS.position.z + endS.flatTangent.z * 24.0;
+      const ly = endS.position.y + 0.10;
+
+      const plazaSlab = new THREE.Mesh(
+        new THREE.BoxGeometry(54, 0.45, 38),
+        new THREE.MeshStandardMaterial({
+          color: 0xcbd5e1,
+          map: assetManager?.getTexture('concrete-diff') || null,
+          roughness: 0.82
+        })
+      );
+      plazaSlab.position.set(lx, ly - 0.12, lz);
+      plazaSlab.rotation.y = yawFin;
+      plazaSlab.receiveShadow = true;
+      group.add(plazaSlab);
+
+      addInstancedBatch(
+        group,
+        libGltf,
+        [{ x: lx, y: ly + 0.12, z: lz, rotY: yawFin, sx: 9.2 }],
+        { castShadow: true, receiveShadow: true, name: 'Inst_TownCivicHall' }
+      );
+    }
+
+    // Overhead Festival Bunting across narrow Town Boulevards
+    if (buntingSpans.length > 0) {
+      const cableGeo = new THREE.BoxGeometry(1.0, 0.035, 0.035);
+      const cableMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+      const cableInst = new THREE.InstancedMesh(cableGeo, cableMat, buntingSpans.length);
+
+      const pennantColors = [0xe04812, 0x0284c7, 0xeab308, 0x0d9488, 0xe11d48];
+      const penGeo = new THREE.ConeGeometry(0.22, 0.50, 3);
+      penGeo.rotateX(Math.PI);
+      const penMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const penInst = new THREE.InstancedMesh(penGeo, penMat, buntingSpans.length * 9);
+      const _pCol = new THREE.Color();
+      let fIdx = 0;
+
+      buntingSpans.forEach((bs, sIdx) => {
+        const spanW = bs.widthMeters + 3.2;
+        const yawB = Math.atan2(-bs.flatTangent.x, -bs.flatTangent.z);
+        _dummy.position.set(bs.position.x, bs.position.y + 5.5, bs.position.z);
+        _dummy.rotation.set(0, yawB, 0);
+        _dummy.scale.set(spanW, 1, 1);
+        _dummy.updateMatrix();
+        cableInst.setMatrixAt(sIdx, _dummy.matrix);
+
+        const cosB = Math.cos(yawB);
+        const sinB = Math.sin(yawB);
+        for (let k = -4; k <= 4; k++) {
+          const lx = k * (spanW / 10);
+          const ly = -0.24 - (1 - Math.abs(k) / 5) * 0.20;
+          _dummy.position.set(bs.position.x + cosB * lx, bs.position.y + 5.5 + ly, bs.position.z - sinB * lx);
+          _dummy.rotation.set(0, yawB, 0);
+          _dummy.scale.set(1, 1, 1);
+          _dummy.updateMatrix();
+          penInst.setMatrixAt(fIdx, _dummy.matrix);
+          _pCol.setHex(pennantColors[(k + sIdx + 10) % pennantColors.length]);
+          penInst.setColorAt(fIdx, _pCol);
+          fIdx++;
         }
       });
-      group.add(fClone);
+      cableInst.instanceMatrix.needsUpdate = true;
+      penInst.instanceMatrix.needsUpdate = true;
+      if (penInst.instanceColor) penInst.instanceColor.needsUpdate = true;
+      townNearDetailGroup.add(cableInst, penInst);
+    }
+  }
+
+  if (trackDef.hasHarborWater) {
+    const marinaGroup = new THREE.Group();
+    marinaGroup.name = 'HarborMarinaDistrict';
+
+    // Granite Waterfront Seawall & Promenade Balustrade
+    const seawallMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      map: assetManager?.getTexture('concrete-diff') || null,
+      roughness: 0.80
+    });
+    const railIronMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 });
+    const seawall = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.6, 390), seawallMat);
+    seawall.position.set(239.0, -0.55, -1195);
+    seawall.receiveShadow = true;
+    marinaGroup.add(seawall);
+
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 384), railIronMat);
+    topRail.position.set(237.2, 2.02, -1195);
+    marinaGroup.add(topRail);
+
+    // Timber Marina Piers & Mooring Pilings
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x7c5334, roughness: 0.86 });
+    const pilingMat = new THREE.MeshStandardMaterial({ color: 0x453222, roughness: 0.9 });
+    for (const pierZ of [-1145, -1245]) {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(44, 0.42, 7.0), deckMat);
+      deck.position.set(260, -0.22, pierZ);
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      marinaGroup.add(deck);
+      for (let px = 242; px <= 280; px += 6.2) {
+        for (const pz of [pierZ - 3.0, pierZ + 3.0]) {
+          const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 4.2, 8), pilingMat);
+          pile.position.set(px, -1.9, pz);
+          marinaGroup.add(pile);
+        }
+      }
+    }
+
+    mergeStaticGroupMeshes(marinaGroup);
+
+    // Multi-Material Quaternius Tall Ship (`q-tallship`), Coastal Cruiser (`q-cruiseship`), and Marina Sailboats (`q-sailboat`)!
+    const tallShipGltf = assetManager?.getModel('q-tallship');
+    if (tallShipGltf) {
+      const tallShipTransforms = [{ x: 322, y: -1.22, z: -1195, rotY: -0.45, sx: 3.5 }];
+      const tallMeshes = addInstancedBatch(marinaGroup, tallShipGltf, tallShipTransforms, {
+        castShadow: false,
+        receiveShadow: true,
+        name: 'Inst_HarborTallShip'
+      });
+      if (tallMeshes) {
+        animatedBoatBatches.push({ meshes: tallMeshes, transforms: tallShipTransforms });
+      }
+    }
+
+    const cruiseGltf = assetManager?.getModel('q-cruiseship');
+    if (cruiseGltf) {
+      addInstancedBatch(
+        marinaGroup,
+        cruiseGltf,
+        [{ x: 385, y: -1.28, z: -1310, rotY: 0.35, sx: 2.1 }],
+        { castShadow: false, receiveShadow: true, name: 'Inst_HarborCruiseShip' }
+      );
+    }
+
+    const sailboatGltf = assetManager?.getModel('q-sailboat');
+    if (sailboatGltf) {
+      const sailTransforms = [
+        { x: 274, y: -1.22, z: -1136, rotY: 0.2, sx: 8.5 },
+        { x: 282, y: -1.22, z: -1254, rotY: -0.3, sx: 8.8 },
+        { x: 266, y: -1.22, z: -1154, rotY: 1.4, sx: 7.6 },
+        { x: 268, y: -1.22, z: -1236, rotY: -1.2, sx: 7.8 },
+        { x: 312, y: -1.22, z: -1095, rotY: 0.7, sx: 9.2 }
+      ];
+      const sailMeshes = addInstancedBatch(townNearDetailGroup, sailboatGltf, sailTransforms, {
+        castShadow: false,
+        receiveShadow: true,
+        name: 'Inst_HarborSailboats'
+      });
+      if (sailMeshes) {
+        animatedBoatBatches.push({ meshes: sailMeshes, transforms: sailTransforms });
+      }
+    }
+
+    // Wooden Rowboats / Skiffs moored alongside the timber marina piers + Dockside Cargo Crates
+    const rowBoatGltf = assetManager?.getModel('q-boat-row');
+    if (rowBoatGltf) {
+      const skiffTransforms = [
+        { x: 254, y: -1.20, z: -1139, rotY: 1.55, sx: 6.2 },
+        { x: 268, y: -1.20, z: -1151, rotY: -1.52, sx: 5.9 },
+        { x: 256, y: -1.20, z: -1239, rotY: 1.60, sx: 6.1 },
+        { x: 270, y: -1.20, z: -1251, rotY: -1.58, sx: 6.4 }
+      ];
+      const skiffMeshes = addInstancedBatch(townNearDetailGroup, rowBoatGltf, skiffTransforms, {
+        castShadow: false,
+        receiveShadow: true,
+        name: 'Inst_HarborSkiffs'
+      });
+      if (skiffMeshes) {
+        animatedBoatBatches.push({ meshes: skiffMeshes, transforms: skiffTransforms });
+      }
+    }
+
+    for (const pierZ of [-1145, -1245]) {
+      buckets['q-crate'].push(
+        { x: 246.5, y: 0.0, z: pierZ - 1.8, rotY: 0.2, sx: 5.8 },
+        { x: 247.6, y: 0.0, z: pierZ - 1.5, rotY: 0.9, sx: 5.0 },
+        { x: 264.0, y: 0.0, z: pierZ + 1.9, rotY: -0.4, sx: 5.5 }
+      );
+      buckets.barrel.push({ x: 248.5, y: 0.0, z: pierZ + 1.8, rotY: 0.5, sx: 1.35 });
+    }
+
+    // Coastal Headland Lighthouse (`tower.gltf`) + Rotating Warm Beacon
+    const towerGltf = assetManager?.getModel('tower');
+    if (towerGltf) {
+      const rockPlinth = new THREE.Mesh(
+        new THREE.CylinderGeometry(11, 16, 4.5, 12),
+        new THREE.MeshStandardMaterial({
+          color: 0x7c8594,
+          map: assetManager?.getTexture('rock-diff') || null,
+          roughness: 0.9
+        })
+      );
+      rockPlinth.position.set(276, 0.6, -1385);
+      marinaGroup.add(rockPlinth);
+
+      addInstancedBatch(
+        marinaGroup,
+        towerGltf,
+        [{ x: 276, y: 2.6, z: -1385, rotY: -0.6, sx: 5.6 }],
+        { castShadow: true, receiveShadow: true, name: 'Inst_CoastalLighthouse' }
+      );
+
+      lighthouseBeam = new THREE.Group();
+      lighthouseBeam.position.set(276, 22.6, -1385);
+      const lantern = new THREE.Mesh(
+        new THREE.SphereGeometry(0.85, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      const coneGeo = new THREE.ConeGeometry(3.8, 26, 12, 1, true);
+      coneGeo.rotateX(Math.PI * 0.5);
+      coneGeo.translate(0, 0, 13);
+      const beamCone = new THREE.Mesh(
+        coneGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0xfef08a,
+          transparent: true,
+          opacity: 0.16,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      lighthouseBeam.add(lantern, beamCone);
+      marinaGroup.add(lighthouseBeam);
+    }
+
+    const ferrisGltf = assetManager?.getModel('ferris-wheel');
+    if (ferrisGltf) {
+      addInstancedBatch(
+        marinaGroup,
+        ferrisGltf,
+        [{ x: 245, y: 0.95, z: -1015, rotY: -0.75, sx: 11.0 }],
+        { castShadow: true, receiveShadow: true, name: 'Inst_HarborFerrisWheel' }
+      );
+    }
+
+    group.add(marinaGroup);
+  }
+
+  // 3C. REDROCK CANYON GP: Continuous Parabolic Rock-Formation Sandstone Arches
+  if (theme === 'desert') {
+    const rockGltf = assetManager?.getModel('rock-large');
+    const stoneGltf = assetManager?.getModel('stone-large');
+    const rockDiff = assetManager?.getTexture('rock-diff');
+    const rockNor = assetManager?.getTexture('rock-nor');
+
+    if (rockGltf && stoneGltf) {
+      const archPillarTransforms = [];
+      const archBridgeTransforms = [];
+      const archIndices = [Math.floor(N * 0.30), Math.floor(N * 0.68)];
+
+      for (const aIdx of archIndices) {
+        const s = samples[aIdx % N];
+        if (!s) continue;
+        const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
+        const spanHalf = s.widthMeters * 0.5 + 8.8;
+
+        for (const side of [-1, 1]) {
+          const px = s.position.x + s.flatRight.x * side * spanHalf;
+          const pz = s.position.z + s.flatRight.z * side * spanHalf;
+          const py = terrain.getHeightAt(px, pz) - 0.8;
+          archPillarTransforms.push({ x: px, y: py, z: pz, rotY: yaw + side * 0.4, sx: 9.5, sy: 14.5, sz: 9.5 });
+        }
+
+        // 11 overlapping sandstone blocks forming a seamless continuous arch vault across the canyon road!
+        const archSteps = 11;
+        for (let k = 0; k < archSteps; k++) {
+          const t = (k / (archSteps - 1)) * 2 - 1; // -1 .. +1
+          const lat = t * (spanHalf * 0.94);
+          const archY = s.position.y + 14.4 - t * t * 5.6;
+          const ax = s.position.x + s.flatRight.x * lat;
+          const az = s.position.z + s.flatRight.z * lat;
+          archBridgeTransforms.push({
+            x: ax,
+            y: archY,
+            z: az,
+            rotX: 0,
+            rotY: yaw + (k % 2 === 0 ? 0 : Math.PI),
+            rotZ: -t * 0.44,
+            sx: 10.6,
+            sy: 5.4,
+            sz: 8.2
+          });
+        }
+      }
+
+      addInstancedBatch(group, rockGltf, archPillarTransforms, {
+        castShadow: true,
+        receiveShadow: true,
+        name: 'Inst_DesertArchPillars',
+        tintHex: 0xd97448,
+        overrideMap: rockDiff,
+        overrideNormalMap: rockNor
+      });
+      addInstancedBatch(group, stoneGltf, archBridgeTransforms, {
+        castShadow: true,
+        receiveShadow: true,
+        name: 'Inst_DesertArchSpan',
+        tintHex: 0xe38152,
+        overrideMap: rockDiff,
+        overrideNormalMap: rockNor
+      });
+
+      // Architectural Sunset Festival Lantern Totems flanking each Canyon Arch entrance!
+      const brazierGroup = new THREE.Group();
+      const brazierIronMat = new THREE.MeshStandardMaterial({ color: 0x182232, metalness: 0.68, roughness: 0.36 });
+      const brazierFlameMat = new THREE.MeshStandardMaterial({
+        color: 0xffd166,
+        emissive: 0xff6b1a,
+        emissiveIntensity: 2.1,
+        roughness: 0.18
+      });
+      for (const aIdx of archIndices) {
+        const s = samples[Math.max(0, aIdx - 6) % N];
+        const lat = s.widthMeters * 0.5 + s.boundaryOffsetMeters + 1.55;
+        const yawB = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
+        for (const side of [-1, 1]) {
+          const bx = s.position.x + s.flatRight.x * side * lat;
+          const bz = s.position.z + s.flatRight.z * side * lat;
+          const by = s.position.y;
+          const totem = new THREE.Group();
+          totem.position.set(bx, by, bz);
+          totem.rotation.y = yawB;
+          const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.55, 0.72), brazierIronMat);
+          plinth.position.y = 0.27;
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.35, 0.42), brazierIronMat);
+          pillar.position.y = 1.65;
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), brazierIronMat);
+          cap.position.y = 2.88;
+          const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.45, 0.46), brazierFlameMat);
+          lantern.position.y = 1.85;
+          totem.add(plinth, pillar, cap, lantern);
+          brazierGroup.add(totem);
+        }
+      }
+      mergeStaticGroupMeshes(brazierGroup);
+      group.add(brazierGroup);
     }
   }
 
   // =========================================================================
-  // 4. ANIMATED WIND TURBINE LANDMARKS (Countryside & Mountain Ridge)
+  // 4. MULTI-TIERED MOTORSPORT GRANDSTANDS (Grounded on Flattened Terraces!)
+  // =========================================================================
+  {
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x243044, roughness: 0.62, metalness: 0.22 });
+    const tierStepMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
+    const seatOrangeMat = new THREE.MeshStandardMaterial({ color: 0xe04812, roughness: 0.55 });
+    const seatCyanMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.55 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.42, metalness: 0.24 });
+    const steelPillarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.65, roughness: 0.34 });
+
+    const finDist = sampledTrack.checkpoints[sampledTrack.checkpoints.length - 1].distanceMeters;
+    const standOffsets =
+      theme === 'countryside' || theme === 'desert' ? [-44, -14, 16] : [finDist - 44, finDist - 14];
+
+    const allGrandstandsGroup = new THREE.Group();
+    allGrandstandsGroup.name = 'MergedGrandstandsGroup';
+    const spectatorTransforms = [];
+    const spectatorColors = [];
+    const fanPalette = [0xff5a1f, 0x00b4d8, 0xfacc15, 0xef4444, 0x10b981, 0xf8fafc, 0xa855f7, 0x3b82f6];
+
+    standOffsets.forEach((dOff, idx) => {
+      const dist = ((dOff % sampledTrack.totalLengthMeters) + sampledTrack.totalLengthMeters) % sampledTrack.totalLengthMeters;
+      const s = sampledTrack.getSampleAtDistance(dist);
+      const lat = s.widthMeters * 0.5 + 14.8;
+      const gx = s.position.x - s.flatRight.x * lat;
+      const gz = s.position.z - s.flatRight.z * lat;
+      if (!isClearOfRoad(gx, gz, 5.8)) return;
+
+      const stand = new THREE.Group();
+      const gy = theme === 'town' ? s.position.y + 0.17 : groundMinY(gx, gz, 3.8) - 0.10;
+      const standYaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
+      stand.position.set(gx, gy, gz);
+      stand.rotation.y = standYaw;
+
+      // Solid concrete foundation plinth so grandstands never float on uneven slopes
+      const foundation = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.8, 22.8), tierStepMat);
+      foundation.position.set(-1.6, -0.35, 0);
+      stand.add(foundation);
+
+      const rearWall = new THREE.Mesh(new THREE.BoxGeometry(2.0, 6.2, 22.4), standMat);
+      rearWall.position.set(-3.8, 3.1, 0);
+      rearWall.castShadow = true;
+      stand.add(rearWall);
+
+      const cosS = Math.cos(standYaw);
+      const sinS = Math.sin(standYaw);
+
+      for (let t = 0; t < 4; t++) {
+        const tierTopY = 0.82 + t * 0.82;
+        const localX = 0.55 - t * 1.12;
+        const tier = new THREE.Mesh(
+          new THREE.BoxGeometry(1.3, tierTopY, 21.6),
+          t % 2 === 0 ? seatOrangeMat : idx % 2 === 0 ? seatCyanMat : tierStepMat
+        );
+        tier.position.set(localX, tierTopY * 0.5, 0);
+        tier.receiveShadow = true;
+        stand.add(tier);
+
+        // Populate grandstand tier with cheering festival spectators (authentic human seated scale!)
+        for (let zSeat = -9.4; zSeat <= 9.4; zSeat += 1.05) {
+          if (rng() < 0.18) continue;
+          const wx = gx + localX * cosS + zSeat * sinS;
+          const wz = gz - localX * sinS + zSeat * cosS;
+          spectatorTransforms.push({
+            x: wx,
+            y: gy + tierTopY + 0.24,
+            z: wz,
+            rotY: standYaw + Math.PI * 0.5 + (rng() - 0.5) * 0.35
+          });
+          spectatorColors.push(fanPalette[Math.floor(rng() * fanPalette.length)]);
+        }
+      }
+
+      for (const zCol of [-9.8, 0, 9.8]) {
+        const rearCol = new THREE.Mesh(new THREE.BoxGeometry(0.36, 6.6, 0.36), steelPillarMat);
+        rearCol.position.set(-4.2, 3.3, zCol);
+        const angleStrut = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.26, 0.30), steelPillarMat);
+        angleStrut.position.set(-1.6, 6.3, zCol);
+        angleStrut.rotation.z = 0.08;
+        stand.add(rearCol, angleStrut);
+      }
+
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.32, 23.0), roofMat);
+      canopy.position.set(-1.1, 6.55, 0);
+      canopy.rotation.z = 0.06;
+      canopy.castShadow = true;
+      stand.add(canopy);
+
+      allGrandstandsGroup.add(stand);
+    });
+    mergeStaticGroupMeshes(allGrandstandsGroup);
+    (theme === 'town' ? townNearDetailGroup : group).add(allGrandstandsGroup);
+
+    // 1-Draw-Call Vertex-Animated Cheering Grandstand Crowd!
+    if (spectatorTransforms.length > 0) {
+      const fanGeo = new THREE.CapsuleGeometry(0.135, 0.26, 4, 6);
+      const fanMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.72
+      });
+      fanMat.customProgramCacheKey = () => 'horizon_cheering_crowd_v1';
+      fanMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uCrowdTime = crowdUniform;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform float uCrowdTime;`
+          )
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              float fanPhase = instanceMatrix[3][0] * 1.7 + instanceMatrix[3][2] * 2.3;
+              float cheerJump = max(0.0, sin(uCrowdTime * 5.8 + fanPhase)) * 0.16;
+              transformed.y += cheerJump;
+            #endif`
+          );
+      };
+      const fanInst = new THREE.InstancedMesh(fanGeo, fanMat, spectatorTransforms.length);
+      fanInst.name = 'GrandstandSpectatorCrowd';
+      for (let i = 0; i < spectatorTransforms.length; i++) {
+        const st = spectatorTransforms[i];
+        _dummy.position.set(st.x, st.y, st.z);
+        _dummy.rotation.set(0, st.rotY, 0);
+        _dummy.scale.set(1, 1, 1);
+        _dummy.updateMatrix();
+        fanInst.setMatrixAt(i, _dummy.matrix);
+        _col.setHex(spectatorColors[i]);
+        fanInst.setColorAt(i, _col);
+      }
+      fanInst.instanceMatrix.needsUpdate = true;
+      if (fanInst.instanceColor) fanInst.instanceColor.needsUpdate = true;
+      (theme === 'town' ? townNearDetailGroup : group).add(fanInst);
+    }
+  }
+
+  // =========================================================================
+  // 5. HAY BALES, PLANTERS, POST-AND-RAIL FENCES & TIRE BARRIERS
+  // =========================================================================
+  if (hayBaleTransforms.length > 0) {
+    const hayGeo = new THREE.CylinderGeometry(0.80, 0.80, 1.42, 12);
+    hayGeo.rotateZ(Math.PI * 0.5);
+    const hayMat = new THREE.MeshStandardMaterial({
+      color: 0xd49b38,
+      normalMap: assetManager?.getTexture('grass-nor') || null,
+      roughness: 0.92
+    });
+    const hayInst = new THREE.InstancedMesh(hayGeo, hayMat, hayBaleTransforms.length);
+    hayInst.castShadow = true;
+    hayBaleTransforms.forEach((ht, idx) => {
+      _dummy.position.set(ht.x, ht.y, ht.z);
+      _dummy.rotation.set(0, ht.rotY, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      hayInst.setMatrixAt(idx, _dummy.matrix);
+    });
+    hayInst.instanceMatrix.needsUpdate = true;
+    group.add(hayInst);
+  }
+
+  if (planterTransforms.length > 0) {
+    const planterGeo = new THREE.BoxGeometry(1.55, 0.44, 1.55);
+    const planterMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      map: assetManager?.getTexture('concrete-diff') || null,
+      roughness: 0.80
+    });
+    const planterInst = new THREE.InstancedMesh(planterGeo, planterMat, planterTransforms.length);
+    planterTransforms.forEach((pt, idx) => {
+      _dummy.position.set(pt.x, pt.y + 0.20, pt.z);
+      _dummy.rotation.set(0, pt.rotY, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      planterInst.setMatrixAt(idx, _dummy.matrix);
+    });
+    planterInst.instanceMatrix.needsUpdate = true;
+    (theme === 'town' ? townNearDetailGroup : group).add(planterInst);
+  }
+
+  if (fenceTransforms.length > 0) {
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x6e472d, roughness: 0.88 });
+    const fPostGeo = new THREE.BoxGeometry(0.15, 1.35, 0.15);
+    const fRailGeo = new THREE.BoxGeometry(0.07, 0.11, 6.2);
+    const fPostInst = new THREE.InstancedMesh(fPostGeo, woodMat, fenceTransforms.length);
+    const fRailInst = new THREE.InstancedMesh(fRailGeo, woodMat, fenceTransforms.length * 2);
+    fenceTransforms.forEach((ft, idx) => {
+      _dummy.position.set(ft.x, ft.y + 0.45, ft.z);
+      _dummy.rotation.set(0, ft.rotY, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      fPostInst.setMatrixAt(idx, _dummy.matrix);
+
+      _dummy.position.set(ft.x, ft.y + 0.88, ft.z);
+      _dummy.updateMatrix();
+      fRailInst.setMatrixAt(idx * 2, _dummy.matrix);
+
+      _dummy.position.set(ft.x, ft.y + 0.50, ft.z);
+      _dummy.updateMatrix();
+      fRailInst.setMatrixAt(idx * 2 + 1, _dummy.matrix);
+    });
+    fPostInst.instanceMatrix.needsUpdate = true;
+    fRailInst.instanceMatrix.needsUpdate = true;
+    group.add(fPostInst, fRailInst);
+  }
+
+  if (tireStackTransforms.length > 0) {
+    const redTires = tireStackTransforms.filter((t) => t.isRed);
+    const whiteTires = tireStackTransforms.filter((t) => !t.isRed);
+    const tireGeo = new THREE.CylinderGeometry(0.44, 0.46, 0.90, 12);
+    const addTires = (list, hex) => {
+      if (list.length === 0) return;
+      const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72 });
+      const inst = new THREE.InstancedMesh(tireGeo, mat, list.length);
+      inst.castShadow = true;
+      list.forEach((t, idx) => {
+        _dummy.position.set(t.x, t.y + 0.45, t.z);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(1, 1, 1);
+        _dummy.updateMatrix();
+        inst.setMatrixAt(idx, _dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      group.add(inst);
+    };
+    addTires(redTires, 0xc81e32);
+    addTires(whiteTires, 0xdbe3ec);
+  }
+
+  // =========================================================================
+  // 6. ANIMATED RIDGE WIND TURBINES
   // =========================================================================
   const turbineGltf = assetManager?.getModel('wind-turbine');
   if (turbineGltf && (theme === 'countryside' || theme === 'mountain')) {
@@ -414,19 +1917,19 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     turbineIndices.forEach((sIdx, tNum) => {
       const s = samples[sIdx % N];
       const side = tNum % 2 === 0 ? 1 : -1;
-      const lat = 48 + tNum * 12;
+      const lat = 52 + tNum * 12;
       const x = s.position.x + s.flatRight.x * side * lat;
       const z = s.position.z + s.flatRight.z * side * lat;
-      if (!isClearOfRoad(x, z, 14)) return;
+      if (!isClearOfRoad(x, z, 16)) return;
 
       const clone = turbineGltf.scene.clone(true);
-      clone.position.set(x, terrain.getHeightAt(x, z) - 0.5, z);
+      clone.position.set(x, terrain.getHeightAt(x, z) + 10.2, z);
       clone.scale.setScalar(5.5);
       clone.rotation.y = tNum * 1.1;
       let bladesNode = null;
       clone.traverse((c) => {
         if (c.isMesh) {
-          c.castShadow = true;
+          c.castShadow = false;
           c.receiveShadow = true;
         }
         if (c.name && c.name.toLowerCase().includes('blade')) {
@@ -435,25 +1938,25 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       });
       group.add(clone);
       if (bladesNode) {
-        animatedTurbines.push({ node: bladesNode, speed: 1.15 + tNum * 0.22 });
+        animatedTurbines.push({ node: bladesNode, speed: 1.2 + tNum * 0.22 });
       }
     });
   }
 
   // =========================================================================
-  // 5. INSTANCED TOWN STREETLAMPS (Slender pole + angled arm + glowing lantern)
+  // 7. INSTANCED TOWN STREETLAMPS
   // =========================================================================
   if (lampTransforms.length > 0) {
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x263244, metalness: 0.7, roughness: 0.35 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.68, roughness: 0.34 });
     const glowMat = new THREE.MeshStandardMaterial({
       color: 0xfffbeb,
       emissive: 0xfde68a,
-      emissiveIntensity: 1.6,
-      roughness: 0.2
+      emissiveIntensity: 1.35,
+      roughness: 0.22
     });
-    const poleGeo = new THREE.CylinderGeometry(0.08, 0.14, 5.6, 8);
-    const armGeo = new THREE.BoxGeometry(1.3, 0.1, 0.1);
-    const headGeo = new THREE.SphereGeometry(0.24, 8, 6);
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.13, 5.5, 8);
+    const armGeo = new THREE.BoxGeometry(1.25, 0.09, 0.09);
+    const headGeo = new THREE.SphereGeometry(0.22, 8, 6);
 
     const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, lampTransforms.length);
     const armInst = new THREE.InstancedMesh(armGeo, poleMat, lampTransforms.length);
@@ -461,49 +1964,220 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     poleInst.castShadow = true;
 
     lampTransforms.forEach((lt, idx) => {
-      _dummy.position.set(lt.x, lt.y + 2.8, lt.z);
+      _dummy.position.set(lt.x, lt.y + 2.75, lt.z);
       _dummy.rotation.set(0, lt.rotY, 0);
       _dummy.scale.set(1, 1, 1);
       _dummy.updateMatrix();
       poleInst.setMatrixAt(idx, _dummy.matrix);
 
-      // Arm extends inward toward road (-X in rotated local space)
       const cosY = Math.cos(lt.rotY);
       const sinY = Math.sin(lt.rotY);
-      _dummy.position.set(lt.x + cosY * 0.55, lt.y + 5.55, lt.z - sinY * 0.55);
+      _dummy.position.set(lt.x + cosY * 0.52, lt.y + 5.45, lt.z - sinY * 0.52);
       _dummy.updateMatrix();
       armInst.setMatrixAt(idx, _dummy.matrix);
 
-      _dummy.position.set(lt.x + cosY * 1.1, lt.y + 5.38, lt.z - sinY * 1.1);
+      _dummy.position.set(lt.x + cosY * 1.04, lt.y + 5.30, lt.z - sinY * 1.04);
       _dummy.updateMatrix();
       headInst.setMatrixAt(idx, _dummy.matrix);
     });
     poleInst.instanceMatrix.needsUpdate = true;
     armInst.instanceMatrix.needsUpdate = true;
     headInst.instanceMatrix.needsUpdate = true;
-    group.add(poleInst, armInst, headInst);
+    (theme === 'town' ? townNearDetailGroup : group).add(poleInst, armInst, headInst);
   }
 
   // =========================================================================
-  // 6. FLUSH ALL INSTANCED GLB/GLTF BATCHES
+  // 8. FLUSH ALL INSTANCED GLB/GLTF BATCHES (Vertex-Color Merged!)
   // =========================================================================
-  for (const [key, list] of Object.entries(buckets)) {
+  const modelKeyRemap = {
+    'rock-large-ochre': 'rock-large',
+    'q-grass-desert': 'q-grass-2'
+  };
+
+  const windSwayStrengthByKey = {
+    'q-grass-1': 0.085,
+    'q-grass-2': 0.075,
+    'q-grass-desert': 0.065,
+    'q-wheat': 0.070,
+    'q-flowers': 0.055,
+    'q-bush-1': 0.028,
+    'q-bush-berries': 0.028
+  };
+
+  // Warm Mediterranean & European coastal stucco tints applied ONLY to `Main` building wall material!
+  const buildingWallTints = {
+    'q-bldg-balcony2': 0xd8bc9b,
+    'q-bldg-columns2': 0xc6d0dc,
+    'q-bldg-gable2': 0xd18f6b,
+    'q-bldg-shop2': 0xd6c496,
+    'q-bldg-wide2': 0xb5c6d4,
+    'q-bldg-balcony3': 0xd4a689,
+    'q-bldg-slim3': 0xd9cebc,
+    'q-bldg-center4': 0xc2ccd8,
+    'q-cottage-gable1': 0xddd2c2,
+    'q-cottage-round1': 0xd6c6ad
+  };
+
+  const desertRockDiff = theme === 'desert' ? assetManager?.getTexture('rock-diff') : null;
+  const desertRockNor = theme === 'desert' ? assetManager?.getTexture('rock-nor') : null;
+
+  for (const [bucketKey, list] of Object.entries(buckets)) {
     if (list.length === 0) continue;
-    const gltf = assetManager?.getModel(key);
+    const modelKey = modelKeyRemap[bucketKey] || bucketKey;
+    const gltf = assetManager?.getModel(modelKey);
     if (!gltf) continue;
-    const cast = !key.startsWith('rock-') && !key.startsWith('stone-');
-    const hasGroundTile = key === 'trees-cluster' || key === 'trees-tall';
-    addInstancedBatch(group, gltf, list, {
+
+    // Disable shadow-map pass on large multi-hundred-meter foliage/building batches to keep WebGL triangle counts lean
+    // while preserving crisp ground shadows on hero landmarks, cars, gantries, and grandstands.
+    const cast =
+      !modelKey.startsWith('rock-') &&
+      !modelKey.startsWith('stone-') &&
+      !modelKey.startsWith('car-') &&
+      !modelKey.startsWith('q-bldg-') &&
+      !modelKey.startsWith('q-bush') &&
+      !modelKey.startsWith('q-grass') &&
+      !modelKey.startsWith('q-cactus') &&
+      modelKey !== 'q-wheat' &&
+      modelKey !== 'q-rock-moss' &&
+      modelKey !== 'q-wood-log' &&
+      modelKey !== 'q-dead-tree' &&
+      modelKey !== 'q-crate' &&
+      modelKey !== 'q-pine-1' &&
+      modelKey !== 'q-pine-2' &&
+      modelKey !== 'q-oak-1' &&
+      modelKey !== 'q-oak-2' &&
+      modelKey !== 'q-birch-1' &&
+      modelKey !== 'q-oak-autumn' &&
+      modelKey !== 'q-willow' &&
+      modelKey !== 'q-streetlight-double' &&
+      modelKey !== 'q-flowers' &&
+      modelKey !== 'q-agave' &&
+      modelKey !== 'bench' &&
+      modelKey !== 'flag' &&
+      modelKey !== 'barrel';
+
+    const stripBelowY =
+      modelKey === 'racing-tents' || modelKey === 'track-tents'
+        ? 0.255
+        : 0;
+
+    const isDesertRock = theme === 'desert' && (modelKey.startsWith('rock-') || modelKey.startsWith('stone-'));
+    let tintHex = null;
+    let tintStrength = 1.0;
+    if (bucketKey === 'rock-large-ochre') {
+      tintHex = 0xf7bd88;
+    } else if (bucketKey === 'q-grass-desert') {
+      tintHex = 0xc9a368;
+      tintStrength = 0.85;
+    } else if (isDesertRock) {
+      tintHex = modelKey === 'stone-large' ? 0xe89268 : 0xf4a87d;
+    }
+
+    const wallTintHex = buildingWallTints[bucketKey] ?? null;
+    const wallTintStrength = wallTintHex !== null ? 0.58 : 0.0;
+    const swayStrength = windSwayStrengthByKey[bucketKey] || 0.0;
+
+    const isTownStreetDetail =
+      theme === 'town' &&
+      (modelKey.startsWith('car-') ||
+        modelKey.startsWith('q-market') ||
+        modelKey.startsWith('q-cottage') ||
+        modelKey === 'q-bldg-shop2' ||
+        modelKey === 'q-bldg-gable2' ||
+        modelKey === 'q-palm-1' ||
+        modelKey === 'q-palm-2' ||
+        modelKey === 'q-gazebo' ||
+        modelKey === 'q-crate' ||
+        modelKey === 'q-streetlight-double' ||
+        modelKey === 'bench' ||
+        modelKey === 'barrel' ||
+        modelKey === 'racing-tents' ||
+        modelKey === 'track-tents' ||
+        modelKey === 'flag');
+
+    const isTownMidDetail =
+      theme === 'town' &&
+      (modelKey === 'q-bldg-balcony2' ||
+        modelKey === 'q-bldg-columns2' ||
+        modelKey === 'q-bldg-slim3' ||
+        modelKey === 'q-bldg-balcony3');
+
+    const targetBatchParent = isTownStreetDetail
+      ? townNearDetailGroup
+      : isTownMidDetail
+        ? townMidDetailGroup
+        : group;
+
+    addInstancedBatch(targetBatchParent, gltf, list, {
       castShadow: cast,
       receiveShadow: true,
-      name: `Inst_${key}`,
-      stripBelowY: hasGroundTile ? 0.105 : 0
+      name: `Inst_${bucketKey}`,
+      stripBelowY,
+      tintHex,
+      tintStrength,
+      wallTintHex,
+      wallTintStrength,
+      overrideMap: isDesertRock ? desertRockDiff : null,
+      overrideNormalMap: isDesertRock ? desertRockNor : null,
+      windSwayUniform: swayStrength > 0 ? windUniform : null,
+      windSwayStrength: swayStrength
     });
   }
 
-  function update(dt) {
+  let animClock = 0;
+  function update(dt, camera = null) {
+    animClock += dt;
+    windUniform.value = animClock;
+    crowdUniform.value = animClock;
+
+    if (theme === 'town' && camera) {
+      // Distance LOD chunking (`AGENT_RULES.md` §9.2.3): cull street-level micro-props & secondary facades
+      // while the player is north on the high ridge overlook, keeping distant city skyline & ships intact!
+      townNearDetailGroup.visible = camera.position.z < -260;
+      townMidDetailGroup.visible = camera.position.z < -160;
+    }
+
     for (let i = 0; i < animatedTurbines.length; i++) {
       animatedTurbines[i].node.rotation.z += animatedTurbines[i].speed * dt;
+    }
+    for (let i = 0; i < animatedWindmillBlades.length; i++) {
+      animatedWindmillBlades[i].node.rotateY(animatedWindmillBlades[i].speed * dt);
+    }
+    if (ferrisLightWheel) {
+      ferrisLightWheel.rotation.z += dt * 0.42;
+    }
+    for (let i = 0; i < animatedBoats.length; i++) {
+      const bt = animatedBoats[i];
+      bt.node.position.y = bt.baseY + Math.sin(animClock * 1.45 + bt.phase) * 0.08;
+      bt.node.rotation.z = Math.sin(animClock * 1.1 + bt.phase) * 0.022;
+    }
+    for (let b = 0; b < animatedBoatBatches.length; b++) {
+      const batch = animatedBoatBatches[b];
+      for (let i = 0; i < batch.transforms.length; i++) {
+        const t = batch.transforms[i];
+        const phase = i * 1.3 + b * 0.7;
+        const bobY = Math.sin(animClock * 1.6 + phase) * 0.065;
+        const rollZ = Math.sin(animClock * 1.25 + phase) * 0.028;
+        _dummy.position.set(t.x, t.y + bobY, t.z);
+        _dummy.rotation.set(0, t.rotY, rollZ);
+        _dummy.scale.set(t.sx, t.sy ?? t.sx, t.sz ?? t.sx);
+        _dummy.updateMatrix();
+        for (let m = 0; m < batch.meshes.length; m++) {
+          batch.meshes[m].setMatrixAt(i, _dummy.matrix);
+        }
+      }
+      for (let m = 0; m < batch.meshes.length; m++) {
+        batch.meshes[m].instanceMatrix.needsUpdate = true;
+      }
+    }
+    for (let i = 0; i < animatedFountainJets.length; i++) {
+      const fj = animatedFountainJets[i];
+      const pulse = 0.88 + Math.sin(animClock * 5.2 + fj.phase) * 0.14;
+      fj.mesh.scale.set(1.0, pulse, 1.0);
+      fj.mesh.position.y = fj.baseY + (pulse - 1.0) * 0.45;
+    }
+    if (lighthouseBeam) {
+      lighthouseBeam.rotation.y += dt * 0.85;
     }
   }
 

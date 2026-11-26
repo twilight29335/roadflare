@@ -351,3 +351,28 @@ Execute Phase 8 per `PHASE_PROMPTS.md`, `PROJECT_BRIEF.md` §9, §10, §11 & §1
 - Updated `README.md` — Full setup, run, build, controls, 3-stage progression overview, and architecture index.
 - Updated `REQUIREMENT_TRACEABILITY.md` — Linked all verified items to `TEST_REPORT.md` with `PASS` status.
 - Updated `DEVELOPMENT_LOG.md` — Appended this Phase 8 completion record.
+
+
+---
+
+## UI/UX Improvement, Refinement, and Multi-Viewport Polish (`2026-11-26`)
+
+### 1. Summary of UI/UX Improvements Implemented
+- **Spatial Keyboard & Gamepad Menu Navigation (`src/ui/MenuNavigator.js`):** Added automatic primary-action focus on screen entry, Arrow-key & Gamepad D-pad/Left-Stick directional navigation, `A`/`Enter` confirm, `B`/`Escape` back, `Tab` modal focus trapping, and Arrow/D-pad range-slider stepping across all menus and overlays.
+- **Navigation Return-Stack & Destructive Confirmation Fixes (`src/ui/MenuController.js`, `src/main.js`):**
+  - Preserved `Track Select → Garage (⇄ Change Car) → ← Events` return context on both button click and `Escape`.
+  - Added header `✕ Close / ▶ Resume <kbd>Esc</kbd>` buttons, backdrop dismissal on informational/settings overlays, `<kbd>R</kbd>` / `<kbd>Enter</kbd>` / `<kbd>Esc</kbd>` Results shortcuts, and preserved `time-attack` mode when advancing via `Next Time Attack →`.
+  - Added two-step inline confirmation on `Pause → Quit to Menu` (`Confirm Quit Race?` / `Confirm Abort Cup & Quit?`), added a live event telemetry strip on `Pause`, separated `↺ Default Settings` from `Reset Session`, and cleanly aborted active races when resetting session mid-race.
+  - Fixed Cup Finale Results progression ordering so `+300 FP` / `+150 FP` Cup bonuses, updated Driver Level/XP bar, and `playRankUp()` audio chime are reflected immediately on the finale screen.
+- **Onboarding, HUD Feedback & Accessibility (`src/ui/HudController.js`, `src/core/SaveSystem.js`, `src/core/InputManager.js`, `src/audio/AudioEngine.js`):**
+  - Added interactive click-to-rebind keyboard controls in Settings with reserved-key protection and automatic conflict swapping, persisted in `HORIZON_SETTINGS_V1`.
+  - Added dynamic input-device detection (`keyboard` / `gamepad` / `touch`) driving adaptive HUD prompts, launch hints, wrong-way prompts, and showroom hints, plus automatic race pause on tab/window focus loss.
+  - Added lightweight contextual first-time Drift and Full-Nitro coaching prompts (toggleable via `Contextual Driving Hints`), empty-Nitro visual shake + audio warning (`playEmptyNitro()`), separate `Menu & UI Sounds` volume (`uiGain`), `playUiBack()` / `playUiError()` / `playRankUp()` cues, `HUD & Text Size` (`90%–115%`), `Speedometer Units` (`KM/H` / `MPH`), `Reduced UI Motion`, and non-color-only symbols (`▲` / `▼` splits, `✓` equipped paint swatch).
+- **Responsive Viewport Layout Polish (`src/ui/styles/horizon.css`, `index.html`):**
+  - Converted `.modal-frame` to a pinned-header / scrollable-`.modal-body` / pinned-`.action-bar` flex column and tuned `@media (max-height: 820px)` so 6-car Cup Results and Settings fit cleanly on `1366×768` with zero button clipping.
+  - Kept `.hud-center-alerts` above the 3D start gantry at `1366×768`, eliminated `844×390` mobile landscape Main Menu overflow, added a touch-sized `#hud-touch-top-bar` (`📷 CHASE`, `↺ RESET`, `⏸ PAUSE`), and repositioned mobile launch cues clear of the countdown and car sightline.
+
+### 2. Verification Evidence
+- `npm test` (`vitest run`): **`6 / 6` test files (`34 / 34` tests) PASSED**.
+- `npm run build` (`vite build`): **`45` modules built cleanly**, `0` errors, `0` warnings; `PROD_DEBUG_STRIPPED_OK: true`.
+- Hardware-accelerated Chrome Stable (`TEST-PC-01`) verified across `1920×1080`, `1366×768`, and `844×390` touch viewports with `0` console/page errors and `0` clipped modal/HUD controls.

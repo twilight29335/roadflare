@@ -2,24 +2,39 @@ import * as THREE from 'three';
 
 const _box = new THREE.Box3();
 const _center = new THREE.Vector3();
+const _size = new THREE.Vector3();
 
 /**
- * Finds wheel nodes across Kenney, Quaternius, and Poly Pizza supercar GLBs,
- * re-centers each wheel around its true axle centroid, and mounts it inside
- * `steerPivot -> spinPivot` for front-wheel steering & rolling spin.
+ * Finds wheel nodes across all Poly Pizza / Quaternius / Kenney vehicle GLBs,
+ * computes each wheel's true axle centroid in canonical `carVisualRoot` space
+ * (-Z forward, +X right, +Y up), and mounts it inside canonical `steerPivot -> spinPivot`.
  */
-export function rigCarWheels(carRoot) {
+export function rigCarWheels(normHolder, carVisualRoot, { wheelNodeNames = null } = {}) {
+  const explicitNames = Array.isArray(wheelNodeNames) && wheelNodeNames.length > 0
+    ? new Set(wheelNodeNames)
+    : null;
   const wheelNodes = [];
 
-  carRoot.traverse((obj) => {
+  normHolder.traverse((obj) => {
     // Skip child sub-meshes if parent wheel group is already collected
     if (obj.parent && wheelNodes.includes(obj.parent)) return;
-    const n = (obj.name || '').toLowerCase();
+    const rawName = obj.name || '';
+    const n = rawName.toLowerCase();
+
+    if (explicitNames) {
+      if (explicitNames.has(rawName)) {
+        wheelNodes.push(obj);
+      }
+      return;
+    }
+
+    if (n.includes('spare')) return;
+
     const isWheelGroup =
-      n.includes('wheel_') ||
-      n.includes('_wheel') ||
-      n.includes('wheels') ||
-      /^wheel00[1-4]$/.test(n);
+      n.includes('wheel') ||
+      n.includes('tire') ||
+      /^circle(\.?\d+)?$/.test(n) ||
+      /^mesh[3567][\s_]*model$/.test(n);
 
     if (isWheelGroup) {
       wheelNodes.push(obj);
@@ -30,40 +45,47 @@ export function rigCarWheels(carRoot) {
     frontSteerPivots: [],
     allSpinPivots: [],
     rearWheelLocalPositions: [],
-    wheelRadiusModelSpace: 0.34
+    wheelRadiusMeters: 0.35
   };
 
   if (wheelNodes.length === 0) {
     return rigged;
   }
 
-  carRoot.updateMatrixWorld(true);
+  carVisualRoot.updateMatrixWorld(true);
+
+  let radiusSum = 0;
+  let radiusCount = 0;
 
   for (const node of wheelNodes) {
-    const lower = node.name.toLowerCase();
+    const lower = (node.name || '').toLowerCase();
 
     _box.setFromObject(node);
     if (_box.isEmpty()) continue;
 
     _box.getCenter(_center);
-    const parent = node.parent;
-    if (!parent) continue;
+    _box.getSize(_size);
+    carVisualRoot.worldToLocal(_center);
 
-    parent.worldToLocal(_center);
-
-    // Determine front vs rear by node name OR Z coordinate (+Z is front before Math.PI yaw)
-    const isFront =
+    // In canonical carVisualRoot space, -Z is forward and +Z is rear
+    const explicitlyRear =
+      lower.includes('back') ||
+      lower.includes('rear') ||
+      lower.includes('rl_') ||
+      lower.includes('rr_') ||
+      lower.includes('_rl') ||
+      lower.includes('_rr');
+    const explicitlyFront =
       lower.includes('front') ||
       lower.includes('fl_') ||
       lower.includes('fr_') ||
       lower.includes('_fl') ||
-      lower.includes('_fr') ||
-      (!lower.includes('back') && !lower.includes('rl_') && !lower.includes('rr_') && _center.z > 0.1);
+      lower.includes('_fr');
+    const isFront = explicitlyFront || (!explicitlyRear && _center.z < -0.1);
 
-    const worldSize = new THREE.Vector3();
-    _box.getSize(worldSize);
-    const radius = Math.max(0.18, worldSize.y * 0.5);
-    rigged.wheelRadiusModelSpace = radius;
+    const radius = Math.max(0.22, _size.y * 0.5);
+    radiusSum += radius;
+    radiusCount++;
 
     const steerPivot = new THREE.Group();
     steerPivot.name = `${node.name}_SteerPivot`;
@@ -73,9 +95,9 @@ export function rigCarWheels(carRoot) {
     spinPivot.name = `${node.name}_SpinPivot`;
     steerPivot.add(spinPivot);
 
-    parent.add(steerPivot);
-    spinPivot.add(node);
-    node.position.sub(_center);
+    carVisualRoot.add(steerPivot);
+    spinPivot.updateMatrixWorld(true);
+    spinPivot.attach(node);
 
     rigged.allSpinPivots.push(spinPivot);
     if (isFront && !lower.includes('backwheels')) {
@@ -83,6 +105,10 @@ export function rigCarWheels(carRoot) {
     } else {
       rigged.rearWheelLocalPositions.push(_center.clone());
     }
+  }
+
+  if (radiusCount > 0) {
+    rigged.wheelRadiusMeters = radiusSum / radiusCount;
   }
 
   return rigged;

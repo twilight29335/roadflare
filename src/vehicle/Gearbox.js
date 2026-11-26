@@ -8,7 +8,7 @@ const GEAR_RATIOS = [0, 3.45, 2.35, 1.72, 1.32, 1.05, 0.86]; // Index 1..6
 const IDLE_RPM = 1150;
 const REDLINE_RPM = 8200;
 const SHIFT_UP_RPM = 7650;
-const SHIFT_DOWN_RPM = 3250;
+const SHIFT_DOWN_RPM = 4550;
 
 export function createGearbox({ maxForwardSpeedMps = 62.0 } = {}) {
   let maxSpeed = Math.max(20, maxForwardSpeedMps);

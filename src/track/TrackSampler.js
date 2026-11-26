@@ -60,8 +60,9 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     const flatRight = new THREE.Vector3().crossVectors(flatTangent, _upWorld).normalize();
     const bankRad = sampleCpAttribute(u, (c) => c.bank ?? 0, 0);
 
-    // Apply banking rotation around the tangent axis
-    _quat.setFromAxisAngle(tangent, bankRad);
+    // Apply banking rotation around -tangent (driver's +Z roll axis) so bank < 0 banks right-side-down
+    // into right turns and bank > 0 banks left-side-down into left turns, matching roadSurfaceY & car roll!
+    _quat.setFromAxisAngle(tangent, -bankRad);
     const right = flatRight.clone().applyQuaternion(_quat).normalize();
     const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
 
@@ -130,6 +131,51 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     }
   }
 
+  // Derive smooth, zero-off-camber motorsport banking from wide-window curvature outside town & start grid!
+  const camberCurv = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let sum = 0;
+    let wSum = 0;
+    for (let k = -8; k <= 8; k++) {
+      const idx = isLoop ? (i + k + N) % N : THREE.MathUtils.clamp(i + k, 0, N - 1);
+      const w = 9 - Math.abs(k);
+      sum += smoothedCurv[idx] * w;
+      wSum += w;
+    }
+    camberCurv[i] = sum / wSum;
+  }
+
+  for (let i = 0; i < N; i++) {
+    const s = rawSamples[i];
+    let bank = 0;
+    if (s.zone !== 'town') {
+      // Fade banking to 0 near start/finish grid & town transitions for flat grid staging & urban plazas
+      const distFromStart = isLoop
+        ? Math.min(s.distanceMeters, totalLengthMeters - s.distanceMeters)
+        : Math.min(s.distanceMeters, totalLengthMeters - s.distanceMeters);
+      const gridFlatFade = THREE.MathUtils.clamp((distFromStart - 28) / 38, 0, 1);
+
+      let townFade = 1.0;
+      for (let k = -14; k <= 14; k++) {
+        const idx = isLoop ? (i + k + N) % N : THREE.MathUtils.clamp(i + k, 0, N - 1);
+        if (rawSamples[idx].zone === 'town') {
+          townFade = Math.min(townFade, Math.abs(k) / 14);
+        }
+      }
+
+      const naturalBank = THREE.MathUtils.clamp(camberCurv[i] * 4.8, -0.082, 0.082);
+      bank = naturalBank * gridFlatFade * townFade;
+      // Strictly prevent off-camber tilt if local curvature opposes wide-window tail
+      if (bank * s.curvature < 0) {
+        bank = 0;
+      }
+    }
+    s.bankRad = bank;
+    _quat.setFromAxisAngle(s.tangent, -bank);
+    s.right.copy(s.flatRight).applyQuaternion(_quat).normalize();
+    s.up.crossVectors(s.right, s.tangent).normalize();
+  }
+
   // Compute world AABB
   let minX = Infinity;
   let maxX = -Infinity;
@@ -165,7 +211,7 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     bucket.push(i);
   }
 
-  function getSampleAtDistance(distanceMeters) {
+  function getSampleAtDistanceInto(distanceMeters, out) {
     let d = distanceMeters;
     if (isLoop) {
       d = ((d % totalLengthMeters) + totalLengthMeters) % totalLengthMeters;
@@ -180,31 +226,37 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     const s0 = rawSamples[i0];
     const s1 = rawSamples[i1];
 
-    const pos = _tmpA.copy(s0.position).lerp(s1.position, frac).clone();
-    const tan = _tmpB.copy(s0.tangent).lerp(s1.tangent, frac).normalize().clone();
-    const flatTan = new THREE.Vector3(tan.x, 0, tan.z).normalize();
-    const right = s0.right.clone().lerp(s1.right, frac).normalize();
-    const flatRight = s0.flatRight.clone().lerp(s1.flatRight, frac).normalize();
-    const up = s0.up.clone().lerp(s1.up, frac).normalize();
+    out.position.copy(s0.position).lerp(s1.position, frac);
+    out.tangent.copy(s0.tangent).lerp(s1.tangent, frac).normalize();
+    out.flatTangent.set(out.tangent.x, 0, out.tangent.z);
+    if (out.flatTangent.lengthSq() < 1e-6) out.flatTangent.set(0, 0, -1);
+    else out.flatTangent.normalize();
+    out.right.copy(s0.right).lerp(s1.right, frac).normalize();
+    out.flatRight.copy(s0.flatRight).lerp(s1.flatRight, frac).normalize();
+    out.up.copy(s0.up).lerp(s1.up, frac).normalize();
 
-    return {
-      flatRight,
-      index: i0,
-      distanceMeters: d,
-      u,
-      position: pos,
-      tangent: tan,
-      flatTangent: flatTan,
-      right,
-      up,
-      bankRad: THREE.MathUtils.lerp(s0.bankRad, s1.bankRad, frac),
-      slopeRad: THREE.MathUtils.lerp(s0.slopeRad, s1.slopeRad, frac),
-      widthMeters: THREE.MathUtils.lerp(s0.widthMeters, s1.widthMeters, frac),
-      shoulderWidthMeters: s0.shoulderWidthMeters,
-      boundaryOffsetMeters: s0.boundaryOffsetMeters,
-      curvature: THREE.MathUtils.lerp(s0.curvature, s1.curvature, frac),
-      zone: frac < 0.5 ? s0.zone : s1.zone
-    };
+    out.index = i0;
+    out.distanceMeters = d;
+    out.u = u;
+    out.bankRad = THREE.MathUtils.lerp(s0.bankRad, s1.bankRad, frac);
+    out.slopeRad = THREE.MathUtils.lerp(s0.slopeRad, s1.slopeRad, frac);
+    out.widthMeters = THREE.MathUtils.lerp(s0.widthMeters, s1.widthMeters, frac);
+    out.shoulderWidthMeters = s0.shoulderWidthMeters;
+    out.boundaryOffsetMeters = s0.boundaryOffsetMeters;
+    out.curvature = THREE.MathUtils.lerp(s0.curvature, s1.curvature, frac);
+    out.zone = frac < 0.5 ? s0.zone : s1.zone;
+    return out;
+  }
+
+  function getSampleAtDistance(distanceMeters) {
+    return getSampleAtDistanceInto(distanceMeters, {
+      position: new THREE.Vector3(),
+      tangent: new THREE.Vector3(),
+      flatTangent: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      flatRight: new THREE.Vector3(),
+      up: new THREE.Vector3()
+    });
   }
 
   /**
@@ -416,8 +468,8 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
       });
     }
   } else {
-    // Point-to-point sprint: start at 28m, finish at totalLength - 45m
-    const startDist = 28;
+    // Point-to-point sprint: start at 56m (leaving ample paved staging run-up behind the 6-car grid!), finish at totalLength - 45m
+    const startDist = 56;
     const endDist = Math.max(startDist + 100, totalLengthMeters - 45);
     for (let i = 0; i < sectorCount; i++) {
       const frac = i / (sectorCount - 1);
@@ -437,6 +489,22 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     }
   }
 
+  let speedTrap = null;
+  if (trackDef.speedTrap) {
+    const trapDist = THREE.MathUtils.clamp(trackDef.speedTrap.u ?? 0.5, 0.05, 0.92) * totalLengthMeters;
+    const ts = getSampleAtDistance(trapDist);
+    speedTrap = {
+      distanceMeters: trapDist,
+      targetKmh: trackDef.speedTrap.targetKmh || 225,
+      label: trackDef.speedTrap.label || 'SPEED TRAP',
+      position: ts.position.clone(),
+      flatTangent: ts.flatTangent.clone(),
+      flatRight: ts.flatRight.clone(),
+      up: ts.up.clone(),
+      widthMeters: ts.widthMeters
+    };
+  }
+
   return {
     id: trackDef.id,
     name: trackDef.name,
@@ -444,12 +512,15 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     theme: trackDef.theme,
     isLoop,
     laps: isLoop ? trackDef.laps || 3 : 1,
+    targetTimesSec: trackDef.targetTimesSec || null,
+    speedTrap,
     spacingMeters,
     totalLengthMeters,
     samples: rawSamples,
     checkpoints,
     bounds: { minX, maxX, minY, maxY, minZ, maxZ },
     getSampleAtDistance,
+    getSampleAtDistanceInto,
     projectWorldPosition,
     queryNearestForTerrain
   };

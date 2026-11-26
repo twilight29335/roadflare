@@ -8,7 +8,7 @@ export const RENDER_PROFILE = Object.freeze({
   maxPixelRatio: 1.5,
   targetDrawCalls: 250,
   hardCapDrawCalls: 300,
-  shadowMapSize: 2048,
+  shadowMapSize: 1024,
   maxDeltaSeconds: 0.05,
   fixedStepSeconds: 1 / 60,
   maxSubStepsPerFrame: 4

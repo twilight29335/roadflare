@@ -1,7 +1,7 @@
 {
   "name": "horizon-racing-game",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "HORIZON — Daytime 3D Arcade Racing Game (Three.js + Vanilla JS ES Modules + Vite)",
   "scripts": {

@@ -33,16 +33,16 @@ export function createPostFX({ renderer, scene, camera, enabled = true }) {
 
   const bloomEffect = new BloomEffect({
     mipmapBlur: true,
-    luminanceThreshold: 0.94,
-    luminanceSmoothing: 0.28,
-    intensity: 0.45,
+    luminanceThreshold: 1.08,
+    luminanceSmoothing: 0.24,
+    intensity: 0.42,
     radius: 0.55
   });
 
   const vignetteEffect = new VignetteEffect({
     eskil: false,
-    offset: 0.34,
-    darkness: 0.32
+    offset: 0.36,
+    darkness: 0.28
   });
 
   const toneMappingEffect = new ToneMappingEffect({
@@ -73,7 +73,15 @@ export function createPostFX({ renderer, scene, camera, enabled = true }) {
     composer.setSize(width, height, false);
   }
 
+  let targetBoost = 0;
+  let currentBoost = 0;
+
   function render(deltaSec) {
+    const dt = Math.min(0.1, Math.max(0, deltaSec || 1 / 60));
+    currentBoost += (targetBoost - currentBoost) * (1 - Math.exp(-8.5 * dt));
+    bloomEffect.intensity = 0.42 + currentBoost * 0.34;
+    vignetteEffect.darkness = 0.28 + currentBoost * 0.17;
+
     renderer.info.reset();
     renderer.info.autoReset = false;
     if (isEnabled) {
@@ -84,9 +92,7 @@ export function createPostFX({ renderer, scene, camera, enabled = true }) {
   }
 
   function setNitroBoostVisual(boostRatio) {
-    // Subtly punch bloom & vignette when boosting
-    bloomEffect.intensity = 0.45 + boostRatio * 0.35;
-    vignetteEffect.darkness = 0.32 + boostRatio * 0.16;
+    targetBoost = THREE.MathUtils.clamp(boostRatio, 0, 1);
   }
 
   function dispose() {

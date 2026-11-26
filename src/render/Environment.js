@@ -2,69 +2,69 @@ import * as THREE from 'three';
 import { RENDER_PROFILE } from './Renderer.js';
 
 /**
- * Per-theme daytime atmosphere: Poly Haven Pure Sky HDRI + PMREM IBL,
- * aligned golden directional sun light, hemisphere bounce fill, and horizon-matched fog.
+ * Per-theme daytime atmosphere: Poly Haven 2K Pure Sky HDRI + PMREM IBL,
+ * aligned golden directional sun light, natural hemisphere bounce fill, and horizon-matched fog.
  */
 export const ENVIRONMENT_THEMES = Object.freeze({
   countryside: {
     hdriKey: 'countryside',
-    skyFallback: 0x8cc8f5,
-    fogColor: 0xcbe3f7,
-    fogNear: 140,
-    fogFar: 620,
-    sunColor: 0xfff3d6,
-    sunIntensity: 2.35,
-    sunOffset: new THREE.Vector3(65, 78, -55),
-    hemiSky: 0xbce0ff,
-    hemiGround: 0x5c7246,
-    hemiIntensity: 0.72,
-    envIntensity: 0.9,
-    exposure: 1.02
+    skyFallback: 0x76b6ec,
+    fogColor: 0xc5def3,
+    fogNear: 310,
+    fogFar: 1520,
+    sunColor: 0xfff2d2,
+    sunIntensity: 2.15,
+    sunOffset: new THREE.Vector3(78, 86, -62),
+    hemiSky: 0xbde1ff,
+    hemiGround: 0x567542,
+    hemiIntensity: 0.78,
+    envIntensity: 0.84,
+    exposure: 1.01
   },
   town: {
     hdriKey: 'town',
-    skyFallback: 0x99cef5,
-    fogColor: 0xd4e5f5,
-    fogNear: 130,
-    fogFar: 560,
-    sunColor: 0xfff5e4,
-    sunIntensity: 2.25,
-    sunOffset: new THREE.Vector3(-58, 72, -62),
-    hemiSky: 0xc8e4ff,
-    hemiGround: 0x6b6f7a,
-    hemiIntensity: 0.76,
-    envIntensity: 0.95,
-    exposure: 1.04
+    skyFallback: 0x7ec0f2,
+    fogColor: 0xc9e2f7,
+    fogNear: 295,
+    fogFar: 1460,
+    sunColor: 0xfff5e0,
+    sunIntensity: 2.08,
+    sunOffset: new THREE.Vector3(-68, 82, -66),
+    hemiSky: 0xc4e5ff,
+    hemiGround: 0x677280,
+    hemiIntensity: 0.78,
+    envIntensity: 0.85,
+    exposure: 1.01
   },
-  mountain: {
-    hdriKey: 'mountain',
-    skyFallback: 0x9ec8f0,
-    fogColor: 0xcfdff2,
-    fogNear: 150,
-    fogFar: 680,
-    sunColor: 0xffe8c2,
-    sunIntensity: 2.55,
-    sunOffset: new THREE.Vector3(75, 62, 48),
-    hemiSky: 0xbad9ff,
-    hemiGround: 0x52635a,
-    hemiIntensity: 0.68,
-    envIntensity: 0.88,
-    exposure: 1.05
+  desert: {
+    hdriKey: 'desert',
+    skyFallback: 0xdc986c,
+    fogColor: 0xe6ba96,
+    fogNear: 280,
+    fogFar: 1360,
+    sunColor: 0xffc782,
+    sunIntensity: 2.14,
+    sunOffset: new THREE.Vector3(114, 50, -56),
+    hemiSky: 0xffdcb8,
+    hemiGround: 0x9c5130,
+    hemiIntensity: 0.82,
+    envIntensity: 0.86,
+    exposure: 1.01
   },
   garage: {
-    hdriKey: 'town',
-    skyFallback: 0x1e293b,
-    fogColor: 0x162032,
-    fogNear: 28,
-    fogFar: 95,
-    sunColor: 0xfff6e5,
-    sunIntensity: 2.1,
-    sunOffset: new THREE.Vector3(12, 16, 14),
-    hemiSky: 0x93c5fd,
-    hemiGround: 0x334155,
-    hemiIntensity: 0.85,
-    envIntensity: 1.15,
-    exposure: 1.08
+    hdriKey: 'showroom',
+    skyFallback: 0x070b14,
+    fogColor: 0x070b14,
+    fogNear: 24,
+    fogFar: 64,
+    sunColor: 0xfff5e6,
+    sunIntensity: 1.28,
+    sunOffset: new THREE.Vector3(9, 16, 11),
+    hemiSky: 0x8bb8f8,
+    hemiGround: 0x0f172a,
+    hemiIntensity: 0.50,
+    envIntensity: 0.72,
+    exposure: 0.96
   }
 });
 
@@ -74,6 +74,7 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
 
   const envMapCache = new Map();
   let activeTheme = ENVIRONMENT_THEMES.countryside;
+  let activeThemeName = 'countryside';
 
   // Hemisphere Fill
   const hemiLight = new THREE.HemisphereLight(0xbce0ff, 0x5c7246, 0.72);
@@ -81,22 +82,22 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
   hemiLight.name = 'DaytimeHemisphereLight';
   scene.add(hemiLight);
 
-  // Single Directional Sun with tight shadow frustum tracking the player
-  const sunLight = new THREE.DirectionalLight(0xfff3d6, 2.35);
+  // Single Directional Sun with crisp shadow frustum tracking the player
+  const sunLight = new THREE.DirectionalLight(0xfff3d6, 2.2);
   sunLight.name = 'DaytimeSunLight';
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = RENDER_PROFILE.shadowMapSize;
   sunLight.shadow.mapSize.height = RENDER_PROFILE.shadowMapSize;
   sunLight.shadow.camera.near = 6;
-  sunLight.shadow.camera.far = 230;
+  sunLight.shadow.camera.far = 210;
 
-  const shadowRadius = 52;
+  const shadowRadius = 46;
   sunLight.shadow.camera.left = -shadowRadius;
   sunLight.shadow.camera.right = shadowRadius;
   sunLight.shadow.camera.top = shadowRadius;
   sunLight.shadow.camera.bottom = -shadowRadius;
-  sunLight.shadow.bias = -0.00035;
-  sunLight.shadow.normalBias = 0.028;
+  sunLight.shadow.bias = -0.00025;
+  sunLight.shadow.normalBias = 0.020;
 
   scene.add(sunLight);
   scene.add(sunLight.target);
@@ -110,24 +111,40 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
     return envMapCache.get(hdriKey);
   }
 
+  function applyHdriToScene(cached, themeName, cfg) {
+    scene.environment = cached.envMap;
+    scene.environmentIntensity = cfg.envIntensity;
+    if (themeName === 'garage') {
+      scene.background = new THREE.Color(cfg.skyFallback);
+      scene.backgroundBlurriness = 0;
+    } else {
+      scene.background = cached.rawTex;
+      scene.backgroundBlurriness = 0.004;
+      scene.backgroundIntensity = themeName === 'desert' ? 0.96 : 0.94;
+    }
+  }
+
   function applyTheme(themeName = 'countryside') {
     const cfg = ENVIRONMENT_THEMES[themeName] || ENVIRONMENT_THEMES.countryside;
     activeTheme = cfg;
+    activeThemeName = themeName;
 
     const cached = getOrBuildPmrem(cfg.hdriKey);
     if (cached) {
-      scene.environment = cached.envMap;
-      scene.environmentIntensity = cfg.envIntensity;
-      if (themeName === 'garage') {
-        scene.background = new THREE.Color(cfg.skyFallback);
-      } else {
-        scene.background = cached.rawTex;
-        scene.backgroundBlurriness = 0.015;
-        scene.backgroundIntensity = 0.96;
-      }
+      applyHdriToScene(cached, themeName, cfg);
     } else {
       scene.environment = null;
       scene.background = new THREE.Color(cfg.skyFallback);
+      if (assetManager?.loadHdri) {
+        assetManager
+          .loadHdri(cfg.hdriKey)
+          .then(() => {
+            if (activeThemeName !== themeName) return;
+            const loaded = getOrBuildPmrem(cfg.hdriKey);
+            if (loaded) applyHdriToScene(loaded, themeName, cfg);
+          })
+          .catch(() => {});
+      }
     }
 
     scene.fog = new THREE.Fog(cfg.fogColor, cfg.fogNear, cfg.fogFar);
@@ -144,7 +161,6 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
   }
 
   function updateShadowTarget(pos) {
-    // Snap shadow frustum to texel grid to prevent shimmering shadows while moving
     const snap = 0.5;
     const tx = Math.round(pos.x / snap) * snap;
     const ty = Math.round(pos.y / snap) * snap;

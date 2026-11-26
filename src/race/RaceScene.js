@@ -12,6 +12,7 @@ import { createArcadeVehicleController } from '../vehicle/ArcadeVehicleControlle
 import { AI_RIVAL_ROSTER } from './AiPersonalities.js';
 import { createAiRivalController } from './AiRivalController.js';
 import { createRaceSessionController } from './RaceSessionController.js';
+import { formatSpeedValue, getSpeedUnitLabel } from '../ui/HudController.js';
 
 /**
  * Encapsulates an entire playable 3D Race Event (Track, Spline-Carved Terrain,
@@ -24,6 +25,7 @@ export function createRaceScene({
   vfxManager,
   chaseCamera,
   audioEngine,
+  getSpeedUnit = () => 'kmh',
   onRaceFinished
 }) {
   const root = new THREE.Group();
@@ -32,14 +34,27 @@ export function createRaceScene({
   scene.add(root);
 
   let sampledTrack = null;
+  let terrainBundle = null;
   let trackMeshBundle = null;
   let backdropBundle = null;
   let populatorBundle = null;
   let playerCar = null;
   let playerController = null;
+  let ghostCar = null;
+  let ghostHoloMat = null;
+  let ghostLastDist = 0;
+  const _ghostSample = {
+    position: new THREE.Vector3(),
+    tangent: new THREE.Vector3(),
+    flatTangent: new THREE.Vector3(),
+    right: new THREE.Vector3(),
+    flatRight: new THREE.Vector3(),
+    up: new THREE.Vector3()
+  };
   let aiRivals = [];
   let raceSession = null;
   let activeTrackId = null;
+  let visualClock = 0;
 
   function unload() {
     while (root.children.length > 0) {
@@ -47,16 +62,31 @@ export function createRaceScene({
     }
     if (vfxManager) vfxManager.clearAll();
     sampledTrack = null;
+    terrainBundle = null;
     trackMeshBundle = null;
     backdropBundle = null;
     populatorBundle = null;
     playerCar = null;
     playerController = null;
+    ghostCar = null;
+    ghostHoloMat = null;
+    ghostLastDist = 0;
     aiRivals = [];
     raceSession = null;
+    activeTrackId = null;
+    visualClock = 0;
   }
 
-  function loadEvent({ trackId, carId, paintId, difficultyId = 'pro' }) {
+  function loadEvent({
+    trackId,
+    carId,
+    paintId,
+    difficultyId = 'pro',
+    mode = 'race',
+    referenceBestTimeSec = null,
+    referenceBestLapSec = null,
+    gridSlots = null
+  }) {
     unload();
 
     const trackDef = TRACK_DEFINITIONS[trackId] || TRACK_DEFINITIONS['greenvale-circuit'];
@@ -64,8 +94,8 @@ export function createRaceScene({
     sampledTrack = buildSampledTrack(trackDef, { spacingMeters: 2.0 });
 
     // 1. Spline-Carved Heightfield Terrain (guaranteed zero road clipping)
-    const terrain = buildCarvedTerrain(sampledTrack, trackDef, assetManager);
-    root.add(terrain.mesh);
+    terrainBundle = buildCarvedTerrain(sampledTrack, trackDef, assetManager);
+    root.add(terrainBundle.mesh);
 
     // 2. Textured PBR Road Ribbon, Curbs, Continuous Armco Barriers, Chevrons & Start Gantry
     trackMeshBundle = buildTrackMeshes(sampledTrack, assetManager);
@@ -79,13 +109,13 @@ export function createRaceScene({
     populatorBundle = populateTrackEnvironment({
       sampledTrack,
       trackDef,
-      terrain,
+      terrain: terrainBundle,
       assetManager
     });
     root.add(populatorBundle.group);
 
     // 5. Player Car + Physics Controller
-    const carSpec = CAR_CATALOG[carId] || CAR_CATALOG['apex-gt'];
+    const carSpec = CAR_CATALOG[carId] || CAR_CATALOG['apex-v12'];
     playerCar = buildCarEntity({
       carId: carSpec.id,
       paintId,
@@ -103,30 +133,39 @@ export function createRaceScene({
         if (chaseCamera) chaseCamera.addShake(ev.intensity * 0.55);
       }
     });
+    playerController.isPlayerVehicle = true;
 
-    // 6. Five Distinct Named AI Rivals (Full 6-Car Grid)
-    aiRivals = AI_RIVAL_ROSTER.map((profile) => {
-      const rSpec = CAR_CATALOG[profile.carId] || CAR_CATALOG['apex-gt'];
-      const rCar = buildCarEntity({
-        carId: rSpec.id,
-        overrideColorHex: profile.paintHex,
-        overrideModelKey: profile.modelKey,
-        assetManager
-      });
-      root.add(rCar.carPhysicsRoot);
+    // 6. Five Distinct Named AI Rivals (Full 6-Car Grid in Race Mode, or Solo in Time Attack)
+    aiRivals =
+      mode === 'time-attack'
+        ? []
+        : AI_RIVAL_ROSTER.map((profile) => {
+            const rSpec = CAR_CATALOG[profile.carId] || CAR_CATALOG['apex-v12'];
+            const rCar = buildCarEntity({
+              carId: rSpec.id,
+              overrideColorHex: profile.paintHex,
+              overrideModelKey: profile.modelKey,
+              assetManager,
+              isPlayer: false
+            });
+            root.add(rCar.carPhysicsRoot);
 
-      const rCtrl = createArcadeVehicleController({
-        carWrapper: rCar,
-        sampledTrack,
-        config: rSpec.physics
-      });
+            const rCtrl = createArcadeVehicleController({
+              carWrapper: rCar,
+              sampledTrack,
+              config: rSpec.physics,
+              onBarrierImpact: (ev) => {
+                if (vfxManager) vfxManager.spawnSparks(ev.x, ev.y, ev.z, ev.intensity);
+              }
+            });
+            rCtrl.isPlayerVehicle = false;
 
-      return createAiRivalController({
-        profile,
-        carWrapper: rCar,
-        vehicleController: rCtrl
-      });
-    });
+            return createAiRivalController({
+              profile,
+              carWrapper: rCar,
+              vehicleController: rCtrl
+            });
+          });
 
     // 7. Race Session Controller (Laps or Sprint, 6-Car Grid, Collisions)
     raceSession = createRaceSessionController({
@@ -134,14 +173,58 @@ export function createRaceScene({
       playerCar,
       playerController,
       aiRivals,
+      referenceBestTimeSec,
+      referenceBestLapSec,
       onCountdownTick: (n) => {
         if (audioEngine) audioEngine.playCountdown(n);
       },
-      onCheckpointPassed: () => {
-        if (audioEngine) audioEngine.playCheckpoint();
+      onCheckpointPassed: ({ isClean = false } = {}) => {
+        if (audioEngine) audioEngine.playCheckpoint(isClean);
       },
       onLapCompleted: () => {
-        if (audioEngine) audioEngine.playCheckpoint();
+        if (audioEngine) audioEngine.playCheckpoint(true);
+      },
+      onOvertake: ({ newRank, isClean, usedSlingshot, rivalName }) => {
+        if (audioEngine?.playOvertake) audioEngine.playOvertake(true);
+        if (raceSession) {
+          sessionOvertakeCallout(newRank, isClean, usedSlingshot, rivalName);
+        }
+      },
+      onNearMiss: ({ speedKmh }) => {
+        if (audioEngine?.playNearMiss) audioEngine.playNearMiss();
+        if (raceSession) {
+          sessionNearMissCallout(speedKmh);
+        }
+      },
+      onSpeedTrap: ({ speedKmh, targetKmh, beatTarget, label }) => {
+        if (audioEngine?.playSpeedTrap) audioEngine.playSpeedTrap(beatTarget);
+        if (raceSession) {
+          const u = getSpeedUnit();
+          const uLbl = getSpeedUnitLabel(u);
+          const spd = formatSpeedValue(speedKmh, u);
+          const tgt = formatSpeedValue(targetKmh, u);
+          raceSession.sessionState.calloutText = beatTarget
+            ? `📸 ${label}: ${spd} ${uLbl}! (TARGET ${tgt}) +6% N2O`
+            : `📸 ${label}: ${spd} ${uLbl} (TARGET ${tgt})`;
+          raceSession.sessionState.calloutTimer = 1.85;
+        }
+      },
+      onPerfectLaunch: () => {
+        if (audioEngine?.playSlingshotBurst) audioEngine.playSlingshotBurst();
+        if (chaseCamera) chaseCamera.addShake(0.24);
+        if (vfxManager && playerCar && playerController) {
+          const p = playerCar.carPhysicsRoot.position;
+          vfxManager.spawnShockwave(p.x, p.y, p.z, playerController.state.headingYawRad);
+        }
+      },
+      onOverRevLaunch: () => {
+        if (audioEngine?.playImpact) audioEngine.playImpact(0.28);
+        if (chaseCamera) chaseCamera.addShake(0.22);
+        if (vfxManager && playerCar) {
+          const p = playerCar.carPhysicsRoot.position;
+          vfxManager.spawnSmoke(p.x - 0.65, p.y + 0.1, p.z + 1.4, 0, 0, 0xe2e8f0);
+          vfxManager.spawnSmoke(p.x + 0.65, p.y + 0.1, p.z + 1.4, 0, 0, 0xe2e8f0);
+        }
       },
       onCollision: (ev) => {
         if (vfxManager) vfxManager.spawnSparks(ev.x, ev.y, ev.z, ev.intensity);
@@ -152,13 +235,85 @@ export function createRaceScene({
       },
       onRaceFinished: (summary) => {
         if (audioEngine) audioEngine.playFinishFanfare(summary.isPodium);
+        if (summary.isPodium && vfxManager?.spawnCelebrationBurst && playerCar) {
+          const p = playerCar.carPhysicsRoot.position;
+          vfxManager.spawnCelebrationBurst(p.x, p.y, p.z);
+        }
         if (onRaceFinished) onRaceFinished(summary);
       }
     });
 
-    raceSession.resetRace({ difficulty: difficultyId });
+    function sessionOvertakeCallout(newRank, isClean = false, usedSlingshot = false, rivalName = '') {
+      if (!raceSession) return;
+      const targetTag = rivalName ? ` ${rivalName.toUpperCase()}` : '';
+      raceSession.sessionState.calloutText = usedSlingshot
+        ? `⚡ SLINGSHOT PASS${targetTag ? ` ON${targetTag}` : ''}! P${newRank}  +13% N2O`
+        : isClean
+          ? `▲ CLEAN PASS${targetTag ? ` ON${targetTag}` : ''}! P${newRank}  +8% N2O`
+          : `▲ PASSED${targetTag || ' RIVAL'} · P${newRank}`;
+      raceSession.sessionState.calloutTimer = 1.65;
+    }
+
+    function sessionNearMissCallout(speedKmh = 0) {
+      if (!raceSession) return;
+      const u = getSpeedUnit();
+      raceSession.sessionState.calloutText = `⚡ CLOSE PASS! ${formatSpeedValue(speedKmh, u)} ${getSpeedUnitLabel(u)}  +5% N2O`;
+      raceSession.sessionState.calloutTimer = 1.45;
+    }
+
+    raceSession.resetRace({ difficulty: difficultyId, gridSlots });
     chaseCamera.setTarget(playerCar, playerController);
     trackMeshBundle.updateCheckpointVisuals(raceSession.getNextCheckpointIndex());
+
+    // 8. Time Attack 3D Gold-Pace Ghost Hologram Car
+    if (mode === 'time-attack' && sampledTrack.targetTimesSec?.gold) {
+      ghostCar = buildCarEntity({
+        carId: carSpec.id,
+        overrideColorHex: 0xfde047,
+        assetManager,
+        isPlayer: false
+      });
+      ghostHoloMat = new THREE.MeshStandardMaterial({
+        name: 'GoldPaceGhostHologram',
+        color: 0xfde047,
+        emissive: 0x00e5ff,
+        emissiveIntensity: 0.72,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.25,
+        metalness: 0.35,
+        depthWrite: false
+      });
+      ghostCar.carPhysicsRoot.traverse((ch) => {
+        if (!ch.isMesh) return;
+        ch.castShadow = false;
+        ch.receiveShadow = false;
+        const name = (ch.name || '').toLowerCase();
+        if (name === '' && ch.parent === ghostCar.carPhysicsRoot) {
+          ch.visible = false; // Hide ground light/shadow quads on ghost
+          return;
+        }
+        if (ch.material) {
+          if (Array.isArray(ch.material)) ch.material.forEach((m) => m?.dispose?.());
+          else ch.material.dispose?.();
+        }
+        ch.material = ghostHoloMat;
+      });
+      const startGhostDist = sampledTrack.isLoop ? 0 : sampledTrack.checkpoints[0].distanceMeters;
+      ghostLastDist = startGhostDist;
+      sampledTrack.getSampleAtDistanceInto(startGhostDist, _ghostSample);
+      const gyaw = Math.atan2(-_ghostSample.flatTangent.x, -_ghostSample.flatTangent.z);
+      ghostCar.setPose(
+        _ghostSample.position.x,
+        _ghostSample.position.y + 0.04,
+        _ghostSample.position.z,
+        gyaw,
+        _ghostSample.slopeRad,
+        _ghostSample.bankRad
+      );
+      root.add(ghostCar.carPhysicsRoot);
+    }
+
     root.visible = true;
 
     return {
@@ -169,22 +324,89 @@ export function createRaceScene({
     };
   }
 
-  function updateFixed(dt, playerInput) {
+  function updateFixed(dt, playerInput, opts = {}) {
     if (!raceSession) return;
-    raceSession.updateFixed(dt, playerInput);
+    if (raceSession.sessionState.calloutTimer > 0) {
+      raceSession.sessionState.calloutTimer = Math.max(0, raceSession.sessionState.calloutTimer - dt);
+    }
+    raceSession.updateFixed(dt, playerInput, opts);
+
+    if (playerController) {
+      const pst = playerController.state;
+      if (pst.justChargedDriftTier > 0) {
+        audioEngine?.playDriftTierReady?.(pst.justChargedDriftTier);
+      }
+      if (pst.justTriggeredDriftPop > 0) {
+        audioEngine?.playDriftReleasePop?.(pst.justTriggeredDriftPop);
+        chaseCamera?.addShake?.(pst.justTriggeredDriftPop >= 2 ? 0.22 : 0.12);
+      }
+      if (pst.justTriggeredSlingshot) {
+        audioEngine?.playSlingshotBurst?.();
+        chaseCamera?.addShake?.(0.18);
+        if (vfxManager && playerCar) {
+          const p = playerCar.carPhysicsRoot.position;
+          vfxManager.spawnShockwave(p.x, p.y, p.z, pst.headingYawRad);
+        }
+        if (raceSession.sessionState.calloutTimer <= 0.1) {
+          raceSession.sessionState.calloutText = '⚡ SLIPSTREAM SLINGSHOT! +5% N2O';
+          raceSession.sessionState.calloutTimer = 1.45;
+        }
+      }
+      if (pst.justLandedCrest > 0) {
+        audioEngine?.playSuspensionThump?.(pst.justLandedCrest);
+        chaseCamera?.addShake?.(pst.justLandedCrest * 0.14);
+      }
+    }
 
     if (trackMeshBundle) {
-      trackMeshBundle.updateCheckpointVisuals(raceSession.getNextCheckpointIndex());
+      const nextCpIdx = raceSession.getNextCheckpointIndex();
+      trackMeshBundle.updateCheckpointVisuals(nextCpIdx, visualClock);
+      if (trackMeshBundle.updateStartGantryLights) {
+        const sst = raceSession.sessionState;
+        trackMeshBundle.updateStartGantryLights(sst.raceState, sst.countdownSeconds, sst.goBannerTimer, nextCpIdx);
+      }
     }
-    if (vfxManager && playerController) {
-      vfxManager.emitForVehicle(playerController, dt);
+    if (ghostCar && ghostHoloMat && sampledTrack && raceSession) {
+      const sst = raceSession.sessionState;
+      const gDist = sst.goldGhostDistanceMeters || 0;
+      sampledTrack.getSampleAtDistanceInto(gDist, _ghostSample);
+      const gyaw = Math.atan2(-_ghostSample.flatTangent.x, -_ghostSample.flatTangent.z);
+      ghostCar.setPose(
+        _ghostSample.position.x,
+        _ghostSample.position.y + 0.04,
+        _ghostSample.position.z,
+        gyaw,
+        _ghostSample.slopeRad,
+        _ghostSample.bankRad
+      );
+      let stepDist = gDist - ghostLastDist;
+      if (sampledTrack.isLoop && stepDist < -sampledTrack.totalLengthMeters * 0.5) {
+        stepDist += sampledTrack.totalLengthMeters;
+      }
+      ghostLastDist = gDist;
+      const gSpeed = sst.raceState === 'RACING' ? Math.max(0, stepDist / Math.max(0.001, dt)) : 0;
+      ghostCar.applyVisualFeedback({ forwardSpeedMps: gSpeed, dt, brakeIntensity: 0, nitroIntensity: 0 });
+      if (playerCar) {
+        const dSq = ghostCar.carPhysicsRoot.position.distanceToSquared(playerCar.carPhysicsRoot.position);
+        const fade = Math.max(0, Math.min(1, (Math.sqrt(dSq) - 2.0) / 3.0));
+        ghostHoloMat.opacity = 0.34 * fade;
+        ghostCar.carPhysicsRoot.visible = fade > 0.04;
+      }
+    }
+    if (vfxManager) {
+      if (playerController) vfxManager.emitForVehicle(playerController, dt);
+      for (let i = 0; i < aiRivals.length; i++) {
+        vfxManager.emitForVehicle(aiRivals[i].vehicleController, dt);
+      }
     }
   }
 
   function updateVisuals(dt, camera) {
+    visualClock += dt;
+    if (terrainBundle?.update) terrainBundle.update(dt);
     if (backdropBundle) backdropBundle.update(dt);
-    if (populatorBundle) populatorBundle.update(dt);
-    if (vfxManager) vfxManager.update(dt, camera);
+    if (populatorBundle) populatorBundle.update(dt, camera);
+    if (vfxManager) vfxManager.update(dt, camera, playerController?.state?.zone);
   }
 
   return {
