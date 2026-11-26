@@ -1,5 +1,6 @@
 import { getMinimapLayout } from '../track/TrackSampler.js';
 import { formatKeyCode } from '../core/InputManager.js';
+import { ICO } from './icons.js';
 
 export const KM_TO_MILES = 0.621371;
 
@@ -298,7 +299,7 @@ export function createHudController({
       return {
         dev,
         gas: 'GAS',
-        steer: '◄ ►',
+        steer: 'L / R',
         drift: 'DRIFT',
         nitro: 'N2O',
         cam: 'CAM',
@@ -340,12 +341,12 @@ export function createHudController({
     if (elCamLabel) elCamLabel.innerHTML = `<b>${t.cam}</b> ${camName}`;
     if (elResetLabel) elResetLabel.innerHTML = `<b>${t.reset}</b> RESET`;
     if (elPauseLabel) elPauseLabel.innerHTML = `<b>${t.pause}</b> PAUSE`;
-    if (elBtnTouchCam) elBtnTouchCam.textContent = `📷 ${camName}`;
+    if (elBtnTouchCam) elBtnTouchCam.innerHTML = `${ICO.camera} <span>${camName}</span>`;
     if (elWrongWay) {
-      elWrongWay.textContent =
+      elWrongWay.innerHTML =
         t.dev === 'touch'
-          ? '↺ WRONG WAY — TURN AROUND OR TAP RESET'
-          : `↺ WRONG WAY — TURN AROUND OR PRESS ${t.reset}`;
+          ? `${ICO.refresh} WRONG WAY — TURN AROUND OR TAP RESET`
+          : `${ICO.refresh} WRONG WAY — TURN AROUND OR PRESS ${t.reset}`;
     }
   }
 
@@ -401,12 +402,12 @@ export function createHudController({
     const t = sampledTrack.targetTimesSec || {};
     const trap = sampledTrack.speedTrap;
     const rows = [];
-    if (t.gold) rows.push(`<div class="ta-target-row gold"><span>★ GOLD</span><b>${formatRaceTime(t.gold)}</b></div>`);
-    if (t.silver) rows.push(`<div class="ta-target-row silver"><span>◆ SILVER</span><b>${formatRaceTime(t.silver)}</b></div>`);
-    if (t.bronze) rows.push(`<div class="ta-target-row bronze"><span>● BRONZE</span><b>${formatRaceTime(t.bronze)}</b></div>`);
+    if (t.gold) rows.push(`<div class="ta-target-row gold"><span>${ICO.star} GOLD</span><b>${formatRaceTime(t.gold)}</b></div>`);
+    if (t.silver) rows.push(`<div class="ta-target-row silver"><span>${ICO.diamond} SILVER</span><b>${formatRaceTime(t.silver)}</b></div>`);
+    if (t.bronze) rows.push(`<div class="ta-target-row bronze"><span>${ICO.disc} BRONZE</span><b>${formatRaceTime(t.bronze)}</b></div>`);
     if (trap) {
       rows.push(
-        `<div class="ta-target-row trap"><span>📸 TRAP</span><b>${formatSpeedValue(trap.targetKmh, speedUnit)} ${getSpeedUnitLabel(speedUnit)}</b></div>`
+        `<div class="ta-target-row trap"><span>${ICO.radar} TRAP</span><b>${formatSpeedValue(trap.targetKmh, speedUnit)} ${getSpeedUnitLabel(speedUnit)}</b></div>`
       );
     }
     elTaTargetsList.innerHTML = rows.join('');
@@ -639,7 +640,7 @@ export function createHudController({
       }
     }
 
-    // Colorblind-safe directional arrow symbols on splits (▲ ahead / ▼ behind)
+    // Colorblind-safe directional arrow symbols on splits (chevronUp ahead / chevronDown behind)
     if (elSplitPill) {
       if (sst.lastSplitTimer > 0 && typeof sst.lastSplitDeltaSec === 'number') {
         const d = sst.lastSplitDeltaSec;
@@ -647,7 +648,7 @@ export function createHudController({
         elSplitPill.classList.remove('hidden');
         elSplitPill.classList.toggle('ahead', ahead);
         elSplitPill.classList.toggle('behind', !ahead);
-        elSplitPill.textContent = `${ahead ? '▲ -' : '▼ +'}${Math.abs(d).toFixed(2)}s`;
+        elSplitPill.innerHTML = `${ahead ? `${ICO.chevronUp} -` : `${ICO.chevronDown} +`}${Math.abs(d).toFixed(2)}s`;
       } else {
         elSplitPill.classList.add('hidden');
       }
@@ -834,15 +835,15 @@ export function createHudController({
         if (elLaunchNeedle) {
           elLaunchNeedle.style.left = `${(rpmNorm * 100).toFixed(1)}%`;
         }
-        elLaunchHint.textContent = inZone
-          ? '⚡ LAUNCH ZONE LOCKED — HOLD!'
+        elLaunchHint.innerHTML = inZone
+          ? `${ICO.bolt} LAUNCH ZONE LOCKED — HOLD!`
           : overRev
-            ? '⚠ OVER-REV — FEATHER THROTTLE INTO GREEN'
+            ? `${ICO.alert} OVER-REV — FEATHER THROTTLE INTO GREEN`
             : tokens.dev === 'touch'
               ? 'FEATHER GAS INTO GREEN LAUNCH ZONE'
               : tokens.dev === 'gamepad'
                 ? 'FEATHER RT / A INTO GREEN LAUNCH ZONE'
-                : `HOLD / FEATHER ${tokens.gas} OR ↑ IN GREEN ZONE`;
+                : `HOLD / FEATHER ${tokens.gas} OR UP IN GREEN ZONE`;
       } else {
         elLaunchMeter.classList.add('hidden');
       }
@@ -853,7 +854,7 @@ export function createHudController({
         elControlsTip.classList.remove('hidden');
         elControlsTip.textContent =
           tokens.dev === 'touch'
-            ? '◄ ► STEER  ·  DRIFT CORNERS FOR N2O  ·  TAP N2O TO BOOST'
+            ? 'L / R STEER  ·  DRIFT CORNERS FOR N2O  ·  TAP N2O TO BOOST'
             : `${tokens.steer} STEER  ·  ${tokens.drift} DRIFT  ·  ${tokens.nitro} NITRO  ·  ${tokens.cam} CAMERA  ·  ${tokens.reset} RESET`;
       } else {
         elControlsTip.classList.add('hidden');
@@ -873,7 +874,7 @@ export function createHudController({
       } else if (typeof sst.goldPaceDeltaSec === 'number') {
         const d = sst.goldPaceDeltaSec;
         const ahead = d <= 0;
-        elTaPaceDelta.textContent = `${ahead ? '▲ -' : '▼ +'}${Math.abs(d).toFixed(2)}s VS GOLD`;
+        elTaPaceDelta.innerHTML = `${ahead ? `${ICO.chevronUp} -` : `${ICO.chevronDown} +`}${Math.abs(d).toFixed(2)}s VS GOLD`;
         elTaPaceDelta.className = `ta-pace-delta ${ahead ? 'ahead' : 'behind'}`;
       }
     } else if (elStandingsRows && raceSession.getLiveStandings && standingsRowEls.length > 0) {
@@ -914,20 +915,31 @@ export function createHudController({
         callout = sst.calloutText;
       } else if (sst.raceState === 'RACING' && sst.toastTimer <= 0) {
         if (pst.slingshotReady) {
-          callout = '⚡ SLINGSHOT CHARGED — PULL OUT TO SURGE!';
+          callout = 'SLINGSHOT CHARGED — PULL OUT TO SURGE!';
         } else if (pst.isDrafting) {
           const pct = Math.round((pst.draftCharge || 0) * 100);
           const draftTarget = sst.draftingRivalName ? ` ${sst.draftingRivalName.toUpperCase()}` : ' TOW';
-          callout = `⚡ SLIPSTREAM${draftTarget} (${pct}%)  +SPEED & N2O`;
+          callout = `SLIPSTREAM${draftTarget} (${pct}%)  +SPEED & N2O`;
         } else if (pst.isDrifting && pst.driftChargeTier >= 2) {
-          callout = '⚡ SUPER DRIFT CHARGED — RELEASE FOR +10% N2O!';
+          callout = 'SUPER DRIFT CHARGED — RELEASE FOR +10% N2O!';
         } else if (pst.isDrifting && pst.driftChargeTier === 1) {
-          callout = '🔥 DRIFT BOOST READY — HOLD OR RELEASE!';
+          callout = 'DRIFT BOOST READY — HOLD OR RELEASE!';
         }
       }
       if (callout) {
+        let calloutIcon = ICO.chevronUp;
+        if (callout.startsWith('TRAP')) calloutIcon = ICO.radar;
+        else if (callout.startsWith('DRIFT BOOST')) calloutIcon = ICO.flame;
+        else if (
+          callout.startsWith('SLINGSHOT') ||
+          callout.startsWith('SLIPSTREAM') ||
+          callout.startsWith('CLOSE PASS') ||
+          callout.startsWith('SUPER DRIFT')
+        ) {
+          calloutIcon = ICO.bolt;
+        }
         elCalloutPill.classList.remove('hidden');
-        elCalloutPill.textContent = callout;
+        elCalloutPill.innerHTML = `${calloutIcon} ${callout}`;
       } else {
         elCalloutPill.classList.add('hidden');
       }
@@ -977,9 +989,9 @@ export function createHudController({
         const isHairpin = pst.upcomingTurnSeverity >= 2;
         elCornerCue.classList.toggle('hairpin', isHairpin);
         if (pst.upcomingTurnDir < 0) {
-          elCornerCue.textContent = isHairpin ? '↰ HAIRPIN LEFT — BRAKE' : '↰ SHARP LEFT';
+          elCornerCue.innerHTML = isHairpin ? `${ICO.turnLeft} HAIRPIN LEFT — BRAKE` : `${ICO.turnLeft} SHARP LEFT`;
         } else {
-          elCornerCue.textContent = isHairpin ? '↱ HAIRPIN RIGHT — BRAKE' : '↱ SHARP RIGHT';
+          elCornerCue.innerHTML = isHairpin ? `${ICO.turnRight} HAIRPIN RIGHT — BRAKE` : `${ICO.turnRight} SHARP RIGHT`;
         }
       }
     }
@@ -991,8 +1003,8 @@ export function createHudController({
         if (!hasUsedDriftInSession && pst.upcomingTurnDir !== 0 && !pst.isDrifting) {
           coachText =
             tokens.dev === 'touch'
-              ? '💡 HOLD DRIFT WHILE TURNING TO CHARGE EXIT BOOST'
-              : `💡 HOLD ${tokens.drift} WHILE TURNING TO DRIFT & CHARGE N2O`;
+              ? 'HOLD DRIFT WHILE TURNING TO CHARGE EXIT BOOST'
+              : `HOLD ${tokens.drift} WHILE TURNING TO DRIFT & CHARGE N2O`;
         } else if (
           !hasUsedNitroInSession &&
           pst.nitroAmount >= 95 &&
@@ -1004,13 +1016,13 @@ export function createHudController({
           nitroHintTimerSec += dt;
           coachText =
             tokens.dev === 'touch'
-              ? '💡 N2O FULL — HOLD N2O ON STRAIGHTS FOR TOP SPEED!'
-              : `💡 N2O FULL — HOLD ${tokens.nitro} ON STRAIGHTS TO BOOST!`;
+              ? 'N2O FULL — HOLD N2O ON STRAIGHTS FOR TOP SPEED!'
+              : `N2O FULL — HOLD ${tokens.nitro} ON STRAIGHTS TO BOOST!`;
         }
       }
       elCoachingPill.classList.toggle('hidden', !coachText);
       if (coachText) {
-        elCoachingPill.textContent = coachText;
+        elCoachingPill.innerHTML = `${ICO.bulb} ${coachText}`;
       }
     }
 

@@ -29,7 +29,8 @@
 
       <!-- Quick Audio Toggle Pill (Showroom & Menus) -->
       <button type="button" class="global-mute-pill hidden" id="btn-global-mute" title="Toggle Audio (M)" aria-label="Toggle Audio Mute">
-        <span id="global-mute-label">🔊 AUDIO ON</span>
+        <span id="global-mute-icon"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></span>
+        <span id="global-mute-label">AUDIO ON</span>
         <kbd>M</kbd>
       </button>
 
@@ -52,7 +53,7 @@
           <p class="loading-error-msg" id="loading-error-msg">
             Please ensure hardware acceleration / WebGL is enabled in your browser and reload the page.
           </p>
-          <button type="button" class="race-btn primary compact" id="btn-loading-retry"><span>↻ Reload Game</span></button>
+          <button type="button" class="race-btn primary compact" id="btn-loading-retry"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Reload Game</span></button>
         </div>
       </div>
 
@@ -84,14 +85,14 @@
                 <svg class="btn-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
                 Events &amp; Horizon Cup
               </span>
-              <span class="btn-arrow">⚑</span>
+              <span class="btn-arrow">→</span>
             </button>
             <button type="button" class="race-btn" id="btn-menu-garage">
               <span class="btn-label">
                 <svg class="btn-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 17h14v-5l-2-5H7L5 12v5z"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg>
                 Garage &amp; Paint
               </span>
-              <span class="btn-arrow">◈</span>
+              <span class="btn-arrow">→</span>
             </button>
             <button type="button" class="race-btn" id="btn-menu-how-to-play">
               <span class="btn-label">
@@ -99,21 +100,21 @@
                 How to Play
                 <span class="btn-badge-new" id="menu-howto-badge">GUIDE</span>
               </span>
-              <span class="btn-arrow">?</span>
+              <span class="btn-arrow">→</span>
             </button>
             <button type="button" class="race-btn" id="btn-menu-settings">
               <span class="btn-label">
                 <svg class="btn-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                 Settings &amp; Controls
               </span>
-              <span class="btn-arrow">⚙</span>
+              <span class="btn-arrow">→</span>
             </button>
             <button type="button" class="race-btn" id="btn-menu-credits">
               <span class="btn-label">
                 <svg class="btn-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                 Credits &amp; Licenses
               </span>
-              <span class="btn-arrow">★</span>
+              <span class="btn-arrow">→</span>
             </button>
           </nav>
 
@@ -136,7 +137,7 @@
             <div class="career-pill-row" id="menu-career-stats">0 Wins · 0/3 Gold</div>
           </div>
         </aside>
-        <div class="drag-hint" id="menu-drag-hint"><span>⟳</span> Drag to orbit · <kbd>Space</kbd> Rev · <kbd>↑↓</kbd> Navigate</div>
+        <div class="drag-hint" id="menu-drag-hint"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span> Drag to orbit · <kbd>Space</kbd> Rev · <kbd>↑↓</kbd> Navigate</div>
       </div>
 
       <!-- GARAGE SCREEN (Live 3D Pavilion + Car & Clearcoat Paint Selector + Camera Angles) -->
@@ -195,7 +196,7 @@
         </aside>
 
         <div class="garage-cam-bar" id="garage-cam-bar">
-          <button type="button" class="cam-preset-btn rev-btn" id="btn-garage-rev" title="Rev Engine (Space)">🔊 Rev Engine</button>
+          <button type="button" class="cam-preset-btn rev-btn" id="btn-garage-rev" title="Rev Engine (Space)"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> Rev Engine</button>
           <span class="cam-bar-label">Camera</span>
           <button type="button" class="cam-preset-btn active" data-cam-preset="orbit">Auto Orbit</button>
           <button type="button" class="cam-preset-btn" data-cam-preset="front">Front ¾</button>
@@ -235,16 +236,16 @@
 
             <div class="action-bar spread">
               <div class="equipped-bar-box">
-                <button type="button" class="race-btn compact" id="btn-track-garage"><span>⇄ Change Car</span></button>
+                <button type="button" class="race-btn compact" id="btn-track-garage"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg> Change Car</span></button>
                 <span class="paint-dot-badge" id="track-equipped-paint-dot"></span>
                 <div class="track-equipped-summary" id="track-equipped-summary">Apex V12 · Corsa Red</div>
               </div>
               <div class="action-bar-group">
                 <button type="button" class="race-btn compact time-attack-btn" id="btn-track-timeattack" title="Solo Hotlap vs 3D Gold-Pace Ghost &amp; Speed Trap">
-                  <span>⏱ Time Attack</span>
+                  <span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="9" y1="2" x2="15" y2="2"/></svg> Time Attack</span>
                 </button>
                 <button type="button" class="race-btn compact cup-btn" id="btn-track-cup" title="3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 FP Cup Bonus">
-                  <span>★ 3-Event Horizon Cup</span>
+                  <span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> 3-Event Horizon Cup</span>
                 </button>
                 <button type="button" class="race-btn primary compact" id="btn-track-start"><span>Start Single Event →</span></button>
               </div>
@@ -262,7 +263,7 @@
                 <div class="panel-kicker">AUDIO, DISPLAY, ACCESSIBILITY &amp; INPUT</div>
                 <h2 class="screen-title" id="title-settings">Settings &amp; Controls</h2>
               </div>
-              <button type="button" class="race-btn compact" id="btn-settings-top-close"><span>✕ Close <kbd>Esc</kbd></span></button>
+              <button type="button" class="race-btn compact" id="btn-settings-top-close"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Close <kbd>Esc</kbd></span></button>
             </div>
 
             <div class="modal-body">
@@ -341,7 +342,7 @@
                 <span class="settings-section-label" style="margin:0;">KEYBOARD BINDINGS (CLICK TO REBIND)</span>
                 <div class="keybind-header-right">
                   <span class="rebind-status-msg" id="rebind-status-msg">Arrow keys also steer/drive · P/Esc Pause · M Mute</span>
-                  <button type="button" class="text-link-btn" id="btn-reset-keys">↺ Default Keys</button>
+                  <button type="button" class="text-link-btn" id="btn-reset-keys"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg> Default Keys</button>
                 </div>
               </div>
               <div class="keybind-grid" id="keybind-grid"></div>
@@ -354,15 +355,15 @@
             <div class="action-bar spread">
               <div class="action-bar-group">
                 <button type="button" class="race-btn compact" id="btn-settings-defaults" title="Restore default audio, display, and key settings without losing race progress">
-                  <span>↺ Default Settings</span>
+                  <span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg> Default Settings</span>
                 </button>
                 <button type="button" class="race-btn compact danger-btn" id="btn-settings-reset" title="Clear in-session medals, records, and Festival Points">
                   <span>Reset Session</span>
                 </button>
               </div>
               <div class="action-bar-group">
-                <span class="autosave-pill">✓ Saved Automatically</span>
-                <button type="button" class="race-btn primary compact" id="btn-settings-close"><span>✓ Done</span></button>
+                <span class="autosave-pill"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Saved Automatically</span>
+                <button type="button" class="race-btn primary compact" id="btn-settings-close"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Done</span></button>
               </div>
             </div>
           </div>
@@ -378,16 +379,16 @@
                 <div class="panel-kicker">RACE SUSPENDED</div>
                 <h2 class="screen-title" id="title-paused">Paused</h2>
               </div>
-              <button type="button" class="race-btn compact" id="btn-pause-top-resume"><span>▶ Resume <kbd>Esc</kbd></span></button>
+              <button type="button" class="race-btn compact" id="btn-pause-top-resume"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg> Resume <kbd>Esc</kbd></span></button>
             </div>
             <div class="pause-telemetry-strip" id="pause-telemetry-strip">Greenvale Circuit · Lap 1/3 · P4/6</div>
             <div class="menu-nav" style="margin-top:14px;">
-              <button type="button" class="race-btn primary" id="btn-pause-resume"><span>Resume Race</span><span>▶</span></button>
-              <button type="button" class="race-btn" id="btn-pause-reset-cp"><span id="pause-reset-label">Reset to Track (R)</span><span>↺</span></button>
-              <button type="button" class="race-btn" id="btn-pause-restart"><span>Restart Event</span><span>↻</span></button>
-              <button type="button" class="race-btn" id="btn-pause-how-to-play"><span>How to Play</span><span>?</span></button>
-              <button type="button" class="race-btn" id="btn-pause-settings"><span>Settings &amp; Controls</span><span>⚙</span></button>
-              <button type="button" class="race-btn danger-btn" id="btn-pause-menu"><span>Quit to Menu</span><span>✕</span></button>
+              <button type="button" class="race-btn primary" id="btn-pause-resume"><span>Resume Race</span><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg></span></button>
+              <button type="button" class="race-btn" id="btn-pause-reset-cp"><span id="pause-reset-label">Reset to Track (R)</span><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></span></button>
+              <button type="button" class="race-btn" id="btn-pause-restart"><span>Restart Event</span><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span></button>
+              <button type="button" class="race-btn" id="btn-pause-how-to-play"><span>How to Play</span><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span></button>
+              <button type="button" class="race-btn" id="btn-pause-settings"><span>Settings &amp; Controls</span><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span></button>
+              <button type="button" class="race-btn danger-btn" id="btn-pause-menu"><span>Quit to Menu</span><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
             </div>
           </div>
         </div>
@@ -441,7 +442,7 @@
                 <button type="button" class="race-btn compact" id="btn-results-tracks"><span>Events <kbd>Esc</kbd></span></button>
               </div>
               <div class="action-bar-group">
-                <button type="button" class="race-btn compact" id="btn-results-retry"><span>↻ Race Again <kbd>R</kbd></span></button>
+                <button type="button" class="race-btn compact" id="btn-results-retry"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> Race Again <kbd>R</kbd></span></button>
                 <button type="button" class="race-btn primary compact hidden" id="btn-results-next"><span>Next Event → <kbd>Enter</kbd></span></button>
               </div>
             </div>
@@ -458,18 +459,18 @@
                 <div class="panel-kicker">FIRST-TIME DRIVER BRIEFING</div>
                 <h2 class="screen-title" id="title-howto">How to Play</h2>
               </div>
-              <button type="button" class="race-btn compact" id="btn-howto-top-close"><span>✕ Close <kbd>Esc</kbd></span></button>
+              <button type="button" class="race-btn compact" id="btn-howto-top-close"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Close <kbd>Esc</kbd></span></button>
             </div>
 
             <div class="modal-body">
               <div class="howto-section">
                 <div class="howto-card">
-                  <div class="howto-title">🏁 Race Modes &amp; Objective</div>
+                  <div class="howto-title"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> Race Modes &amp; Objective</div>
                   <p>Compete against a 6-car rival grid across <strong>Circuit Laps</strong> (Greenvale, Redrock Canyon) and a <strong>Point-to-Point Sprint</strong> (Harbor Town). Win <strong>Single Events</strong>, chase solo ghosts in <strong>Time Attack</strong>, or conquer the 3-Round <strong>Horizon Cup</strong>. All 8 cars are unlocked from the start in <strong>Garage &amp; Paint</strong>.</p>
                 </div>
 
                 <div class="howto-card">
-                  <div class="howto-title">⚡ Winning Techniques</div>
+                  <div class="howto-title"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Winning Techniques</div>
                   <ul class="howto-list">
                     <li><strong>Perfect Launch:</strong> Feather Gas during <code>3-2-1</code> so the RPM needle stays inside the green launch zone for an instant surge + <strong>25% N2O</strong>.</li>
                     <li><strong>2-Tier Drift Boost:</strong> Hold <kbd id="howto-key-drift">Space</kbd> while steering into corners to build Tier 1 / Tier 2 Drift Boost and refill Nitro, then release on exit!</li>
@@ -479,7 +480,7 @@
                 </div>
 
                 <div class="howto-card">
-                  <div class="howto-title">🎮 Controls at a Glance</div>
+                  <div class="howto-title"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="2" y="7" width="20" height="11"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="11.5" r="1" fill="currentColor" stroke="none"/><circle cx="18" cy="13.5" r="1" fill="currentColor" stroke="none"/></svg> Controls at a Glance</div>
                   <div class="howto-controls-grid" id="howto-controls-grid">
                     <div><kbd>W</kbd>/<kbd>↑</kbd> Gas · <kbd>S</kbd>/<kbd>↓</kbd> Brake/Rev</div>
                     <div><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Steer</div>
@@ -508,7 +509,7 @@
                 <div class="panel-kicker">HORIZON v1.0.0 · OPEN-LICENSE ATTRIBUTION</div>
                 <h2 class="screen-title" id="title-credits">Credits &amp; Licenses</h2>
               </div>
-              <button type="button" class="race-btn compact" id="btn-credits-top-close"><span>✕ Close <kbd>Esc</kbd></span></button>
+              <button type="button" class="race-btn compact" id="btn-credits-top-close"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Close <kbd>Esc</kbd></span></button>
             </div>
 
             <div class="modal-body">
@@ -525,7 +526,7 @@
             </div>
 
             <div class="action-bar">
-              <button type="button" class="race-btn primary compact" id="btn-credits-close"><span>✓ Close</span></button>
+              <button type="button" class="race-btn primary compact" id="btn-credits-close"><span><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Close</span></button>
             </div>
           </div>
         </div>
@@ -557,14 +558,14 @@
               <div class="v" id="hud-best-val">--:--.--</div>
             </div>
           </div>
-          <div class="hud-split-pill hidden" id="hud-split-pill">▲ -0.00s</div>
+          <div class="hud-split-pill hidden" id="hud-split-pill"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="12 6 20 18 4 18 12 6" fill="currentColor" stroke="none"/></svg> -0.00s</div>
         </div>
 
         <!-- Touch-Friendly Top Utility Pill Row (Shown when touch controls are active) -->
         <div class="hud-touch-top-bar hidden" id="hud-touch-top-bar">
-          <button type="button" class="hud-touch-util-btn" id="btn-touch-cam" aria-label="Switch Camera">📷 CAM</button>
-          <button type="button" class="hud-touch-util-btn" id="btn-touch-reset" aria-label="Reset Car to Track">↺ RESET</button>
-          <button type="button" class="hud-touch-util-btn" id="btn-touch-pause" aria-label="Pause Race">⏸ PAUSE</button>
+          <button type="button" class="hud-touch-util-btn" id="btn-touch-cam" aria-label="Switch Camera"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> <span>CAM</span></button>
+          <button type="button" class="hud-touch-util-btn" id="btn-touch-reset" aria-label="Reset Car to Track"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg> <span>RESET</span></button>
+          <button type="button" class="hud-touch-util-btn" id="btn-touch-pause" aria-label="Pause Race"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none"/></svg> <span>PAUSE</span></button>
         </div>
 
         <!-- Top-Right Live 6-Car Standings & Split Board (Race Mode) -->
@@ -601,8 +602,8 @@
           </div>
           <div class="countdown-big hidden" id="hud-countdown">3</div>
           <div class="hud-toast hidden" id="hud-toast">FINAL LAP!</div>
-          <div class="hud-callout-pill hidden" id="hud-callout-pill">▲ OVERTAKE!</div>
-          <div class="hud-wrong-way hidden" id="hud-wrong-way">↺ WRONG WAY — TURN AROUND OR PRESS R</div>
+          <div class="hud-callout-pill hidden" id="hud-callout-pill"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="12 6 20 18 4 18 12 6" fill="currentColor" stroke="none"/></svg> OVERTAKE!</div>
+          <div class="hud-wrong-way hidden" id="hud-wrong-way"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg> WRONG WAY — TURN AROUND OR PRESS R</div>
         </div>
 
         <!-- Lower-Center Launch Hint, Drift Charge, Coaching & Corner Pace-Note Cues -->
@@ -615,8 +616,8 @@
             <div class="hud-launch-hint" id="hud-launch-hint">HOLD W / ↑ TO REV INTO GREEN LAUNCH ZONE</div>
           </div>
           <div class="hud-controls-tip hidden" id="hud-controls-tip">A/D STEER · SPACE DRIFT · SHIFT NITRO · C CAMERA · R RESET</div>
-          <div class="hud-corner-cue hidden" id="hud-corner-cue">↱ SHARP RIGHT</div>
-          <div class="hud-coaching-pill hidden" id="hud-coaching-pill">💡 HOLD SPACE WHILE TURNING TO DRIFT &amp; BUILD N2O</div>
+          <div class="hud-corner-cue hidden" id="hud-corner-cue"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg> SHARP RIGHT</div>
+          <div class="hud-coaching-pill hidden" id="hud-coaching-pill"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z"/></svg> HOLD SPACE WHILE TURNING TO DRIFT &amp; BUILD N2O</div>
           <div class="hud-drift-meter hidden" id="hud-drift-meter">
             <div class="drift-meter-track">
               <div class="drift-meter-tier-mark"></div>
@@ -627,8 +628,8 @@
         </div>
 
         <!-- Rival Rear/Side Proximity Edge Radar -->
-        <div class="hud-prox-indicator left hidden" id="hud-prox-left">◄ RIVAL</div>
-        <div class="hud-prox-indicator right hidden" id="hud-prox-right">RIVAL ►</div>
+        <div class="hud-prox-indicator left hidden" id="hud-prox-left"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg> RIVAL</div>
+        <div class="hud-prox-indicator right hidden" id="hud-prox-right">RIVAL <svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></div>
 
         <!-- Bottom-Left Live Spline Minimap -->
         <div class="hud-minimap-box">
@@ -649,8 +650,8 @@
         <!-- Mobile / Tablet Multi-Touch Driving Controls -->
         <div class="hud-touch-controls hidden" id="hud-touch-controls">
           <div class="touch-steer-pad">
-            <button type="button" class="touch-btn touch-steer" data-touch-ctrl="left" aria-label="Steer Left">◄</button>
-            <button type="button" class="touch-btn touch-steer" data-touch-ctrl="right" aria-label="Steer Right">►</button>
+            <button type="button" class="touch-btn touch-steer" data-touch-ctrl="left" aria-label="Steer Left"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
+            <button type="button" class="touch-btn touch-steer" data-touch-ctrl="right" aria-label="Steer Right"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
           </div>
           <div class="touch-action-pad">
             <div class="touch-aux-row">

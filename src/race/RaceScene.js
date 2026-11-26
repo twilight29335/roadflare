@@ -204,8 +204,8 @@ export function createRaceScene({
           const spd = formatSpeedValue(speedKmh, u);
           const tgt = formatSpeedValue(targetKmh, u);
           raceSession.sessionState.calloutText = beatTarget
-            ? `📸 ${label}: ${spd} ${uLbl}! (TARGET ${tgt}) +6% N2O`
-            : `📸 ${label}: ${spd} ${uLbl} (TARGET ${tgt})`;
+            ? `TRAP ${label}: ${spd} ${uLbl}! (TARGET ${tgt}) +6% N2O`
+            : `TRAP ${label}: ${spd} ${uLbl} (TARGET ${tgt})`;
           raceSession.sessionState.calloutTimer = 1.85;
         }
       },
@@ -247,17 +247,17 @@ export function createRaceScene({
       if (!raceSession) return;
       const targetTag = rivalName ? ` ${rivalName.toUpperCase()}` : '';
       raceSession.sessionState.calloutText = usedSlingshot
-        ? `⚡ SLINGSHOT PASS${targetTag ? ` ON${targetTag}` : ''}! P${newRank}  +13% N2O`
+        ? `SLINGSHOT PASS${targetTag ? ` ON${targetTag}` : ''}! P${newRank}  +13% N2O`
         : isClean
-          ? `▲ CLEAN PASS${targetTag ? ` ON${targetTag}` : ''}! P${newRank}  +8% N2O`
-          : `▲ PASSED${targetTag || ' RIVAL'} · P${newRank}`;
+          ? `CLEAN PASS${targetTag ? ` ON${targetTag}` : ''}! P${newRank}  +8% N2O`
+          : `PASSED${targetTag || ' RIVAL'} · P${newRank}`;
       raceSession.sessionState.calloutTimer = 1.65;
     }
 
     function sessionNearMissCallout(speedKmh = 0) {
       if (!raceSession) return;
       const u = getSpeedUnit();
-      raceSession.sessionState.calloutText = `⚡ CLOSE PASS! ${formatSpeedValue(speedKmh, u)} ${getSpeedUnitLabel(u)}  +5% N2O`;
+      raceSession.sessionState.calloutText = `CLOSE PASS! ${formatSpeedValue(speedKmh, u)} ${getSpeedUnitLabel(u)}  +5% N2O`;
       raceSession.sessionState.calloutTimer = 1.45;
     }
 
@@ -348,7 +348,7 @@ export function createRaceScene({
           vfxManager.spawnShockwave(p.x, p.y, p.z, pst.headingYawRad);
         }
         if (raceSession.sessionState.calloutTimer <= 0.1) {
-          raceSession.sessionState.calloutText = '⚡ SLIPSTREAM SLINGSHOT! +5% N2O';
+          raceSession.sessionState.calloutText = 'SLIPSTREAM SLINGSHOT! +5% N2O';
           raceSession.sessionState.calloutTimer = 1.45;
         }
       }
