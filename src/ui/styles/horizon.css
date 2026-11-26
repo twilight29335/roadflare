@@ -315,10 +315,8 @@ canvas {
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 2px 8px;
-  background: rgba(9, 13, 22, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #fff7ed;
+  padding: 0;
+  color: rgba(255, 247, 237, 0.86);
   white-space: nowrap;
 }
 
@@ -350,12 +348,10 @@ canvas {
   background: linear-gradient(95deg, #ff6429 0%, #de3608 100%);
   border-color: #ff9468;
   border-left-color: #ffffff;
-  box-shadow: 0 8px 28px var(--accent-glow);
 }
 
 .race-btn.primary:hover {
   background: linear-gradient(95deg, #ff7640 0%, var(--accent) 100%);
-  box-shadow: 0 12px 34px rgba(255, 90, 31, 0.68);
 }
 
 .race-btn.compact {
@@ -876,7 +872,6 @@ canvas {
 .track-card.selected {
   background: linear-gradient(180deg, rgba(255, 90, 31, 0.18) 0%, rgba(15, 23, 42, 0.85) 100%);
   border: 2px solid var(--accent);
-  box-shadow: 0 10px 30px rgba(255, 90, 31, 0.25);
 }
 
 .track-svg-wrap {
@@ -901,7 +896,7 @@ canvas {
   background: radial-gradient(circle at 30% 25%, rgba(249, 115, 22, 0.30), rgba(18, 12, 22, 0.96) 75%);
 }
 
-.track-svg-wrap svg {
+.track-svg-wrap > svg {
   width: 100%;
   height: 100%;
 }
@@ -1322,6 +1317,9 @@ kbd {
 }
 
 .hud-metric .k {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.13em;
@@ -1596,11 +1594,18 @@ kbd {
 .hud-nitro-label {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.14em;
   color: #7dd3fc;
   margin-bottom: 3px;
+}
+
+.hud-nitro-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .hud-nitro-track {
@@ -1614,14 +1619,12 @@ kbd {
   height: 100%;
   width: 100%;
   background: linear-gradient(90deg, #0284c7, #00e5ff, #e0f2fe);
-  box-shadow: 0 0 12px rgba(0, 229, 255, 0.65);
   transition: filter 0.12s ease;
 }
 
 .hud-nitro-fill.boosting {
   background: linear-gradient(90deg, #38bdf8, #ffffff, #00e5ff);
-  box-shadow: 0 0 18px rgba(0, 229, 255, 0.95);
-  filter: brightness(1.18);
+  filter: brightness(1.12);
 }
 
 /* Center Motorsport 5-Light Start Gantry Pod, Countdown, Toasts, Wrong-Way */
@@ -2129,7 +2132,6 @@ kbd {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   transform: skewX(-10deg);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
 }
 
 .hud-drift-meter {
@@ -2171,15 +2173,16 @@ kbd {
 
 .hud-drift-meter.tier1 .drift-meter-fill {
   background: linear-gradient(90deg, #f59e0b, #fde047);
-  box-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
 }
 
 .hud-drift-meter.tier2 .drift-meter-fill {
   background: linear-gradient(90deg, #00e5ff, #4ade80);
-  box-shadow: 0 0 14px rgba(0, 229, 255, 0.85);
 }
 
 .drift-meter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.13em;
@@ -2197,7 +2200,6 @@ kbd {
   font-size: 16px;
   letter-spacing: 0.12em;
   transform: skewX(-10deg);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
 .hud-corner-cue.hairpin {
@@ -2700,9 +2702,13 @@ body.touch-controls-active .hud-lower-cues {
 }
 
 .touch-drift {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   width: 74px;
   height: 46px;
-  font-size: 12.5px;
+  font-size: 12px;
   background: rgba(234, 179, 8, 0.24);
   border-color: rgba(250, 204, 21, 0.58);
   border-bottom: 3px solid #eab308;
@@ -2716,9 +2722,13 @@ body.touch-controls-active .hud-lower-cues {
 }
 
 .touch-nitro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   width: 74px;
   height: 46px;
-  font-size: 13px;
+  font-size: 12px;
   background: rgba(2, 132, 199, 0.34);
   border-color: rgba(0, 229, 255, 0.68);
   border-bottom: 3px solid #00e5ff;
@@ -2729,7 +2739,6 @@ body.touch-controls-active .hud-lower-cues {
 .touch-nitro.boosting {
   background: rgba(0, 229, 255, 0.72);
   border-color: #ffffff;
-  box-shadow: 0 0 18px rgba(0, 229, 255, 0.75);
 }
 
 .touch-nitro.depleted {
@@ -3463,29 +3472,23 @@ body.kb-gp-nav .track-card:focus {
   }
 }
 
-/* HUD Nitro badge, Ready glow, Empty warning shake & Contextual Coaching Pill */
+/* HUD Nitro state cue & Coaching Pill */
 .nitro-key-badge {
   display: inline-block;
-  margin-left: 4px;
-  padding: 0 5px;
+  margin-left: 5px;
+  padding: 0;
   font-family: var(--font-display);
-  font-size: 9.5px;
+  font-size: 10px;
   letter-spacing: 0.08em;
-  background: rgba(0, 229, 255, 0.15);
-  border: 1px solid rgba(0, 229, 255, 0.45);
-  border-radius: 2px;
-  color: #e0f2fe;
+  color: rgba(224, 242, 254, 0.78);
 }
 
 .hud-nitro-wrap.ready {
-  border-color: rgba(0, 229, 255, 0.65);
-  box-shadow: 0 0 16px rgba(0, 229, 255, 0.28);
+  border-color: rgba(74, 222, 128, 0.7);
 }
 
 .hud-nitro-wrap.ready .nitro-key-badge {
-  background: rgba(74, 222, 128, 0.22);
-  border-color: #4ade80;
-  color: #bbf7d0;
+  color: #4ade80;
 }
 
 @keyframes nitroEmptyShake {
@@ -3498,13 +3501,10 @@ body.kb-gp-nav .track-card:focus {
 .hud-nitro-wrap.empty-warn {
   border-color: #ef4444;
   background: rgba(127, 29, 29, 0.88);
-  box-shadow: 0 0 18px rgba(239, 68, 68, 0.65);
   animation: nitroEmptyShake 0.28s ease-in-out;
 }
 
 .hud-nitro-wrap.empty-warn .nitro-key-badge {
-  background: rgba(239, 68, 68, 0.35);
-  border-color: #fca5a5;
   color: #fecaca;
 }
 
@@ -3519,7 +3519,6 @@ body.kb-gp-nav .track-card:focus {
   letter-spacing: 0.11em;
   text-transform: uppercase;
   transform: skewX(-10deg);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
   text-align: center;
 }
 
@@ -3735,6 +3734,13 @@ body.kb-gp-nav .track-card:focus {
     right: 178px;
     transform: scale(0.58);
     transform-origin: bottom right;
+  }
+  .modal-frame .action-bar .race-btn.compact {
+    padding: 8px 11px;
+    font-size: 12px;
+  }
+  .modal-frame .equipped-bar-box .track-equipped-summary {
+    display: none;
   }
 }
 

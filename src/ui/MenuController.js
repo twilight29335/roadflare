@@ -15,9 +15,9 @@ const BIOME_LABELS = {
 };
 
 const WEATHER_CHIPS = {
-  countryside: `${ICO.sun} SUNLIT VALLEY`,
-  town: `${ICO.waves} HARBOR BREEZE`,
-  desert: `${ICO.sunrise} GOLDEN HOUR`
+  countryside: 'SUNLIT VALLEY',
+  town: 'HARBOR BREEZE',
+  desert: 'GOLDEN HOUR'
 };
 
 const DIFFICULTY_DESCRIPTIONS = {
@@ -228,7 +228,7 @@ export function createMenuController({
       garageOpenedAtMs = performance.now();
       previewingLockedPaintId = null;
     }
-    const showAudioPill = name === 'mainMenu' || name === 'garage' || name === 'trackSelect';
+    const showAudioPill = name === 'mainMenu' || name === 'garage';
     syncMutePill(showAudioPill);
     if (typeof onScreenShown === 'function') {
       onScreenShown(name, screens[name]);
@@ -293,12 +293,6 @@ export function createMenuController({
     const elDrvXpFill = document.getElementById('menu-driver-xp-fill');
     const elQuickLbl = document.getElementById('menu-quick-race-label');
     const elQuickTrack = document.getElementById('menu-quick-race-track');
-    const elHowtoBadge = document.getElementById('menu-howto-badge');
-
-    const totalRaces = saveSystem.data.career?.totalRaces || 0;
-    if (elHowtoBadge) {
-      elHowtoBadge.classList.toggle('hidden', totalRaces > 0);
-    }
 
     const activeTrack = TRACK_DEFINITIONS[saveSystem.data.selectedTrackId] || TRACK_LIST[0];
     if (elQuickLbl) elQuickLbl.textContent = 'Quick Race';
@@ -329,9 +323,8 @@ export function createMenuController({
         const rec = saveSystem.data.tracks?.[td.id];
         const medal = rec?.medal || ((rec?.wins || 0) > 0 ? 'gold' : rec?.bestRank && rec.bestRank <= 3 ? 'bronze' : 'none');
         const cls = medal === 'gold' ? 'gold' : medal === 'silver' ? 'silver' : medal === 'bronze' ? 'podium' : '';
-        const icon = medal === 'gold' ? ICO.star : medal === 'silver' ? ICO.diamond : medal === 'bronze' ? ICO.disc : ICO.ring;
         const shortName = td.name.split(' ')[0];
-        return `<span class="trophy-pip ${cls}" title="${td.name} (${medal.toUpperCase()})">${icon} ${shortName}</span>`;
+        return `<span class="trophy-pip ${cls}" title="${td.name} (${medal.toUpperCase()})">${shortName}</span>`;
       }).join('');
     }
 
@@ -379,7 +372,7 @@ export function createMenuController({
           <button type="button" class="car-tab ${isAct ? 'active' : ''} ${!isUnl ? 'locked' : ''}" data-car-id="${c.id}">
             <div class="c-class">${c.classLabel} · ${c.drivetrain || 'RWD'}</div>
             <div class="c-name">${c.name}</div>
-            <div class="c-lock">${isUnl ? (saveSystem.data.selectedCarId === c.id ? `${ICO.check} EQUIPPED` : `${c.horsepower || 650} HP`) : `${ICO.lock} LOCKED`}</div>
+            <div class="c-lock">${isUnl ? (saveSystem.data.selectedCarId === c.id ? 'EQUIPPED' : `${c.horsepower || 650} HP`) : `${ICO.lock} LOCKED`}</div>
           </button>
         `;
       }).join('');
@@ -510,9 +503,7 @@ export function createMenuController({
         const titleTxt = unlockedPaint ? sw.name : `${sw.name} — Locked (${sw.unlockReq?.hint || 'Earn FP'})`;
         const iconHtml = !unlockedPaint
           ? `<span class="swatch-lock" aria-hidden="true">${ICO.lock}</span>`
-          : selectedPaint
-            ? `<span class="swatch-check" aria-hidden="true">${ICO.check}</span>`
-            : '';
+          : '';
         return `<button type="button" class="paint-swatch ${selectedPaint ? 'selected' : ''} ${sw.prestige ? 'prestige' : ''} ${!unlockedPaint ? 'locked' : ''}" data-paint="${sw.id}" aria-label="${titleTxt}" title="${titleTxt}" style="background:${sw.css}">${iconHtml}</button>`;
       }).join('');
       swatchEl.querySelectorAll('.paint-swatch').forEach((btn) => {
@@ -613,24 +604,24 @@ export function createMenuController({
       const formatLabel = td.isLoop ? `${td.laps} Laps · ${distVal}/lap` : `Sprint · ${distVal}`;
       const goldTarget = td.targetTimesSec?.gold ? formatRaceTime(td.targetTimesSec.gold) : null;
       const silverTarget = td.targetTimesSec?.silver ? formatRaceTime(td.targetTimesSec.silver) : null;
-      const trapBest = rec?.bestTrapKmh ? ` · ${ICO.bolt} ${formatSpeedValue(rec.bestTrapKmh, speedUnit)}` : '';
+      const trapBest = rec?.bestTrapKmh ? ` · TRAP ${formatSpeedValue(rec.bestTrapKmh, speedUnit)}` : '';
       const bestLabel = rec?.bestTimeSec
         ? `Best ${formatRaceTime(rec.bestTimeSec)}${trapBest}`
         : goldTarget
-          ? `${ICO.star} ${goldTarget}${silverTarget ? ` · ${ICO.diamond} ${silverTarget}` : ''}`
+          ? `GOLD ${goldTarget}${silverTarget ? ` · SILVER ${silverTarget}` : ''}`
           : 'No Record';
       const medal = rec?.medal || ((rec?.wins || 0) > 0 ? 'gold' : 'none');
       const badgeCls = medal === 'gold' ? 'gold' : medal === 'silver' ? 'silver' : medal === 'bronze' ? 'bronze' : '';
       const badgeLabel = !unlocked
         ? `${ICO.lock} LOCKED`
         : medal === 'gold'
-          ? `${ICO.star} GOLD`
+          ? 'GOLD'
           : medal === 'silver'
-            ? `${ICO.diamond} SILVER`
+            ? 'SILVER'
             : medal === 'bronze'
-              ? `${ICO.disc} BRONZE`
+              ? 'BRONZE'
               : selected
-                ? `${ICO.check} SELECTED`
+                ? 'SELECTED'
                 : 'OPEN';
 
       return `
@@ -780,21 +771,21 @@ export function createMenuController({
 
     if (titleEl) {
       if (isCupFinale) {
-        titleEl.innerHTML =
+        titleEl.textContent =
           cupSummary.playerCupRank === 1
-            ? `${ICO.trophy} HORIZON CUP CHAMPION!`
+            ? 'HORIZON CUP CHAMPION!'
             : cupSummary.playerCupRank <= 3
               ? `CUP PODIUM — #${cupSummary.playerCupRank} OVERALL`
               : `HORIZON CUP FINALE — #${cupSummary.playerCupRank} OVERALL`;
         titleEl.style.color = cupSummary.playerCupRank === 1 ? '#fde047' : cupSummary.playerCupRank <= 3 ? '#38bdf8' : '#f8fafc';
       } else if (isTimeAttack) {
-        titleEl.innerHTML =
+        titleEl.textContent =
           medalOutcome === 'gold'
-            ? `${ICO.star} TIME ATTACK — GOLD MEDAL!`
+            ? 'TIME ATTACK — GOLD MEDAL!'
             : medalOutcome === 'silver'
-              ? `${ICO.diamond} TIME ATTACK — SILVER MEDAL`
+              ? 'TIME ATTACK — SILVER MEDAL'
               : medalOutcome === 'bronze'
-                ? `${ICO.disc} TIME ATTACK — BRONZE MEDAL`
+                ? 'TIME ATTACK — BRONZE MEDAL'
                 : 'TIME ATTACK COMPLETE';
         titleEl.style.color = medalOutcome === 'gold' ? '#fde047' : medalOutcome === 'silver' ? '#e2e8f0' : medalOutcome === 'bronze' ? '#fb923c' : '#f8fafc';
       } else {
@@ -924,28 +915,28 @@ export function createMenuController({
     if (unlockEl) {
       const msgs = [];
       if (isCupFinale && cupSummary.playerCupRank === 1) {
-        msgs.push(`${ICO.trophy} CHAMPIONSHIP CUP WON (+300 BONUS FP)`);
+        msgs.push('CHAMPIONSHIP CUP WON (+300 BONUS FP)');
       } else if (isCupFinale && cupSummary.playerCupRank <= 3) {
-        msgs.push(`${ICO.trophy} CUP PODIUM #${cupSummary.playerCupRank} (+150 BONUS FP)`);
+        msgs.push(`CUP PODIUM #${cupSummary.playerCupRank} (+150 BONUS FP)`);
       }
       if (progressionOutcome?.isNewBest) {
         const savedDelta =
           typeof progressionOutcome.prevBestTimeSec === 'number'
             ? ` (-${Math.abs(progressionOutcome.prevBestTimeSec - summary.playerTimeSec).toFixed(2)}s)`
             : '';
-        msgs.push(`${ICO.star} NEW PERSONAL BEST RECORD${savedDelta}`);
+        msgs.push(`NEW PERSONAL BEST RECORD${savedDelta}`);
       }
       if (progressionOutcome?.isNewMedal && progressionOutcome.medal !== 'none') {
-        msgs.push(`${ICO.diamond} ${progressionOutcome.medal.toUpperCase()} MEDAL EARNED`);
+        msgs.push(`${progressionOutcome.medal.toUpperCase()} MEDAL EARNED`);
       }
       if ((summary.nearMisses || 0) > 0) {
-        msgs.push(`${ICO.bolt} ${summary.nearMisses} HIGH-SPEED CLOSE PASS${summary.nearMisses === 1 ? '' : 'ES'}`);
+        msgs.push(`${summary.nearMisses} HIGH-SPEED CLOSE PASS${summary.nearMisses === 1 ? '' : 'ES'}`);
       }
       if ((summary.cleanSectors || 0) >= 2) {
-        msgs.push(`${ICO.check} ${summary.cleanSectors} CLEAN SECTORS (+${summary.cleanSectors * 12} FP)`);
+        msgs.push(`${summary.cleanSectors} CLEAN SECTORS (+${summary.cleanSectors * 12} FP)`);
       }
       if (progressionOutcome?.leveledUp && progressionOutcome.driverProfile) {
-        msgs.push(`${ICO.chevronUp} RANK UP: LV.${progressionOutcome.driverProfile.level} ${progressionOutcome.driverProfile.title.toUpperCase()}`);
+        msgs.push(`RANK UP: LV.${progressionOutcome.driverProfile.level} ${progressionOutcome.driverProfile.title.toUpperCase()}`);
       }
       const targets = TRACK_DEFINITIONS[summary.trackId]?.targetTimesSec;
       if (targets && progressionOutcome?.medal !== 'gold' && typeof summary.playerTimeSec === 'number') {
@@ -1001,7 +992,7 @@ export function createMenuController({
 
     if (retryBtn) {
       retryBtn.querySelector('span').innerHTML =
-        cupSummary && !isCupFinale ? `${ICO.refresh} Retry Round <kbd>R</kbd>` : `${ICO.refresh} Race Again <kbd>R</kbd>`;
+        cupSummary && !isCupFinale ? 'Retry Round <kbd>R</kbd>' : 'Race Again <kbd>R</kbd>';
     }
 
     if (nextBtn) {
