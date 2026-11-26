@@ -165,8 +165,30 @@ function extractInstancedParts(gltf, { stripBelowY = 0, wallTintHex = null, wall
       }
 
       const isGlass = matName.includes('glass') || matName.includes('window') || matName.includes('wndow');
+      const isParkedCarPaint = matName.startsWith('paint') && (
+        matName.includes('red') ||
+        matName.includes('green') ||
+        matName.includes('yellow') ||
+        matName.includes('blue')
+      );
       if (isGlass) {
-        _col.setHex(0x1b314b);
+        _col.setHex(0x182b45);
+      } else if (matName.includes('cartire')) {
+        _col.setHex(0x15181f);
+      } else if (matName.startsWith('lightback')) {
+        _col.setHex(0x7f111a);
+      } else if (matName.startsWith('lightfront')) {
+        _col.setHex(0xdbe6f2);
+      } else if (matName.startsWith('plastic')) {
+        _col.setHex(0x232a36);
+      } else if (matName.startsWith('paintred')) {
+        _col.setHex(0xb4363c);
+      } else if (matName.startsWith('paintgreen')) {
+        _col.setHex(0x397b68);
+      } else if (matName.startsWith('paintyellow')) {
+        _col.setHex(0xd49b2a);
+      } else if (matName.startsWith('paintblue')) {
+        _col.setHex(0x2e4e7e);
       }
 
       for (let i = 0; i < vCount; i++) {
@@ -179,18 +201,28 @@ function extractInstancedParts(gltf, { stripBelowY = 0, wallTintHex = null, wall
       }
       geo.setAttribute('color', new THREE.BufferAttribute(bakedCols, 3));
 
-      const bucketKey = isGlass ? '__untex_glass__' : '__untex_matte__';
+      const bucketKey = isGlass
+        ? '__untex_glass__'
+        : isParkedCarPaint
+          ? '__untex_carpaint__'
+          : '__untex_matte__';
       const sharedMat = isGlass
         ? new THREE.MeshStandardMaterial({
             vertexColors: true,
-            roughness: 0.12,
-            metalness: 0.42
+            roughness: 0.10,
+            metalness: 0.45
           })
-        : new THREE.MeshStandardMaterial({
-            vertexColors: true,
-            roughness: 0.80,
-            metalness: 0.04
-          });
+        : isParkedCarPaint
+          ? new THREE.MeshStandardMaterial({
+              vertexColors: true,
+              roughness: 0.34,
+              metalness: 0.16
+            })
+          : new THREE.MeshStandardMaterial({
+              vertexColors: true,
+              roughness: 0.80,
+              metalness: 0.04
+            });
 
       rawParts.push({ geometry: geo, material: sharedMat, matSig: bucketKey, hasVertColor: true });
     } else {

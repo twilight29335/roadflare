@@ -144,9 +144,16 @@ function getOrBuildAtlasSource(origMap, mode = 'orange-hue') {
     }
 
     let mask = 0;
+    let overrideLum = null;
     if (mode === 'orange-hue') {
-      // Matches golden-yellow Aventador body panels while sparing ruby Y-taillights, white headlights, crest & carbon vents
-      if (sat > 0.28 && maxC > 0.22 && hue >= 18 && hue <= 70) {
+      const nu = (p % w) / w;
+      const nv = py / h;
+      // Blend over third-party nose emblem so Apex V12 displays clean body clearcoat
+      if (nu >= 0.226 && nu <= 0.254 && nv >= 0.036 && nv <= 0.068) {
+        mask = 1.0;
+        overrideLum = 0.96;
+      } else if (sat > 0.28 && maxC > 0.22 && hue >= 18 && hue <= 70) {
+        // Matches golden-yellow Aventador body panels while sparing ruby Y-taillights, white headlights & carbon vents
         mask = THREE.MathUtils.clamp((sat - 0.26) * 4.2, 0, 1);
       }
       if (brakeEmissiveBytes) {
@@ -184,7 +191,10 @@ function getOrBuildAtlasSource(origMap, mode = 'orange-hue') {
     }
 
     paintMask[p] = mask;
-    lumArr[p] = Math.min(1.0, (maxC * 0.68 + (r * 0.299 + g * 0.587 + b * 0.114) * 0.40) * 1.05);
+    lumArr[p] =
+      overrideLum !== null
+        ? overrideLum
+        : Math.min(1.0, (maxC * 0.68 + (r * 0.299 + g * 0.587 + b * 0.114) * 0.40) * 1.05);
   }
 
   if (brakeEmissiveBytes) {
@@ -760,14 +770,11 @@ export function buildCarEntity({
       const meshName = (child.name || '').toLowerCase();
       const matName = (child.material?.name || '').toLowerCase();
 
-      // Hide cartoon bull skull (`mesh2069554521_0`, `_1`) while preserving front crossmember (`_2`, `_3`),
-      // and strip oversized rear stovepipe/floating rear shards (`x > 1.46` in `mesh1351783712_*`) on Dune Raid buggy!
+      // Hide remaining cartoon bull skull & horns (`mesh2069554521*`) and strip rear pipe shards on Dune Raid buggy!
       if (modelKey === 'vehicle-buggy') {
-        if (meshName === 'mesh2069554521_0' || meshName === 'mesh2069554521_1' || meshName === 'mesh2069554521') {
-          if (meshName !== 'mesh2069554521_2' && meshName !== 'mesh2069554521_3') {
-            child.visible = false;
-            return;
-          }
+        if (meshName.startsWith('mesh2069554521')) {
+          child.visible = false;
+          return;
         }
         if (meshName === 'mesh1351783712_5') {
           child.visible = false;
@@ -1057,11 +1064,24 @@ export function buildCarEntity({
           cloned.metalness = 0.08;
           brakeMaterials.push({ mat: cloned, baseIntensity: 0.85, boostAdd: 2.95 });
         } else if (isHeadLight) {
-          cloned.color.setHex(0xe2e8f0);
-          cloned.emissive = new THREE.Color(0xdbeafe);
-          cloned.emissiveIntensity = 0.92;
-          cloned.roughness = 0.16;
-          cloned.metalness = 0.22;
+          if (modelKey === 'vehicle-pickup') {
+            cloned.color.setHex(0xb4c2d4);
+            cloned.emissive = new THREE.Color(0xc7dcff);
+            cloned.emissiveIntensity = 0.42;
+            cloned.roughness = 0.22;
+            cloned.metalness = 0.34;
+          } else {
+            cloned.color.setHex(0xe2e8f0);
+            cloned.emissive = new THREE.Color(0xdbeafe);
+            cloned.emissiveIntensity = 0.84;
+            cloned.roughness = 0.16;
+            cloned.metalness = 0.22;
+          }
+        } else if (modelKey === 'vehicle-suv' && origMat?.map) {
+          cloned.color.setHex(0xffffff);
+          cloned.roughness = 0.74;
+          cloned.metalness = 0.12;
+          cloned.envMapIntensity = 0.28;
         } else if (matName.includes('rim') || matName.includes('metal') || matName === 'kidney' || matName === 'details 2') {
           cloned.color.setHex(0xc8d2df);
           cloned.metalness = 0.82;
