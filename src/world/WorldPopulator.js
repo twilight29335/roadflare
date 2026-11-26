@@ -520,10 +520,10 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     'q-cactus-flower': [],
     'q-agave': [],
     tractor: [],
-    'rock-large': [],
-    'rock-large-ochre': [],
-    'rock-small': [],
-    'stone-large': [],
+    'q-rock-1': [],
+    'q-rock-1-ochre': [],
+    'q-rock-4': [],
+    'q-rock-6': [],
     'q-bldg-balcony2': [],
     'q-bldg-columns2': [],
     'q-bldg-gable2': [],
@@ -889,13 +889,13 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           const y = groundMinY(x, z, 2.4) - 0.28;
           const r = rng();
           if (r < 0.24) {
-            buckets['rock-large'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 4.5 + rng() * 6.0, sy: 5.0 + rng() * 7.8 });
+            buckets['q-rock-1'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 7.5 + rng() * 6.5, sy: 8.5 + rng() * 8.0 });
           } else if (r < 0.44) {
-            buckets['rock-large-ochre'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 4.0 + rng() * 5.2, sy: 3.8 + rng() * 4.8 });
+            buckets['q-rock-1-ochre'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 6.8 + rng() * 5.8, sy: 5.8 + rng() * 5.2 });
           } else if (r < 0.62) {
-            buckets['stone-large'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 4.2 + rng() * 5.2 });
+            buckets['q-rock-4'].push({ x, y, z, rotY: rng() * Math.PI * 2, sx: 6.2 + rng() * 5.8, sy: 4.5 + rng() * 3.8 });
           } else if (r < 0.78) {
-            buckets['rock-small'].push({ x, y: y + 0.12, z, rotY: rng() * Math.PI * 2, sx: 2.4 + rng() * 2.8 });
+            buckets['q-rock-6'].push({ x, y: y + 0.08, z, rotY: rng() * Math.PI * 2, sx: 3.6 + rng() * 3.2 });
           } else {
             const cKey = r < 0.90 ? 'q-cactus-1' : 'q-cactus-flower';
             buckets[cKey].push({
@@ -1609,105 +1609,169 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     group.add(marinaGroup);
   }
 
-  // 3C. REDROCK CANYON GP: Continuous Parabolic Rock-Formation Sandstone Arches
+  // 3C. REDROCK CANYON GP: Faceted Stratified Sandstone Canyon Arches
   if (theme === 'desert') {
-    const rockGltf = assetManager?.getModel('rock-large');
-    const stoneGltf = assetManager?.getModel('stone-large');
-    const rockDiff = assetManager?.getTexture('rock-diff');
-    const rockNor = assetManager?.getTexture('rock-nor');
+    const rock1Gltf = assetManager?.getModel('q-rock-1');
+    const rock4Gltf = assetManager?.getModel('q-rock-4');
+    const archIndices = [Math.floor(N * 0.30), Math.floor(N * 0.68)];
 
-    if (rockGltf && stoneGltf) {
-      const archPillarTransforms = [];
-      const archBridgeTransforms = [];
-      const archIndices = [Math.floor(N * 0.30), Math.floor(N * 0.68)];
+    // Procedural sculpted faceted sandstone arch with horizontal geological strata bands
+    const archRings = 19;
+    const archSides = 7;
+    const spanHalf = 17.5;
+    const ringVerts = [];
+    const strataPalette = [
+      new THREE.Color(0xb84c2b),
+      new THREE.Color(0xd86e42),
+      new THREE.Color(0xe6a36b),
+      new THREE.Color(0xc95e35),
+      new THREE.Color(0xdf8f58)
+    ];
 
-      for (const aIdx of archIndices) {
-        const s = samples[aIdx % N];
-        if (!s) continue;
-        const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
-        const spanHalf = s.widthMeters * 0.5 + 8.8;
+    for (let i = 0; i <= archRings; i++) {
+      const t = (i / archRings) * 2 - 1; // -1 .. +1
+      const cx = t * spanHalf;
+      const cy = 14.6 * (1 - Math.pow(Math.abs(t), 1.9)) - 2.6;
+      const dYdT = -14.6 * 1.9 * Math.pow(Math.max(0.02, Math.abs(t)), 0.9) * Math.sign(t || 0.001);
+      const tang = new THREE.Vector3(spanHalf, dYdT, 0).normalize();
+      const perpXY = new THREE.Vector3(-tang.y, tang.x, 0).normalize();
 
-        for (const side of [-1, 1]) {
-          const px = s.position.x + s.flatRight.x * side * spanHalf;
-          const pz = s.position.z + s.flatRight.z * side * spanHalf;
-          const py = terrain.getHeightAt(px, pz) - 0.8;
-          archPillarTransforms.push({ x: px, y: py, z: pz, rotY: yaw + side * 0.4, sx: 9.5, sy: 14.5, sz: 9.5 });
-        }
-
-        // 11 overlapping sandstone blocks forming a seamless continuous arch vault across the canyon road!
-        const archSteps = 11;
-        for (let k = 0; k < archSteps; k++) {
-          const t = (k / (archSteps - 1)) * 2 - 1; // -1 .. +1
-          const lat = t * (spanHalf * 0.94);
-          const archY = s.position.y + 14.4 - t * t * 5.6;
-          const ax = s.position.x + s.flatRight.x * lat;
-          const az = s.position.z + s.flatRight.z * lat;
-          archBridgeTransforms.push({
-            x: ax,
-            y: archY,
-            z: az,
-            rotX: 0,
-            rotY: yaw + (k % 2 === 0 ? 0 : Math.PI),
-            rotZ: -t * 0.44,
-            sx: 10.6,
-            sy: 5.4,
-            sz: 8.2
-          });
-        }
+      // Thicker grounded sandstone piers -> leaner carved natural bridge crown
+      const baseFlare = 1 + Math.pow(Math.abs(t), 2.4) * 1.35;
+      const rx = 2.15 * baseFlare;
+      const rz = 2.95 * baseFlare;
+      const ring = [];
+      for (let sIdx = 0; sIdx < archSides; sIdx++) {
+        const ang = (sIdx / archSides) * Math.PI * 2 + (i % 2) * 0.14;
+        const facetNoise = 0.84 + Math.sin(i * 2.17 + sIdx * 1.73) * 0.16;
+        const rPerp = Math.cos(ang) * rx * facetNoise;
+        const rZ = Math.sin(ang) * rz * facetNoise;
+        const vx = cx + perpXY.x * rPerp;
+        const vy = cy + perpXY.y * rPerp;
+        const vz = rZ;
+        ring.push(new THREE.Vector3(vx, vy, vz));
       }
-
-      addInstancedBatch(group, rockGltf, archPillarTransforms, {
-        castShadow: true,
-        receiveShadow: true,
-        name: 'Inst_DesertArchPillars',
-        tintHex: 0xd97448,
-        overrideMap: rockDiff,
-        overrideNormalMap: rockNor
-      });
-      addInstancedBatch(group, stoneGltf, archBridgeTransforms, {
-        castShadow: true,
-        receiveShadow: true,
-        name: 'Inst_DesertArchSpan',
-        tintHex: 0xe38152,
-        overrideMap: rockDiff,
-        overrideNormalMap: rockNor
-      });
-
-      // Architectural Sunset Festival Lantern Totems flanking each Canyon Arch entrance!
-      const brazierGroup = new THREE.Group();
-      const brazierIronMat = new THREE.MeshStandardMaterial({ color: 0x182232, metalness: 0.68, roughness: 0.36 });
-      const brazierFlameMat = new THREE.MeshStandardMaterial({
-        color: 0xffd166,
-        emissive: 0xff6b1a,
-        emissiveIntensity: 2.1,
-        roughness: 0.18
-      });
-      for (const aIdx of archIndices) {
-        const s = samples[Math.max(0, aIdx - 6) % N];
-        const lat = s.widthMeters * 0.5 + s.boundaryOffsetMeters + 1.55;
-        const yawB = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
-        for (const side of [-1, 1]) {
-          const bx = s.position.x + s.flatRight.x * side * lat;
-          const bz = s.position.z + s.flatRight.z * side * lat;
-          const by = s.position.y;
-          const totem = new THREE.Group();
-          totem.position.set(bx, by, bz);
-          totem.rotation.y = yawB;
-          const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.55, 0.72), brazierIronMat);
-          plinth.position.y = 0.27;
-          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.35, 0.42), brazierIronMat);
-          pillar.position.y = 1.65;
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), brazierIronMat);
-          cap.position.y = 2.88;
-          const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.45, 0.46), brazierFlameMat);
-          lantern.position.y = 1.85;
-          totem.add(plinth, pillar, cap, lantern);
-          brazierGroup.add(totem);
-        }
-      }
-      mergeStaticGroupMeshes(brazierGroup);
-      group.add(brazierGroup);
+      ringVerts.push(ring);
     }
+
+    const archPos = [];
+    const archCol = [];
+    const bandColor = new THREE.Color();
+    const getStrataColor = (yVal, xVal) => {
+      const hNorm = THREE.MathUtils.clamp((yVal + 1.5 + Math.sin(xVal * 0.22) * 0.85) / 16.0, 0, 0.999);
+      const fIdx = hNorm * strataPalette.length;
+      const idxA = Math.floor(fIdx);
+      const idxB = Math.min(strataPalette.length - 1, idxA + 1);
+      bandColor.copy(strataPalette[idxA]).lerp(strataPalette[idxB], fIdx - idxA);
+      return bandColor;
+    };
+
+    const pushTriCol = (a, b, c) => {
+      archPos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      for (const p of [a, b, c]) {
+        const col = getStrataColor(p.y, p.x);
+        archCol.push(col.r, col.g, col.b);
+      }
+    };
+
+    for (let i = 0; i < archRings; i++) {
+      const rA = ringVerts[i];
+      const rB = ringVerts[i + 1];
+      for (let sIdx = 0; sIdx < archSides; sIdx++) {
+        const sNext = (sIdx + 1) % archSides;
+        pushTriCol(rA[sIdx], rB[sNext], rB[sIdx]);
+        pushTriCol(rA[sIdx], rA[sNext], rB[sNext]);
+      }
+    }
+
+    const archGeo = new THREE.BufferGeometry();
+    archGeo.setAttribute('position', new THREE.Float32BufferAttribute(archPos, 3));
+    archGeo.setAttribute('color', new THREE.Float32BufferAttribute(archCol, 3));
+    archGeo.computeVertexNormals();
+    const archMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.90,
+      metalness: 0.02
+    });
+    const archInst = new THREE.InstancedMesh(archGeo, archMat, archIndices.length);
+    archInst.name = 'Inst_DesertStratifiedArch';
+    archInst.castShadow = true;
+    archInst.receiveShadow = true;
+
+    const screeTransforms = [];
+    for (let ai = 0; ai < archIndices.length; ai++) {
+      const s = samples[archIndices[ai] % N];
+      if (!s) continue;
+      const yaw = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
+      _dummy.position.set(s.position.x, s.position.y, s.position.z);
+      _dummy.rotation.set(0, yaw, 0);
+      _dummy.scale.set(1, 1, 1);
+      _dummy.updateMatrix();
+      archInst.setMatrixAt(ai, _dummy.matrix);
+
+      for (const side of [-1, 1]) {
+        const px = s.position.x + s.flatRight.x * side * (spanHalf - 0.6);
+        const pz = s.position.z + s.flatRight.z * side * (spanHalf - 0.6);
+        const py = terrain.getHeightAt(px, pz) - 0.6;
+        screeTransforms.push({ x: px, y: py, z: pz, rotY: yaw + side * 0.5, sx: 6.4, sy: 6.2, sz: 5.8 });
+        screeTransforms.push({
+          x: px + s.flatTangent.x * 3.8 * side,
+          y: terrain.getHeightAt(px + s.flatTangent.x * 3.8 * side, pz + s.flatTangent.z * 3.8 * side) - 0.4,
+          z: pz + s.flatTangent.z * 3.8 * side,
+          rotY: yaw - side * 0.8,
+          sx: 4.5,
+          sy: 3.4,
+          sz: 4.4
+        });
+      }
+    }
+    archInst.instanceMatrix.needsUpdate = true;
+    group.add(archInst);
+
+    const screeGltf = rock4Gltf || rock1Gltf;
+    if (screeGltf) {
+      addInstancedBatch(group, screeGltf, screeTransforms, {
+        castShadow: true,
+        receiveShadow: true,
+        name: 'Inst_DesertArchScree',
+        tintHex: 0xd87044
+      });
+    }
+
+    // Architectural Sunset Festival Lantern Totems flanking each Canyon Arch entrance!
+    const brazierGroup = new THREE.Group();
+    const brazierIronMat = new THREE.MeshStandardMaterial({ color: 0x182232, metalness: 0.68, roughness: 0.36 });
+    const brazierFlameMat = new THREE.MeshStandardMaterial({
+      color: 0xffd166,
+      emissive: 0xff6b1a,
+      emissiveIntensity: 2.1,
+      roughness: 0.18
+    });
+    for (const aIdx of archIndices) {
+      const s = samples[Math.max(0, aIdx - 6) % N];
+      const lat = s.widthMeters * 0.5 + s.boundaryOffsetMeters + 1.55;
+      const yawB = Math.atan2(-s.flatTangent.x, -s.flatTangent.z);
+      for (const side of [-1, 1]) {
+        const bx = s.position.x + s.flatRight.x * side * lat;
+        const bz = s.position.z + s.flatRight.z * side * lat;
+        const by = s.position.y;
+        const totem = new THREE.Group();
+        totem.position.set(bx, by, bz);
+        totem.rotation.y = yawB;
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.55, 0.72), brazierIronMat);
+        plinth.position.y = 0.27;
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.35, 0.42), brazierIronMat);
+        pillar.position.y = 1.65;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), brazierIronMat);
+        cap.position.y = 2.88;
+        const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.45, 0.46), brazierFlameMat);
+        lantern.position.y = 1.85;
+        totem.add(plinth, pillar, cap, lantern);
+        brazierGroup.add(totem);
+      }
+    }
+    mergeStaticGroupMeshes(brazierGroup);
+    group.add(brazierGroup);
   }
 
   // =========================================================================
@@ -2022,7 +2086,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   // 8. FLUSH ALL INSTANCED GLB/GLTF BATCHES (Vertex-Color Merged!)
   // =========================================================================
   const modelKeyRemap = {
-    'rock-large-ochre': 'rock-large',
+    'q-rock-1-ochre': 'q-rock-1',
     'q-grass-desert': 'q-grass-2'
   };
 
@@ -2062,8 +2126,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     // Disable shadow-map pass on large multi-hundred-meter foliage/building batches to keep WebGL triangle counts lean
     // while preserving crisp ground shadows on hero landmarks, cars, gantries, and grandstands.
     const cast =
-      !modelKey.startsWith('rock-') &&
-      !modelKey.startsWith('stone-') &&
+      !modelKey.startsWith('q-rock-') &&
       !modelKey.startsWith('car-') &&
       !modelKey.startsWith('q-bldg-') &&
       !modelKey.startsWith('q-bush') &&
@@ -2093,16 +2156,16 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         ? 0.255
         : 0;
 
-    const isDesertRock = theme === 'desert' && (modelKey.startsWith('rock-') || modelKey.startsWith('stone-'));
+    const isDesertRock = theme === 'desert' && modelKey.startsWith('q-rock-') && modelKey !== 'q-rock-moss';
     let tintHex = null;
     let tintStrength = 1.0;
-    if (bucketKey === 'rock-large-ochre') {
-      tintHex = 0xf7bd88;
+    if (bucketKey === 'q-rock-1-ochre') {
+      tintHex = 0xf2b578;
     } else if (bucketKey === 'q-grass-desert') {
       tintHex = 0xc9a368;
       tintStrength = 0.85;
     } else if (isDesertRock) {
-      tintHex = modelKey === 'stone-large' ? 0xe89268 : 0xf4a87d;
+      tintHex = modelKey === 'q-rock-4' ? 0xe68856 : modelKey === 'q-rock-6' ? 0xe2925e : 0xd96e40;
     }
 
     const wallTintHex = buildingWallTints[bucketKey] ?? null;
@@ -2149,8 +2212,8 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       tintStrength,
       wallTintHex,
       wallTintStrength,
-      overrideMap: isDesertRock ? desertRockDiff : null,
-      overrideNormalMap: isDesertRock ? desertRockNor : null,
+      overrideMap: null,
+      overrideNormalMap: null,
       windSwayUniform: swayStrength > 0 ? windUniform : null,
       windSwayStrength: swayStrength
     });

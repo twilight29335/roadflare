@@ -51,9 +51,9 @@ export const ASSET_MANIFEST = Object.freeze({
     'q-cactus-flower': '/assets/models/nature/q-cactus-flower.glb',
     'q-agave': '/assets/models/nature/q-agave.glb',
     'tractor': '/assets/models/nature/tractor.gltf',
-    'rock-large': '/assets/models/nature/rock-large.gltf',
-    'rock-small': '/assets/models/nature/rock-small.gltf',
-    'stone-large': '/assets/models/nature/stone-large.gltf',
+    'q-rock-1': '/assets/models/nature/q-rock-1.glb',
+    'q-rock-4': '/assets/models/nature/q-rock-4.glb',
+    'q-rock-6': '/assets/models/nature/q-rock-6.glb',
     'wind-turbine': '/assets/models/nature/wind-turbine.gltf',
     'cloud': '/assets/models/kit-platformer/cloud.glb',
 
