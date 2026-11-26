@@ -327,12 +327,12 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      color: isDesert ? 0xf2d6be : 0xdce6df,
+      color: isDesert ? 0xf0d2b6 : 0xd9e3dc,
       map: rockDiff,
       normalMap: rockNor,
-      normalScale: new THREE.Vector2(0.68, 0.68),
+      normalScale: new THREE.Vector2(0.26, 0.26),
       roughnessMap: rockRough,
-      roughness: 0.91,
+      roughness: 0.92,
       metalness: 0.01,
       fog: true,
       side: THREE.DoubleSide
@@ -511,9 +511,9 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     const rScale = 0.55 + (i % 3) * 0.18;
     const st = {
       ang,
-      rx: Math.max(260, baseRx * rScale),
-      rz: Math.max(260, baseRz * rScale),
-      baseY: avgTrackY + 62 + (i % 4) * 19,
+      rx: Math.max(340, baseRx * rScale),
+      rz: Math.max(340, baseRz * rScale),
+      baseY: avgTrackY + 82 + (i % 4) * 20,
       scale: 2.35 + (i % 3) * 0.45,
       phase: i * 1.37,
       driftSpeed: 0.008 + (i % 3) * 0.003

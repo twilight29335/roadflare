@@ -9,22 +9,22 @@ export const ENVIRONMENT_THEMES = Object.freeze({
   countryside: {
     hdriKey: 'countryside',
     skyFallback: 0x76b6ec,
-    fogColor: 0xc5def3,
+    fogColor: 0xc6e0f5,
     fogNear: 310,
     fogFar: 1520,
-    sunColor: 0xfff2d2,
+    sunColor: 0xfff3d6,
     sunIntensity: 2.15,
     sunOffset: new THREE.Vector3(78, 86, -62),
-    hemiSky: 0xbde1ff,
-    hemiGround: 0x567542,
-    hemiIntensity: 0.78,
-    envIntensity: 0.84,
-    exposure: 1.01
+    hemiSky: 0xc2e2ff,
+    hemiGround: 0x5c7c48,
+    hemiIntensity: 0.80,
+    envIntensity: 0.82,
+    exposure: 1.00
   },
   town: {
     hdriKey: 'town',
     skyFallback: 0x7ec0f2,
-    fogColor: 0xc9e2f7,
+    fogColor: 0xcae3f7,
     fogNear: 295,
     fogFar: 1460,
     sunColor: 0xfff5e0,
@@ -32,24 +32,24 @@ export const ENVIRONMENT_THEMES = Object.freeze({
     sunOffset: new THREE.Vector3(-68, 82, -66),
     hemiSky: 0xc4e5ff,
     hemiGround: 0x677280,
-    hemiIntensity: 0.78,
-    envIntensity: 0.85,
-    exposure: 1.01
+    hemiIntensity: 0.80,
+    envIntensity: 0.82,
+    exposure: 1.00
   },
   desert: {
     hdriKey: 'desert',
-    skyFallback: 0xdc986c,
-    fogColor: 0xe6ba96,
+    skyFallback: 0xdf9c6e,
+    fogColor: 0xe8be9a,
     fogNear: 280,
     fogFar: 1360,
-    sunColor: 0xffc782,
-    sunIntensity: 2.14,
+    sunColor: 0xffcb88,
+    sunIntensity: 2.12,
     sunOffset: new THREE.Vector3(114, 50, -56),
-    hemiSky: 0xffdcb8,
-    hemiGround: 0x9c5130,
-    hemiIntensity: 0.82,
-    envIntensity: 0.86,
-    exposure: 1.01
+    hemiSky: 0xffdfb8,
+    hemiGround: 0xa15534,
+    hemiIntensity: 0.84,
+    envIntensity: 0.82,
+    exposure: 1.00
   },
   garage: {
     hdriKey: 'showroom',
@@ -58,13 +58,13 @@ export const ENVIRONMENT_THEMES = Object.freeze({
     fogNear: 24,
     fogFar: 64,
     sunColor: 0xfff5e6,
-    sunIntensity: 1.28,
+    sunIntensity: 1.32,
     sunOffset: new THREE.Vector3(9, 16, 11),
     hemiSky: 0x8bb8f8,
     hemiGround: 0x0f172a,
     hemiIntensity: 0.50,
-    envIntensity: 0.72,
-    exposure: 0.96
+    envIntensity: 0.74,
+    exposure: 0.98
   }
 });
 
@@ -119,7 +119,8 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
       scene.backgroundBlurriness = 0;
     } else {
       scene.background = cached.rawTex;
-      scene.backgroundBlurriness = 0.004;
+      // Softened painterly sky so photographic HDRI clouds unify with stylized meshes.
+      scene.backgroundBlurriness = 0.042;
       scene.backgroundIntensity = themeName === 'desert' ? 0.96 : 0.94;
     }
   }

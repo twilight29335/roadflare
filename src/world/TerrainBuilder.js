@@ -303,13 +303,13 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    color: isDesert ? 0xf6e2cf : 0xeff7e6,
+    color: isDesert ? 0xf5dfcb : 0xedf6e4,
     map: terrainDiff || null,
     normalMap: terrainNor || null,
-    normalScale: new THREE.Vector2(isDesert ? 0.72 : 0.45, isDesert ? 0.72 : 0.45),
+    normalScale: new THREE.Vector2(isDesert ? 0.24 : 0.18, isDesert ? 0.24 : 0.18),
     roughness: isDesert ? 0.93 : 0.95,
     metalness: 0.0,
-    envMapIntensity: 0.14
+    envMapIntensity: 0.12
   });
 
   // Single-draw-call multi-scale UV anti-tiling + tri-planar cliff rock blend + drifting sunlit cloud dapple

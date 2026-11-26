@@ -764,9 +764,9 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     vertexColors: true,
     map: getTex('asphalt-diff'),
     normalMap: getTex('asphalt-nor'),
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(0.30, 0.30),
     roughnessMap: getTex('asphalt-rough'),
-    roughness: 0.84,
+    roughness: 0.86,
     metalness: 0.05
   });
   const asphaltMesh = new THREE.Mesh(asphaltGeo, asphaltMat);
@@ -800,13 +800,13 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     shGeo.setIndex(shoulderIdx);
     const shTexKey = isDesert ? 'sand' : 'grass';
     const shMat = new THREE.MeshStandardMaterial({
-      color: isDesert ? 0xdca170 : 0x79a655,
+      color: isDesert ? 0xdca474 : 0x7aa657,
       map: getTex(`${shTexKey}-diff`),
       normalMap: getTex(`${shTexKey}-nor`),
-      normalScale: new THREE.Vector2(0.50, 0.50),
+      normalScale: new THREE.Vector2(0.22, 0.22),
       roughness: 0.94,
       metalness: 0.0,
-      envMapIntensity: 0.14
+      envMapIntensity: 0.12
     });
     const shMesh = new THREE.Mesh(shGeo, shMat);
     shMesh.receiveShadow = true;
@@ -824,9 +824,9 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       color: 0xd8dfe8,
       map: getTex('concrete-diff'),
       normalMap: getTex('concrete-nor'),
-      normalScale: new THREE.Vector2(0.65, 0.65),
+      normalScale: new THREE.Vector2(0.26, 0.26),
       roughnessMap: getTex('concrete-rough'),
-      roughness: 0.82,
+      roughness: 0.84,
       metalness: 0.03
     });
     const swMesh = new THREE.Mesh(swGeo, swMat);
@@ -845,9 +845,9 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       color: 0xd0d6de,
       map: getTex('cobble-diff'),
       normalMap: getTex('cobble-nor'),
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: getTex('cobble-rough'),
-      roughness: 0.82,
+      roughness: 0.84,
       metalness: 0.03
     });
     const apMesh = new THREE.Mesh(apGeo, apMat);

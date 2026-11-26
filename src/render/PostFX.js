@@ -33,16 +33,16 @@ export function createPostFX({ renderer, scene, camera, enabled = true }) {
 
   const bloomEffect = new BloomEffect({
     mipmapBlur: true,
-    luminanceThreshold: 1.08,
+    luminanceThreshold: 1.12,
     luminanceSmoothing: 0.24,
-    intensity: 0.42,
-    radius: 0.55
+    intensity: 0.36,
+    radius: 0.52
   });
 
   const vignetteEffect = new VignetteEffect({
     eskil: false,
     offset: 0.36,
-    darkness: 0.28
+    darkness: 0.24
   });
 
   const toneMappingEffect = new ToneMappingEffect({
@@ -79,8 +79,8 @@ export function createPostFX({ renderer, scene, camera, enabled = true }) {
   function render(deltaSec) {
     const dt = Math.min(0.1, Math.max(0, deltaSec || 1 / 60));
     currentBoost += (targetBoost - currentBoost) * (1 - Math.exp(-8.5 * dt));
-    bloomEffect.intensity = 0.42 + currentBoost * 0.34;
-    vignetteEffect.darkness = 0.28 + currentBoost * 0.17;
+    bloomEffect.intensity = 0.36 + currentBoost * 0.34;
+    vignetteEffect.darkness = 0.24 + currentBoost * 0.16;
 
     renderer.info.reset();
     renderer.info.autoReset = false;
