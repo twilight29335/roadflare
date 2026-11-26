@@ -124,87 +124,106 @@ function getCrosswalkTexture() {
   return tex;
 }
 
+function drawAspectLockedCentered(ctx, width, targetAspect, drawFn) {
+  const height = ctx.canvas.height || 128;
+  const canvasAspect = width / height;
+  const scaleX = targetAspect > 0 ? canvasAspect / targetAspect : 1;
+  ctx.save();
+  ctx.translate(width * 0.5, 0);
+  ctx.scale(scaleX, 1);
+  drawFn(ctx);
+  ctx.restore();
+}
+
 function getBrakeBoardTexture(label) {
   if (cachedBrakeBoardTex.has(label)) return cachedBrakeBoardTex.get(label);
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
+  c.width = 256;
+  c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#cbd5e1';
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = '#b91c1c';
-  ctx.fillRect(0, 0, 128, 26);
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(4, 4, 120, 120);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = 'bold 14px sans-serif';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#ff5a1f';
+  ctx.fillRect(0, 0, 256, 54);
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 14;
+  ctx.strokeRect(7, 7, 242, 242);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 28px "Barlow Condensed", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('BRAKE', 64, 18);
-  ctx.fillStyle = '#0f172a';
-  ctx.font = '900 48px sans-serif';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${label}m`, 64, 78);
+  ctx.fillText('BRAKE', 128, 30);
+  ctx.fillStyle = '#090d16';
+  ctx.font = '900 88px "Russo One", sans-serif';
+  ctx.fillText(`${label}m`, 128, 156);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   cachedBrakeBoardTex.set(label, tex);
   return tex;
 }
 
-function getTownGateTexture() {
+function getTownGateTexture(targetAspect = 10.2) {
   if (cachedTownGateTex) return cachedTownGateTex;
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
-  c.width = 512;
+  c.width = 1024;
   c.height = 128;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 512, 0);
-  g.addColorStop(0, '#0f172a');
-  g.addColorStop(0.5, '#1e3a5f');
-  g.addColorStop(1, '#0f172a');
+  const g = ctx.createLinearGradient(0, 0, 1024, 0);
+  g.addColorStop(0, '#090d16');
+  g.addColorStop(0.5, '#173154');
+  g.addColorStop(1, '#090d16');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 512, 128);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(0, 0, 512, 10);
-  ctx.fillRect(0, 118, 512, 10);
-  ctx.fillStyle = '#facc15';
-  ctx.font = 'bold 15px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('OLD HARBOR & MARINA PROMENADE', 256, 32);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '900 42px sans-serif';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('HARBOR TOWN', 256, 78);
+  ctx.fillRect(0, 0, 1024, 128);
+  ctx.fillStyle = '#00e5ff';
+  ctx.fillRect(0, 0, 1024, 10);
+  ctx.fillRect(0, 118, 1024, 10);
+  ctx.fillStyle = '#ff5a1f';
+  ctx.fillRect(0, 14, 24, 100);
+  ctx.fillRect(1000, 14, 24, 100);
+  drawAspectLockedCentered(ctx, 1024, targetAspect, (c2) => {
+    c2.fillStyle = '#f5b700';
+    c2.font = '700 22px "Barlow Condensed", sans-serif';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.fillText('OLD HARBOR & MARINA PROMENADE', 0, 34);
+    c2.fillStyle = '#f8fafc';
+    c2.font = '900 54px "Russo One", sans-serif';
+    c2.fillText('HARBOR TOWN', 0, 82);
+  });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   cachedTownGateTex = tex;
   return tex;
 }
 
-function getSectorBannerTexture(sectorIndex) {
-  if (cachedSectorBannerTex.has(sectorIndex)) return cachedSectorBannerTex.get(sectorIndex);
+function getSectorBannerTexture(sectorIndex, targetAspect = 17.5) {
+  const key = `${sectorIndex}_${Math.round(targetAspect * 10)}`;
+  if (cachedSectorBannerTex.has(key)) return cachedSectorBannerTex.get(key);
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 96;
+  c.width = 1024;
+  c.height = 128;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, 512, 96);
-  ctx.fillStyle = '#0ea5e9';
-  ctx.fillRect(0, 0, 512, 8);
-  ctx.fillRect(0, 88, 512, 8);
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(0, 0, 1024, 128);
+  ctx.fillStyle = '#00e5ff';
+  ctx.fillRect(0, 0, 1024, 10);
+  ctx.fillRect(0, 118, 1024, 10);
   ctx.fillStyle = '#ff5a1f';
-  ctx.fillRect(18, 22, 12, 52);
-  ctx.fillRect(482, 22, 12, 52);
-  ctx.fillStyle = '#f1f5f9';
-  ctx.font = '900 36px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`HORIZON  ·  SECTOR 0${sectorIndex}`, 256, 50);
+  ctx.fillRect(22, 22, 26, 84);
+  ctx.fillRect(976, 22, 26, 84);
+  drawAspectLockedCentered(ctx, 1024, targetAspect, (c2) => {
+    c2.fillStyle = '#f8fafc';
+    c2.font = '900 62px "Russo One", sans-serif';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.fillText(`HORIZON  ·  SECTOR 0${sectorIndex}`, 0, 66);
+  });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  cachedSectorBannerTex.set(sectorIndex, tex);
+  cachedSectorBannerTex.set(key, tex);
   return tex;
 }
 
@@ -213,21 +232,23 @@ function getSidePennantTexture() {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 128;
-  c.height = 384;
+  c.height = 512;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, 384);
-  g.addColorStop(0, '#e04812');
-  g.addColorStop(0.65, '#9a1f08');
-  g.addColorStop(1, '#0f172a');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#ff5a1f');
+  g.addColorStop(0.62, '#a32808');
+  g.addColorStop(1, '#090d16');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 384);
+  ctx.fillRect(0, 0, 128, 512);
   ctx.fillStyle = '#e2e8f0';
-  ctx.fillRect(0, 0, 128, 10);
-  ctx.fillRect(0, 374, 128, 10);
+  ctx.fillRect(0, 0, 128, 12);
+  ctx.fillRect(0, 500, 128, 12);
   ctx.save();
-  ctx.translate(64, 192);
+  ctx.translate(64, 256);
   ctx.rotate(-Math.PI * 0.5);
-  ctx.font = '900 40px sans-serif';
+  ctx.scale(4.0 / 3.587, 1);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 54px "Russo One", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('HORIZON', 0, 0);
@@ -238,40 +259,44 @@ function getSidePennantTexture() {
   return tex;
 }
 
-function getGantryBannerTexture(isFinish) {
-  if (isFinish && cachedFinishBannerTex) return cachedFinishBannerTex;
-  if (!isFinish && cachedStartBannerTex) return cachedStartBannerTex;
+function getGantryBannerTexture(isFinish, targetAspect = 11.4) {
+  const cacheMap = isFinish
+    ? (cachedFinishBannerTex instanceof Map ? cachedFinishBannerTex : (cachedFinishBannerTex = new Map()))
+    : (cachedStartBannerTex instanceof Map ? cachedStartBannerTex : (cachedStartBannerTex = new Map()));
+  const key = Math.round(targetAspect * 10);
+  if (cacheMap.has(key)) return cacheMap.get(key);
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
-  c.width = 512;
+  c.width = 1024;
   c.height = 128;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#090d16';
-  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillRect(0, 0, 1024, 128);
   const sq = 16;
   for (let y = 0; y < 128; y += sq) {
-    for (let x = 0; x < 64; x += sq) {
+    for (let x = 0; x < 96; x += sq) {
       ctx.fillStyle = (x / sq + y / sq) % 2 === 0 ? '#e2e8f0' : '#111827';
       ctx.fillRect(x, y, sq, sq);
-      ctx.fillRect(512 - 64 + x, y, sq, sq);
+      ctx.fillRect(1024 - 96 + x, y, sq, sq);
     }
   }
-  ctx.fillStyle = isFinish ? '#eab308' : '#ff5a1f';
-  ctx.fillRect(64, 0, 384, 14);
-  ctx.fillRect(64, 114, 384, 14);
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(isFinish ? 'CHECKERED LINE' : 'FESTIVAL CIRCUIT', 256, 30);
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '900 50px sans-serif';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(isFinish ? 'FINISH' : 'HORIZON', 256, 74);
+  ctx.fillStyle = isFinish ? '#f5b700' : '#ff5a1f';
+  ctx.fillRect(96, 0, 832, 12);
+  ctx.fillRect(96, 116, 832, 12);
+  drawAspectLockedCentered(ctx, 1024, targetAspect, (c2) => {
+    c2.fillStyle = '#94a3b8';
+    c2.font = '700 20px "Barlow Condensed", sans-serif';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.fillText(isFinish ? 'CHECKERED LINE' : 'FESTIVAL CIRCUIT', 0, 32);
+    c2.fillStyle = '#f8fafc';
+    c2.font = '900 62px "Russo One", sans-serif';
+    c2.fillText(isFinish ? 'FINISH' : 'HORIZON', 0, 82);
+  });
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  if (isFinish) cachedFinishBannerTex = tex;
-  else cachedStartBannerTex = tex;
+  cacheMap.set(key, tex);
   return tex;
 }
 
@@ -1203,7 +1228,11 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       const hw = s.widthMeters * 0.5 + 2.15;
       const colMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.62, roughness: 0.34 });
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 });
-      const signMat = new THREE.MeshStandardMaterial({ map: getTownGateTexture(), roughness: 0.36 });
+      const gateSpanW = hw * 2 + 1.0;
+      const signMat = new THREE.MeshStandardMaterial({
+        map: getTownGateTexture(gateSpanW / 1.6),
+        roughness: 0.36
+      });
       for (const side of [-1, 1]) {
         const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.35, 1.25), stoneMat);
         plinth.position.set(side * hw, 0.68, 0);
@@ -1214,7 +1243,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
         gateGroup.add(plinth, pillar);
       }
       const banner = new THREE.Mesh(
-        new THREE.BoxGeometry(hw * 2 + 1.0, 1.6, 0.58),
+        new THREE.BoxGeometry(gateSpanW, 1.6, 0.58),
         [colMat, colMat, colMat, colMat, signMat, signMat]
       );
       banner.position.set(0, 6.5, 0);
@@ -1290,7 +1319,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       }
 
       const spanW = hw * 2 + 1.2;
-      const bannerTex = getGantryBannerTexture(cp.isFinish && !cp.isStart);
+      const bannerTex = getGantryBannerTexture(cp.isFinish && !cp.isStart, spanW / 1.62);
       const bannerFaceMat = new THREE.MeshStandardMaterial({
         map: bannerTex,
         roughness: 0.38,
@@ -1358,8 +1387,9 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
         emissiveIntensity: 1.15,
         roughness: 0.22
       });
+      const spanW = hw * 2 + 0.8;
       const secBannerMat = new THREE.MeshStandardMaterial({
-        map: getSectorBannerTexture(cp.orderIndex),
+        map: getSectorBannerTexture(cp.orderIndex, spanW / 1.02),
         roughness: 0.38,
         metalness: 0.08
       });
@@ -1381,7 +1411,6 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
         pylonGroup.add(foot, post, fin, strip);
       }
 
-      const spanW = hw * 2 + 0.8;
       const topBeam = new THREE.Mesh(
         new THREE.BoxGeometry(spanW, 1.02, 0.58),
         [trussMat, trussMat, trussMat, trussMat, secBannerMat, secBannerMat]

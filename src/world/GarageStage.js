@@ -26,13 +26,13 @@ function createBackWallSignTexture() {
   ctx.fillRect(220, 212, 584, 4);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 86px sans-serif';
+  ctx.font = '900 92px "Russo One", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('HORIZON', 512, 112);
+  ctx.fillText('HORIZON', 512, 110);
 
   ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 23px sans-serif';
+  ctx.font = '700 25px "Barlow Condensed", sans-serif';
   ctx.fillText('FESTIVAL MOTORSPORT PAVILION  ·  PERFORMANCE ATELIER', 512, 176);
 
   const tex = new THREE.CanvasTexture(c);
@@ -94,7 +94,7 @@ function createTelemetryBoardTexture(sideLabel) {
   ctx.strokeRect(8, 8, 496, 240);
 
   ctx.fillStyle = '#00e5ff';
-  ctx.font = 'bold 18px sans-serif';
+  ctx.font = '700 21px "Barlow Condensed", sans-serif';
   ctx.fillText(sideLabel, 28, 40);
 
   // Subtle grid + torque curve

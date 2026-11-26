@@ -963,6 +963,10 @@ async function boot() {
     });
     vfxManager.refreshAssets?.();
 
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]);
+    }
+
     document.addEventListener('visibilitychange', () => {
       const hidden = document.visibilityState !== 'visible';
       audioEngine.setTabHidden?.(hidden);
