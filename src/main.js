@@ -700,6 +700,9 @@ if (import.meta.env.DEV) {
 
 // 9. Fixed 60 Hz Simulation Step
 function onFixedStep(dt) {
+  // Keep the pre-step pose for render interpolation (every tick, so paused cars stay still).
+  raceScene.snapshotPoses();
+
   if (inputManager.consumeMute()) {
     const nextMuted = !saveSystem.data.settings.muted;
     saveSystem.updateSettings({ muted: nextMuted });
@@ -774,8 +777,10 @@ function onFixedStep(dt) {
 // 10. Per-Frame Render Loop
 let hudTimer = 0;
 
-function onFrameRender(clampedDt, rawDt) {
+function onFrameRender(clampedDt, rawDt, alpha = 0) {
   const st = stateMachine.getState();
+  const interpolateCars = st === GAME_STATES.RACE || st === GAME_STATES.RESULTS || st === GAME_STATES.PAUSED;
+  if (interpolateCars) raceScene.applyRenderInterpolation(alpha);
   menuNavigator.updateGamepadNav(clampedDt);
 
   if (st === GAME_STATES.MAIN_MENU || st === GAME_STATES.GARAGE || st === GAME_STATES.TRACK_SELECT || st === GAME_STATES.CREDITS) {
@@ -848,6 +853,7 @@ function onFrameRender(clampedDt, rawDt) {
   if (!webglContextLost && postFx) {
     postFx.render(clampedDt);
   }
+  if (interpolateCars) raceScene.restorePhysicsPoses();
 
   if (import.meta.env.DEV && debugEl) {
     if (st === GAME_STATES.RACE) {

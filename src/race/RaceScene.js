@@ -13,6 +13,7 @@ import { AI_RIVAL_ROSTER } from './AiPersonalities.js';
 import { createAiRivalController } from './AiRivalController.js';
 import { createRaceSessionController } from './RaceSessionController.js';
 import { formatSpeedValue, getSpeedUnitLabel } from '../ui/HudController.js';
+import { createPoseInterpolator } from '../core/PoseInterpolator.js';
 
 /**
  * Encapsulates an entire playable 3D Race Event (Track, Spline-Carved Terrain,
@@ -55,12 +56,14 @@ export function createRaceScene({
   let raceSession = null;
   let activeTrackId = null;
   let visualClock = 0;
+  const poseInterpolator = createPoseInterpolator();
 
   function unload() {
     while (root.children.length > 0) {
       disposeHierarchy(root.children[0]);
     }
     if (vfxManager) vfxManager.clearAll();
+    poseInterpolator.clear();
     sampledTrack = null;
     terrainBundle = null;
     trackMeshBundle = null;
@@ -314,6 +317,12 @@ export function createRaceScene({
       root.add(ghostCar.carPhysicsRoot);
     }
 
+    poseInterpolator.track(playerCar.carPhysicsRoot, playerController.state);
+    for (const ai of aiRivals) {
+      poseInterpolator.track(ai.carWrapper.carPhysicsRoot, ai.vehicleController.state);
+    }
+    if (ghostCar) poseInterpolator.track(ghostCar.carPhysicsRoot);
+
     root.visible = true;
 
     return {
@@ -418,6 +427,10 @@ export function createRaceScene({
     },
     updateFixed,
     updateVisuals,
+    // Render interpolation: snapshot before each fixed step, apply before drawing, restore after.
+    snapshotPoses: () => poseInterpolator.snapshot(),
+    applyRenderInterpolation: (alpha) => poseInterpolator.apply(alpha),
+    restorePhysicsPoses: () => poseInterpolator.restore(),
     getActiveTrackId: () => activeTrackId,
     getRaceSession: () => raceSession,
     getPlayerController: () => playerController,
