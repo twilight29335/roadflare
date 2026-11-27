@@ -41,14 +41,14 @@
 :root {
   --accent: #ff5a1f;
   --accent-glow: rgba(255, 90, 31, 0.45);
-  --cyan: #00e5ff;
-  --gold: #facc15;
-  --emerald: #10b981;
+  --cyan: #d6dae0; /* neutral highlight; nitro uses its own blue */
+  --gold: #f0b429;
+  --emerald: #3cb878;
   --bg-panel: rgba(8, 12, 22, 0.86);
   --bg-panel-solid: rgba(10, 15, 27, 0.95);
   --border-subtle: rgba(255, 255, 255, 0.15);
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
+  --text-main: #f3f1ec;
+  --text-muted: #a0a4aa;
   --font-display: 'Russo One', sans-serif;
   --font-ui: 'Barlow Condensed', system-ui, sans-serif;
 }
@@ -162,8 +162,8 @@ canvas {
   letter-spacing: 0.36em;
   color: var(--cyan);
   padding: 4px 14px;
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(214, 218, 224, 0.35);
+  background: rgba(214, 218, 224, 0.08);
   transform: skewX(-12deg);
 }
 
@@ -173,7 +173,6 @@ canvas {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #ffffff;
-  text-shadow: 0 6px 32px var(--accent-glow);
   line-height: 1;
 }
 
@@ -205,7 +204,6 @@ canvas {
   height: 100%;
   width: 0%;
   background: linear-gradient(90deg, var(--accent), #ff9e44, var(--cyan));
-  box-shadow: 0 0 18px var(--accent-glow);
   transition: width 0.12s linear;
 }
 
@@ -283,9 +281,7 @@ canvas {
   gap: 12px;
   padding: 13px 22px;
   border: 1px solid rgba(255, 255, 255, 0.15);
-  border-left: 4px solid rgba(255, 255, 255, 0.32);
   background: rgba(15, 23, 42, 0.82);
-  backdrop-filter: blur(8px);
   color: #f8fafc;
   font-family: var(--font-display);
   font-size: 17px;
@@ -373,7 +369,6 @@ canvas {
   padding: 14px 16px;
   background: rgba(15, 23, 42, 0.68);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 3px solid var(--accent);
 }
 
 .menu-footer-badge .label {
@@ -444,7 +439,6 @@ canvas {
   width: min(450px, 44vw);
   padding: 24px 30px;
   background: linear-gradient(90deg, rgba(7, 11, 20, 0.98) 0%, rgba(7, 11, 20, 0.92) 86%, rgba(7, 11, 20, 0) 100%);
-  backdrop-filter: blur(10px);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -551,8 +545,8 @@ canvas {
 
 .spec-pill.cyan {
   color: var(--cyan);
-  border-color: rgba(0, 229, 255, 0.35);
-  background: rgba(0, 229, 255, 0.09);
+  border-color: rgba(214, 218, 224, 0.35);
+  background: rgba(214, 218, 224, 0.09);
 }
 
 .car-desc {
@@ -683,7 +677,6 @@ canvas {
   padding: 5px 10px;
   background: rgba(250, 204, 21, 0.12);
   border: 1px solid rgba(250, 204, 21, 0.4);
-  border-left: 3px solid var(--gold);
   color: #fef08a;
   font-size: 12px;
   font-weight: 700;
@@ -758,7 +751,6 @@ canvas {
   position: absolute;
   inset: 0;
   background: rgba(5, 9, 17, 0.78);
-  backdrop-filter: blur(9px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -912,7 +904,6 @@ canvas {
   color: #e2e8f0;
   background: rgba(8, 12, 22, 0.76);
   padding: 2px 7px;
-  border-left: 2px solid var(--cyan);
 }
 
 .track-badge {
@@ -1256,7 +1247,6 @@ kbd {
   background: var(--accent);
   padding: 10px 18px;
   transform: skewX(-10deg);
-  box-shadow: 0 8px 24px var(--accent-glow);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1303,7 +1293,6 @@ kbd {
 
 .hud-timing-plate {
   background: var(--bg-panel);
-  backdrop-filter: blur(8px);
   border: 1px solid var(--border-subtle);
   padding: 8px 14px;
   transform: skewX(-10deg);
@@ -1346,7 +1335,6 @@ kbd {
   right: 24px;
   width: 226px;
   background: var(--bg-panel);
-  backdrop-filter: blur(8px);
   border: 1px solid var(--border-subtle);
   border-right: 3px solid var(--accent);
   padding: 8px 12px;
@@ -1450,7 +1438,6 @@ kbd {
   background: rgba(8, 12, 22, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-bottom: none;
-  border-left: 3px solid var(--cyan);
   padding: 4px 8px;
   font-size: 11px;
   font-weight: 800;
@@ -1468,9 +1455,7 @@ kbd {
   width: 178px;
   height: 168px;
   background: rgba(8, 12, 22, 0.78);
-  backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-left: 3px solid var(--accent);
   padding: 6px;
 }
 
@@ -1588,7 +1573,6 @@ kbd {
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 3px;
   padding: 4px 10px 6px;
-  backdrop-filter: blur(6px);
 }
 
 .hud-nitro-label {
@@ -1743,7 +1727,6 @@ kbd {
   gap: 4px;
   background: rgba(8, 12, 22, 0.90);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-left: 4px solid var(--accent);
   padding: 6px 14px;
   min-width: 280px;
   transform: skewX(-10deg);
@@ -1809,8 +1792,7 @@ kbd {
 
 .hud-toast {
   background: rgba(8, 12, 22, 0.90);
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  border-left: 4px solid var(--cyan);
+  border: 1px solid rgba(214, 218, 224, 0.35);
   padding: 8px 24px;
   font-family: var(--font-display);
   font-size: 21px;
@@ -1869,9 +1851,7 @@ kbd {
   gap: 9px;
   padding: 7px 14px;
   background: rgba(8, 12, 22, 0.84);
-  backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-left: 3px solid var(--cyan);
   color: #e2e8f0;
   font-family: var(--font-ui);
   font-size: 12.5px;
@@ -2014,7 +1994,6 @@ kbd {
 .res-kpi-card {
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 3px solid var(--cyan);
   padding: 8px 12px;
   display: flex;
   flex-direction: column;
@@ -2062,7 +2041,7 @@ kbd {
 }
 
 .race-btn.time-attack-btn {
-  border-color: rgba(0, 229, 255, 0.45);
+  border-color: rgba(214, 218, 224, 0.45);
   border-left-color: var(--cyan);
   background: linear-gradient(95deg, rgba(2, 132, 199, 0.24) 0%, rgba(15, 23, 42, 0.90) 100%);
   color: #e0f2fe;
@@ -2076,7 +2055,6 @@ kbd {
 
 .live-dot.cyan {
   background: var(--cyan);
-  box-shadow: 0 0 8px var(--cyan);
 }
 
 .ta-pace-delta {
@@ -2086,7 +2064,6 @@ kbd {
   padding: 4px 6px;
   margin-bottom: 5px;
   background: rgba(255, 255, 255, 0.05);
-  border-left: 3px solid var(--cyan);
   color: #e2e8f0;
   font-variant-numeric: tabular-nums;
 }
@@ -2126,7 +2103,6 @@ kbd {
 .hud-callout-pill {
   background: rgba(8, 12, 22, 0.88);
   border: 1px solid rgba(74, 222, 128, 0.55);
-  border-left: 4px solid #4ade80;
   color: #bbf7d0;
   padding: 5px 18px;
   font-size: 14px;
@@ -2195,7 +2171,6 @@ kbd {
 .hud-corner-cue {
   background: rgba(8, 12, 22, 0.86);
   border: 1px solid rgba(250, 204, 21, 0.65);
-  border-left: 4px solid #facc15;
   color: #fef08a;
   padding: 5px 18px;
   font-family: var(--font-display);
@@ -2519,7 +2494,6 @@ kbd {
   margin-bottom: 12px;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 3px solid var(--accent);
 }
 
 .res-xp-track {
@@ -2561,7 +2535,6 @@ kbd {
   margin-bottom: 12px;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(250, 204, 21, 0.25);
-  border-left: 3px solid var(--gold);
 }
 
 .cup-board-title {
@@ -2651,7 +2624,6 @@ body.touch-controls-active .hud-lower-cues {
   background: rgba(8, 12, 22, 0.72);
   border: 2px solid rgba(255, 255, 255, 0.28);
   border-radius: 2px;
-  backdrop-filter: blur(6px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
   touch-action: none;
   user-select: none;
@@ -2927,7 +2899,6 @@ input:focus-visible {
 .howto-card {
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 3px solid var(--accent);
   padding: 11px 14px;
 }
 
@@ -2981,9 +2952,8 @@ input:focus-visible {
 .privacy-notice-box {
   margin-top: 4px;
   padding: 10px 12px;
-  background: rgba(0, 229, 255, 0.07);
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-left: 3px solid var(--cyan);
+  background: rgba(214, 218, 224, 0.07);
+  border: 1px solid rgba(214, 218, 224, 0.25);
   font-size: 13.5px;
   color: #e2e8f0;
 }
@@ -3250,7 +3220,7 @@ input:focus-visible {
 
 body.kb-gp-nav .race-btn:focus {
   border-color: var(--cyan);
-  box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.55), 0 8px 24px rgba(0, 229, 255, 0.25);
+  box-shadow: 0 0 0 2px rgba(214, 218, 224, 0.55), 0 8px 24px rgba(214, 218, 224, 0.25);
 }
 
 body.kb-gp-nav .menu-nav .race-btn:focus {
@@ -3259,7 +3229,7 @@ body.kb-gp-nav .menu-nav .race-btn:focus {
 
 body.kb-gp-nav .track-card:focus {
   border-color: var(--cyan);
-  box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.55), 0 12px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 2px rgba(214, 218, 224, 0.55), 0 12px 28px rgba(0, 0, 0, 0.5);
   transform: translateY(-2px);
 }
 
@@ -3270,8 +3240,8 @@ body.kb-gp-nav .track-card:focus {
   font-weight: 800;
   letter-spacing: 0.14em;
   padding: 1px 7px;
-  background: rgba(0, 229, 255, 0.18);
-  border: 1px solid rgba(0, 229, 255, 0.65);
+  background: rgba(214, 218, 224, 0.18);
+  border: 1px solid rgba(214, 218, 224, 0.65);
   color: var(--cyan);
   white-space: nowrap;
 }
@@ -3365,7 +3335,7 @@ body.kb-gp-nav .track-card:focus {
 
 .text-link-btn:hover {
   border-color: var(--cyan);
-  background: rgba(0, 229, 255, 0.14);
+  background: rgba(214, 218, 224, 0.14);
   color: #ffffff;
 }
 
@@ -3390,7 +3360,6 @@ body.kb-gp-nav .track-card:focus {
   padding: 6px 10px;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.13);
-  border-left: 3px solid rgba(255, 255, 255, 0.28);
   color: #e2e8f0;
   font-family: var(--font-ui);
   cursor: pointer;
@@ -3450,7 +3419,6 @@ body.kb-gp-nav .track-card:focus {
   padding: 7px 12px;
   background: rgba(15, 23, 42, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-left: 3px solid var(--cyan);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -3512,8 +3480,7 @@ body.kb-gp-nav .track-card:focus {
 
 .hud-coaching-pill {
   background: rgba(8, 12, 22, 0.88);
-  border: 1px solid rgba(0, 229, 255, 0.48);
-  border-left: 4px solid var(--cyan);
+  border: 1px solid rgba(214, 218, 224, 0.48);
   color: #e0f2fe;
   padding: 5px 15px;
   font-size: 12.5px;
@@ -3555,9 +3522,8 @@ body.kb-gp-nav .track-card:focus {
   min-height: 38px;
   padding: 6px 13px;
   background: rgba(8, 12, 22, 0.84);
-  backdrop-filter: blur(6px);
   border: 1.5px solid rgba(255, 255, 255, 0.26);
-  border-bottom: 2px solid rgba(0, 229, 255, 0.55);
+  border-bottom: 2px solid rgba(214, 218, 224, 0.55);
   border-radius: 2px;
   color: #f8fafc;
   font-family: var(--font-display);
@@ -3760,4 +3726,17 @@ body.reduced-motion *::after {
     animation: none !important;
     opacity: 0 !important;
   }
+}
+
+
+/* Minimal HUD layout (Settings > HUD Layout): position, lap, time, speed, nitro and the minimap only. */
+body.hud-minimal #hud-standings-board,
+body.hud-minimal #hud-cur-lap-block,
+body.hud-minimal #hud-desktop-key-hints,
+body.hud-minimal #hud-shift-leds {
+  display: none !important;
+}
+
+.live-dot {
+  display: none;
 }

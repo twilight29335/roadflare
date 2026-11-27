@@ -66,7 +66,6 @@
       <div class="screen-layer hidden" id="screen-main-menu">
         <aside class="menu-left-rail" aria-label="Main Menu">
           <div class="menu-header">
-            <div class="menu-kicker">COUNTY ROAD RACING</div>
             <div class="brand-logo">KESTREL <span>RUN</span></div>
             <div class="brand-tag">DAYTIME ARCADE RACING</div>
           </div>
@@ -128,7 +127,6 @@
         <aside class="garage-panel" aria-label="Garage and Paint">
           <div class="screen-title-row">
             <div>
-              <div class="panel-kicker">SHOWROOM PAVILION</div>
               <h2 class="screen-title">Garage</h2>
             </div>
             <button type="button" class="race-btn compact" id="btn-garage-back"><span id="garage-back-label">← Menu</span></button>
@@ -195,7 +193,6 @@
           <div class="modal-frame" role="dialog" aria-modal="true" aria-labelledby="title-track-select">
             <div class="screen-title-row">
               <div>
-                <div class="panel-kicker">CHAMPIONSHIP EVENTS</div>
                 <h2 class="screen-title" id="title-track-select">Select Event</h2>
               </div>
               <button type="button" class="race-btn compact" id="btn-track-back"><span>← Main Menu <kbd>Esc</kbd></span></button>
@@ -243,7 +240,6 @@
           <div class="modal-frame settings-frame" role="dialog" aria-modal="true" aria-labelledby="title-settings">
             <div class="screen-title-row">
               <div>
-                <div class="panel-kicker">AUDIO, DISPLAY, ACCESSIBILITY &amp; INPUT</div>
                 <h2 class="screen-title" id="title-settings">Settings &amp; Controls</h2>
               </div>
               <button type="button" class="race-btn compact" id="btn-settings-top-close"><span>Close <kbd>Esc</kbd></span></button>
@@ -297,6 +293,13 @@
                     <option value="auto">Auto (Touch Devices)</option>
                     <option value="on">Always On</option>
                     <option value="off">Off</option>
+                  </select>
+                </div>
+                <div class="setting-row">
+                  <label for="set-hud-layout">HUD Layout</label>
+                  <select id="set-hud-layout" class="setting-select">
+                    <option value="full">Full</option>
+                    <option value="minimal">Minimal</option>
                   </select>
                 </div>
                 <div class="setting-row">
@@ -363,7 +366,6 @@
           <div class="modal-frame narrow" role="dialog" aria-modal="true" aria-labelledby="title-paused">
             <div class="screen-title-row">
               <div>
-                <div class="panel-kicker">RACE SUSPENDED</div>
                 <h2 class="screen-title" id="title-paused">Paused</h2>
               </div>
               <button type="button" class="race-btn compact" id="btn-pause-top-resume"><span>Resume <kbd>Esc</kbd></span></button>
@@ -387,7 +389,6 @@
           <div class="modal-frame results-frame" role="dialog" aria-modal="true" aria-labelledby="results-title">
             <div class="screen-title-row">
               <div>
-                <div class="panel-kicker">OFFICIAL EVENT CLASSIFICATION</div>
                 <h2 class="screen-title" id="results-title">1ST PLACE — VICTORY!</h2>
               </div>
               <div class="results-shortcut-hint"><kbd>R</kbd> Retry · <kbd>Enter</kbd> Continue · <kbd>Esc</kbd> Events</div>
@@ -443,7 +444,6 @@
           <div class="modal-frame narrow" role="dialog" aria-modal="true" aria-labelledby="title-howto">
             <div class="screen-title-row">
               <div>
-                <div class="panel-kicker">FIRST-TIME DRIVER BRIEFING</div>
                 <h2 class="screen-title" id="title-howto">How to Play</h2>
               </div>
               <button type="button" class="race-btn compact" id="btn-howto-top-close"><span>Close <kbd>Esc</kbd></span></button>
@@ -493,7 +493,6 @@
           <div class="modal-frame narrow" role="dialog" aria-modal="true" aria-labelledby="title-credits">
             <div class="screen-title-row">
               <div>
-                <div class="panel-kicker">KESTREL RUN v1.0.0 · OPEN-LICENSE ATTRIBUTION</div>
                 <h2 class="screen-title" id="title-credits">Credits &amp; Licenses</h2>
               </div>
               <button type="button" class="race-btn compact" id="btn-credits-top-close"><span>Close <kbd>Esc</kbd></span></button>
@@ -559,8 +558,7 @@
         <div class="hud-standings-board" id="hud-standings-board">
           <div class="hud-standings-header">
             <span>LIVE STANDINGS</span>
-            <span class="live-dot"></span>
-          </div>
+            </div>
           <div class="hud-standings-rows" id="hud-standings-rows"></div>
         </div>
 
@@ -568,8 +566,7 @@
         <div class="hud-standings-board hud-timeattack-card hidden" id="hud-timeattack-card">
           <div class="hud-standings-header">
             <span>TIME ATTACK PACE</span>
-            <span class="live-dot cyan"></span>
-          </div>
+            </div>
           <div class="ta-pace-delta" id="hud-ta-pace-delta">--.--s VS GOLD</div>
           <div class="ta-targets-list" id="hud-ta-targets-list"></div>
         </div>

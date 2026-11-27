@@ -754,6 +754,8 @@ export function createMenuController({
 
     const speedUnitSel = document.getElementById('set-speed-unit');
     if (speedUnitSel) speedUnitSel.value = s.speedUnit || 'kmh';
+    const hudLayoutSel = document.getElementById('set-hud-layout');
+    if (hudLayoutSel) hudLayoutSel.value = s.hudLayout || 'full';
 
     const touchSel = document.getElementById('set-touch-controls');
     if (touchSel) touchSel.value = s.touchControls || 'auto';
@@ -1305,6 +1307,12 @@ export function createMenuController({
     document.getElementById('set-speed-unit')?.addEventListener('change', (e) => {
       audioEngine.playUiClick();
       saveSystem.updateSettings({ speedUnit: e.target.value });
+      if (onSettingsChanged) onSettingsChanged(saveSystem.data.settings);
+    });
+
+    document.getElementById('set-hud-layout')?.addEventListener('change', (e) => {
+      audioEngine.playUiClick();
+      saveSystem.updateSettings({ hudLayout: e.target.value });
       if (onSettingsChanged) onSettingsChanged(saveSystem.data.settings);
     });
 

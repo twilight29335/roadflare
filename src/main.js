@@ -195,6 +195,7 @@ function applyUiVisualSettings(settings) {
   const scale = settings.uiScale ?? 1.0;
   document.documentElement?.style.setProperty('--ui-scale', String(scale));
   document.body?.classList.toggle('reduced-motion', Boolean(settings.reducedMotion));
+  document.body?.classList.toggle('hud-minimal', settings.hudLayout === 'minimal');
   inputManager.setKeyBindings(settings.keyBindings);
   hudController.setHudPreferences({
     speedUnit: settings.speedUnit || 'kmh',

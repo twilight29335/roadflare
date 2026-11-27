@@ -189,3 +189,16 @@ describe('Session track progression', () => {
     expect(createSaveSystem(store).isTrackUnlocked('harbor-town-sprint')).toBe(false);
   });
 });
+
+describe('HUD layout setting', () => {
+  it('defaults to Full, persists Minimal, and rejects unknown values', () => {
+    const mem = new Map();
+    const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+    const save = createSaveSystem(store);
+    expect(save.data.settings.hudLayout).toBe('full');
+    save.updateSettings({ hudLayout: 'minimal' });
+    expect(createSaveSystem(store).data.settings.hudLayout).toBe('minimal');
+    save.updateSettings({ hudLayout: 'tiny' });
+    expect(save.data.settings.hudLayout).toBe('full');
+  });
+});
