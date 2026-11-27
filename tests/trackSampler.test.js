@@ -83,7 +83,7 @@ describe('TrackSampler v2 & Carved Terrain', () => {
 
   it('triggers checkpoints at the exact gate distance instead of 12m early', () => {
     const track = buildSampledTrack(TRACK_DEFINITIONS['harbor-town-sprint'], { spacingMeters: 2.0 });
-    const car = buildCarEntity({ carId: 'apex-v12' });
+    const car = buildCarEntity({ carId: 'vantor-x' });
     const ctrl = createArcadeVehicleController({ carWrapper: car, sampledTrack: track });
     const session = createRaceSessionController({
       sampledTrack: track,
@@ -110,7 +110,7 @@ describe('TrackSampler v2 & Carved Terrain', () => {
     const track = buildSampledTrack(TRACK_DEFINITIONS['harbor-town-sprint'], { spacingMeters: 2.0 });
     expect(track.checkpoints[0].distanceMeters).toBeGreaterThanOrEqual(48);
 
-    const car = buildCarEntity({ carId: 'apex-v12' });
+    const car = buildCarEntity({ carId: 'vantor-x' });
     const ctrl = createArcadeVehicleController({ carWrapper: car, sampledTrack: track });
     let finishedSummary = null;
     const session = createRaceSessionController({

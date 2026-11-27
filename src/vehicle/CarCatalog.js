@@ -1,18 +1,17 @@
 /**
- * Full Vehicle Catalog: Supercars, Street Tuners, Muscle GT, 4x4 Pickup, Performance SUV, and Off-Road Buggy.
- * Normalized to authentic athletic motorsport proportions (~4.45–4.80 m length, ~1.85–2.15 m width).
+ * Vehicle catalog: six original cars built from the Kenney Car Kit (CC0), scaled to ~4.5–4.9 m long.
  */
 export const PAINT_SWATCHES = Object.freeze([
-  { id: 'crimson', name: 'Corsa Red', hex: 0xd91424, css: '#e62937' },
+  { id: 'crimson', name: 'Signal Red', hex: 0xd91424, css: '#e62937' },
   { id: 'cobalt', name: 'Cobalt Blue', hex: 0x155ee0, css: '#1d6ff2' },
   { id: 'solar', name: 'Solar Orange', hex: 0xf2560d, css: '#ff6b1a' },
-  { id: 'emerald', name: 'British Emerald', hex: 0x0b9668, css: '#10b981' },
-  { id: 'gold', name: 'Giallo Gold', hex: 0xeba800, css: '#f5b700' },
+  { id: 'emerald', name: 'Pine Emerald', hex: 0x0b9668, css: '#10b981' },
+  { id: 'gold', name: 'Sunflower Gold', hex: 0xeba800, css: '#f5b700' },
   { id: 'miami', name: 'Riviera Cyan', hex: 0x00a8cc, css: '#06b6d4' },
   { id: 'pearl', name: 'Pearl White', hex: 0xeef2f7, css: '#f1f5f9' },
   { id: 'violet', name: 'Hyper Violet', hex: 0x7642eb, css: '#8b5cf6' },
   { id: 'magenta', name: 'Kestrel Rose', hex: 0xd61f69, css: '#ec4899' },
-  { id: 'verde', name: 'Manthey Lime', hex: 0x65c914, css: '#84cc16' },
+  { id: 'verde', name: 'Meadow Lime', hex: 0x65c914, css: '#84cc16' },
   { id: 'titanium', name: 'Liquid Silver', hex: 0x9aa6b8, css: '#cbd5e1' },
   { id: 'stealth', name: 'Stealth Carbon', hex: 0x1e2634, css: '#263040' },
   {
@@ -53,19 +52,28 @@ export const PAINT_BY_ID = Object.freeze(
   Object.fromEntries(PAINT_SWATCHES.map((p) => [p.id, p]))
 );
 
+// Kenney Car Kit (CC0) models share one 512x512 colormap laid out as a 16x4 grid of
+// palette cells (32x128 px each). `paintCells` lists the [column, row] cells used for the
+// body paint of each model; `tailCells` are the red taillight cells that glow when braking.
+const KENNEY_WHEEL_NODES = Object.freeze(['wheel-front-left', 'wheel-front-right', 'wheel-back-left', 'wheel-back-right']);
+const KENNEY_TAIL_CELLS = Object.freeze([[4, 3], [5, 3]]);
+
 export const CAR_CATALOG = Object.freeze({
-  'apex-v12': {
-    id: 'apex-v12',
-    name: 'Apex V12',
-    classLabel: 'SUPERCAR',
-    powertrain: '6.5L V12',
+  'vantor-x': {
+    id: 'vantor-x',
+    name: 'Vantor X',
+    classLabel: 'PROTOTYPE',
+    powertrain: '4.0L V10 HYBRID',
     drivetrain: 'RWD',
-    horsepower: 770,
-    weightKg: 1420,
-    description: 'Mid-engine V12 flagship with razor-sharp aerodynamics and blistering straight-line pace.',
-    modelKey: 'supercar-v12',
-    scaleFactor: 0.0094,
+    horsepower: 780,
+    weightKg: 1380,
+    description: 'Low-slung track prototype with the highest top speed in the paddock.',
+    modelKey: 'kenney-race-future',
+    scaleFactor: 1.7,
     yawCorrectionRad: Math.PI,
+    wheelNodeNames: KENNEY_WHEEL_NODES,
+    paintCells: [[14, 1], [15, 1]],
+    tailCells: KENNEY_TAIL_CELLS,
     engineProfile: 'hyper',
     displayStats: { speed: 98, accel: 91, handling: 89, nitro: 89 },
     physics: {
@@ -83,18 +91,21 @@ export const CAR_CATALOG = Object.freeze({
     }
   },
 
-  'veloce-f40': {
-    id: 'veloce-f40',
-    name: 'Veloce F40',
-    classLabel: 'CLASSIC SUPER',
-    powertrain: '2.9L TT V8',
+  'pinwheel-f': {
+    id: 'pinwheel-f',
+    name: 'Pinwheel F',
+    classLabel: 'OPEN-WHEEL',
+    powertrain: '3.0L V8',
     drivetrain: 'RWD',
-    horsepower: 685,
-    weightKg: 1190,
-    description: 'Featherweight twin-turbo wedge icon with ferocious cornering grip and raw turbo punch.',
-    modelKey: 'supercar-wedge',
-    scaleFactor: 0.58,
+    horsepower: 650,
+    weightKg: 980,
+    description: 'Featherweight open-wheeler with the sharpest turn-in and the most grip of any car.',
+    modelKey: 'kenney-race',
+    scaleFactor: 1.75,
     yawCorrectionRad: Math.PI,
+    wheelNodeNames: KENNEY_WHEEL_NODES,
+    paintCells: [[12, 1], [13, 1]],
+    tailCells: KENNEY_TAIL_CELLS,
     engineProfile: 'formula',
     displayStats: { speed: 93, accel: 92, handling: 97, nitro: 87 },
     physics: {
@@ -112,23 +123,26 @@ export const CAR_CATALOG = Object.freeze({
     }
   },
 
-  'spectre-gtr': {
-    id: 'spectre-gtr',
-    name: 'Spectre GT-R',
-    classLabel: 'AWD HYPER',
-    powertrain: '3.8L TT V6',
+  'grenadine-rs': {
+    id: 'grenadine-rs',
+    name: 'Grenadine RS',
+    classLabel: 'AWD SPORT',
+    powertrain: '2.5L TURBO I5',
     drivetrain: 'AWD',
-    horsepower: 820,
-    weightKg: 1540,
-    description: 'All-wheel-drive track weapon engineered to dominate mountain hairpins and summit straights.',
-    modelKey: 'supercar-gtr',
-    scaleFactor: 0.75,
+    horsepower: 560,
+    weightKg: 1490,
+    description: 'All-wheel-drive sport sedan with explosive launches and a planted, forgiving balance.',
+    modelKey: 'kenney-sedan-sports',
+    scaleFactor: 1.75,
     yawCorrectionRad: Math.PI,
+    wheelNodeNames: KENNEY_WHEEL_NODES,
+    paintCells: [[12, 1], [13, 1]],
+    tailCells: KENNEY_TAIL_CELLS,
     engineProfile: 'hyper',
-    displayStats: { speed: 95, accel: 98, handling: 93, nitro: 94 },
+    displayStats: { speed: 90, accel: 98, handling: 93, nitro: 94 },
     physics: {
-      maxForwardSpeedMps: 67.2,
-      maxNitroSpeedMps: 79.0,
+      maxForwardSpeedMps: 66.0,
+      maxNitroSpeedMps: 78.0,
       forwardAccelMps2: 32.5,
       nitroAccelMps2: 45.5,
       lowSpeedMaxSteerRad: 0.50,
@@ -141,18 +155,21 @@ export const CAR_CATALOG = Object.freeze({
     }
   },
 
-  'kuro-rx': {
-    id: 'kuro-rx',
-    name: 'Kuro RX',
-    classLabel: 'STREET TUNER',
-    powertrain: '1.3L TT ROTARY',
-    drivetrain: 'RWD',
-    horsepower: 540,
-    weightKg: 1240,
-    description: 'Twin-rotor street coupe tuned for effortless drifts, fast nitro charge, and tight town corners.',
-    modelKey: 'supercar-rx',
-    scaleFactor: 1.04,
+  'kiwi-turbo': {
+    id: 'kiwi-turbo',
+    name: 'Kiwi Turbo',
+    classLabel: 'HOT HATCH',
+    powertrain: '1.6L TURBO I4',
+    drivetrain: 'FWD',
+    horsepower: 420,
+    weightKg: 1180,
+    description: 'Nimble hot hatch that drifts easily, charges nitro fast, and loves tight town corners.',
+    modelKey: 'kenney-hatchback-sports',
+    scaleFactor: 1.6,
     yawCorrectionRad: Math.PI,
+    wheelNodeNames: KENNEY_WHEEL_NODES,
+    paintCells: [[6, 1], [7, 1]],
+    tailCells: KENNEY_TAIL_CELLS,
     engineProfile: 'rally',
     displayStats: { speed: 81, accel: 87, handling: 95, nitro: 95 },
     physics: {
@@ -170,47 +187,21 @@ export const CAR_CATALOG = Object.freeze({
     }
   },
 
-  'titan-v8': {
-    id: 'titan-v8',
-    name: 'Titan V8',
-    classLabel: 'MUSCLE GT',
-    powertrain: '6.2L SC V8',
-    drivetrain: 'RWD',
-    horsepower: 715,
-    weightKg: 1760,
-    description: 'Supercharged V8 brute with massive launch torque and rock-solid high-speed stability.',
-    modelKey: 'supercar-muscle',
-    scaleFactor: 0.41,
-    yawCorrectionRad: Math.PI,
-    engineProfile: 'gt',
-    displayStats: { speed: 86, accel: 92, handling: 78, nitro: 84 },
-    physics: {
-      maxForwardSpeedMps: 62.5,
-      maxNitroSpeedMps: 74.0,
-      forwardAccelMps2: 30.0,
-      nitroAccelMps2: 42.0,
-      lowSpeedMaxSteerRad: 0.46,
-      highSpeedMaxSteerRad: 0.18,
-      baseYawRateFactor: 2.15,
-      normalLateralGripRate: 13.0,
-      handbrakeLateralGripRate: 3.0,
-      nitroDrainPerSecond: 25.0,
-      nitroDriftBonusRegenPerSecond: 14.0
-    }
-  },
-
-  'atlas-4x4': {
-    id: 'atlas-4x4',
-    name: 'Atlas 4x4',
-    classLabel: 'PICKUP TRUCK',
+  'bramble-4x4': {
+    id: 'bramble-4x4',
+    name: 'Bramble 4x4',
+    classLabel: 'PICKUP',
     powertrain: '5.0L V8 4WD',
     drivetrain: '4WD',
-    horsepower: 560,
+    horsepower: 520,
     weightKg: 2120,
-    description: 'Heavy-duty crew-cab pickup with unstoppable momentum, high ride height, and bully weight.',
-    modelKey: 'vehicle-pickup',
-    scaleFactor: 2.28,
+    description: 'Heavy pickup with unstoppable momentum that shrugs off grass, sand and contact.',
+    modelKey: 'kenney-truck',
+    scaleFactor: 1.65,
     yawCorrectionRad: Math.PI,
+    wheelNodeNames: KENNEY_WHEEL_NODES,
+    paintCells: [[6, 1], [7, 1]],
+    tailCells: KENNEY_TAIL_CELLS,
     engineProfile: 'gt',
     displayStats: { speed: 78, accel: 84, handling: 76, nitro: 85 },
     physics: {
@@ -229,18 +220,21 @@ export const CAR_CATALOG = Object.freeze({
     }
   },
 
-  'nomad-suv': {
-    id: 'nomad-suv',
-    name: 'Nomad V8 SUV',
+  'moraine-sport': {
+    id: 'moraine-sport',
+    name: 'Moraine Sport',
     classLabel: 'SPORT SUV',
-    powertrain: '4.4L TT V8',
+    powertrain: '3.6L TURBO V6',
     drivetrain: 'AWD',
-    horsepower: 635,
-    weightKg: 2040,
-    description: 'Twin-turbocharged luxury SUV blending commanding road presence with all-terrain poise.',
-    modelKey: 'vehicle-suv',
-    scaleFactor: 0.72,
+    horsepower: 540,
+    weightKg: 1980,
+    description: 'Tall all-wheel-drive SUV that stays composed off the racing line.',
+    modelKey: 'kenney-suv',
+    scaleFactor: 1.85,
     yawCorrectionRad: Math.PI,
+    wheelNodeNames: KENNEY_WHEEL_NODES,
+    paintCells: [[6, 1], [7, 1]],
+    tailCells: KENNEY_TAIL_CELLS,
     engineProfile: 'gt',
     displayStats: { speed: 80, accel: 84, handling: 80, nitro: 84 },
     physics: {
@@ -257,47 +251,9 @@ export const CAR_CATALOG = Object.freeze({
       nitroDriftBonusRegenPerSecond: 14.0,
       offroadRetention: 0.91
     }
-  },
-
-  'dune-buggy': {
-    id: 'dune-buggy',
-    name: 'Dune Raid',
-    classLabel: 'OFF-ROAD BUGGY',
-    powertrain: '2.4L TURBO',
-    drivetrain: 'RWD',
-    horsepower: 490,
-    weightKg: 890,
-    description: 'Tubular desert rail buggy with instant steering response and wild drift angles.',
-    modelKey: 'vehicle-buggy',
-    scaleFactor: 1.16,
-    yawCorrectionRad: -Math.PI * 0.5,
-    wheelNodeNames: ['group228842624', 'group1863958756', 'group552694142', 'group35187853'],
-    engineProfile: 'rally',
-    displayStats: { speed: 76, accel: 89, handling: 94, nitro: 90 },
-    physics: {
-      maxForwardSpeedMps: 57.5,
-      maxNitroSpeedMps: 70.0,
-      forwardAccelMps2: 29.2,
-      nitroAccelMps2: 42.0,
-      lowSpeedMaxSteerRad: 0.54,
-      highSpeedMaxSteerRad: 0.23,
-      baseYawRateFactor: 2.5,
-      normalLateralGripRate: 13.8,
-      handbrakeLateralGripRate: 2.8,
-      nitroDrainPerSecond: 22.0,
-      nitroDriftBonusRegenPerSecond: 18.0,
-      offroadRetention: 0.96
-    }
   }
 });
 
-export const PLAYABLE_CAR_LIST = Object.freeze([
-  CAR_CATALOG['apex-v12'],
-  CAR_CATALOG['veloce-f40'],
-  CAR_CATALOG['spectre-gtr'],
-  CAR_CATALOG['kuro-rx'],
-  CAR_CATALOG['titan-v8'],
-  CAR_CATALOG['atlas-4x4'],
-  CAR_CATALOG['nomad-suv'],
-  CAR_CATALOG['dune-buggy']
-]);
+export const DEFAULT_CAR_ID = 'vantor-x';
+
+export const PLAYABLE_CAR_LIST = Object.freeze(Object.values(CAR_CATALOG));

@@ -1,5 +1,5 @@
 import { TRACK_DEFINITIONS } from '../track/TrackDefinitions.js';
-import { PAINT_BY_ID } from '../vehicle/CarCatalog.js';
+import { PAINT_BY_ID, PLAYABLE_CAR_LIST, DEFAULT_CAR_ID } from '../vehicle/CarCatalog.js';
 
 /**
  * Session-based in-memory gameplay state + lightweight localStorage preferences.
@@ -20,16 +20,7 @@ export const DEFAULT_TRACK_ORDER = Object.freeze([
   'redrock-canyon-gp'
 ]);
 
-export const ALL_CAR_IDS = Object.freeze([
-  'apex-v12',
-  'veloce-f40',
-  'spectre-gtr',
-  'kuro-rx',
-  'titan-v8',
-  'atlas-4x4',
-  'nomad-suv',
-  'dune-buggy'
-]);
+export const ALL_CAR_IDS = Object.freeze(PLAYABLE_CAR_LIST.map((c) => c.id));
 
 export const DRIVER_RANK_TIERS = Object.freeze([
   { level: 1, minPoints: 0, title: 'Rookie Contender' },
@@ -146,7 +137,7 @@ export function createDefaultSettings() {
 export function createDefaultSaveData() {
   return {
     version: SETTINGS_VERSION,
-    selectedCarId: 'apex-v12',
+    selectedCarId: DEFAULT_CAR_ID,
     selectedPaintId: 'crimson',
     selectedTrackId: 'greenvale-circuit',
     selectedDifficulty: 'pro',
