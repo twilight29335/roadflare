@@ -404,3 +404,15 @@ Execute Phase 8 per `PHASE_PROMPTS.md`, `PROJECT_BRIEF.md` §9, §10, §11 & §1
 - `npx vitest run`: **`6 / 6` test files (`35 / 35` tests) PASSED**.
 - `npm run build` (`vite build`): **`46` modules transformed in `1.72 s`**, `0` errors, `0` warnings; `PROD_DEBUG_LEAKS: 0` (`33.96 MB` `dist/`).
 - Live hardware Chrome verification (`TEST-PC-01`): **`95–96 FPS` (`10.39–10.51 ms` avg)** across Showroom (`49` calls), Greenvale (`166` calls), Harbor Results orbit (`207` calls `<= 220`), Redrock (`84` calls), Laptop `1366×768` (`110` calls), and emulated Mobile `844×390` (`209` calls, `1.30M` tris), with **`0` console/shader errors**.
+
+
+---
+
+## Gameplay, Feel & Performance Improvement Pass (`2026-11-28`)
+
+Baseline audit with `review-game`, `improve-game` (analysis only), `threejs-debug-profiler` and `threejs-performance`. Each improvement below is one commit, verified against the baseline before moving on. Before/after numbers are collected in `TEST_REPORT.md` §5.
+
+### 0. Tooling — Headless Race Simulation (`tools/race-sim.mjs`, `npm run sim`)
+- Runs the real `TrackSampler`, `ArcadeVehicleController`, `AiRivalController`, `CollisionSystem` and `RaceSessionController` code with stub car meshes, so the numbers are deterministic and do not depend on frame rate or window focus.
+- Reports per-car handling (0–100 / 0–200 km/h, top speed, 100–0 km/h braking distance, yaw rate and lateral g at 120 km/h, steering response time) and 9 races (3 tracks × Rookie/Pro/Ace) driven by a reference bot that uses the game's own AI logic at pace 1.0 with no rubber band.
+- Baseline: all 8 cars brake in `9.3–9.5 m` and reach 90% steering in `183 ms`; Pro and Ace AI finish within ~`1 s` of each other; AI barrier hits reach `17–20` per race on Ace.

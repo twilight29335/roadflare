@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "sim": "node tools/race-sim.mjs"
   },
   "dependencies": {
     "postprocessing": "^6.39.6",
