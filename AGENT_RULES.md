@@ -1,4 +1,4 @@
-# Kestrel Run — Permanent Agent Rules
+# Roadflare — Permanent Agent Rules
 
 These rules apply to every task in this workspace. Read `PROJECT_BRIEF.md`, `ROAD_DATA_SPEC.md`, and the relevant section of `docs/process/PHASE_PROMPTS.md` before editing.
 
@@ -16,7 +16,7 @@ These rules apply to every task in this workspace. Read `PROJECT_BRIEF.md`, `ROA
 2. Use **free assets only**. Verify the license and attribution for each specific asset. Record title, creator, source URL, license, attribution, local path, and use in `ASSET_CREDITS.md`.
 3. Build a clean, stylized **procedural Three.js sports car fallback** (distinct body, cabin/windshield, wheel arches, spoiler/taillights, and rotating wheels) immediately in Phase 2 so asset hunting never blocks gameplay development. If an imported GLB car is used, it must pass license and isolated wrapper verification first.
 4. Never use ripped, extracted, pirated, paid, or unlicensed assets. Do not copy the logos, brand identities, maps, UI, music, cars, or distinctive protected expression of existing racing franchises.
-5. The game was renamed from the working title `HORIZON` to **Kestrel Run** (2026-11-27) because HORIZON, "Festival" and "Horizon Cup" echoed an existing racing franchise. Do not reintroduce those names. Car and paint names must not reference real makes or models (the playable car meshes are fan models of real cars, credited in `ASSET_CREDITS.md`; the owner chose to keep them).
+5. The game is called **Roadflare** (owner's choice, 2026-11-28). It was first renamed from the working title `HORIZON` to Kestrel Run (2026-11-27) because HORIZON, "Festival" and "Horizon Cup" echoed an existing racing franchise. Do not reintroduce those names. Car and paint names must not reference real makes or models (the playable car meshes are fan models of real cars, credited in `ASSET_CREDITS.md`; the owner chose to keep them).
 
 ## 3. Scope and game-outcome quality rules
 
@@ -76,7 +76,7 @@ For every phase/task:
 
 ## 9. Single Unified Graphics Profile & Low-End Device Compatibility (Non-Negotiable)
 
-Kestrel Run uses **one unified graphics configuration** (no multi-tier `LOW / MEDIUM / HIGH / AUTO` settings menu). The single visual profile must be engineered from the start to look vibrant and cohesive in daytime while remaining smooth and playable on low-end computers and integrated graphics.
+Roadflare uses **one unified graphics configuration** (no multi-tier `LOW / MEDIUM / HIGH / AUTO` settings menu). The single visual profile must be engineered from the start to look vibrant and cohesive in daytime while remaining smooth and playable on low-end computers and integrated graphics.
 
 ### 9.1 Performance & Render Budget (Amended 2026-11-22 by Owner Approval)
 - **Standard target:** Average `>=55 FPS` over a repeatable 60-second gameplay run, with 95th-percentile frame time `<=20 ms`.

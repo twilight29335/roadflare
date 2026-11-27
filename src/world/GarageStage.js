@@ -29,7 +29,7 @@ function createBackWallSignTexture() {
   ctx.font = '900 92px "Russo One", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('KESTREL RUN', 512, 110);
+  ctx.fillText('ROADFLARE', 512, 110);
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '700 25px "Barlow Condensed", sans-serif';

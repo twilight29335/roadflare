@@ -4255,3 +4255,10 @@ body.hud-minimal #hud-shift-leds {
     gap: 3px;
   }
 }
+
+/* One-word logo: keep it on one line and inside the menu rail */
+#screen-main-menu .brand-logo {
+  white-space: nowrap;
+  font-size: clamp(30px, 3.1vw, 44px);
+  letter-spacing: 0.08em;
+}

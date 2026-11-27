@@ -219,7 +219,7 @@ function getSectorBannerTexture(sectorIndex, targetAspect = 17.5) {
     c2.font = '900 62px "Russo One", sans-serif';
     c2.textAlign = 'center';
     c2.textBaseline = 'middle';
-    c2.fillText(`KESTREL RUN  ·  SECTOR 0${sectorIndex}`, 0, 66);
+    c2.fillText(`ROADFLARE  ·  SECTOR 0${sectorIndex}`, 0, 66);
   });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -251,7 +251,7 @@ function getSidePennantTexture() {
   ctx.font = '900 54px "Russo One", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('KESTREL RUN', 0, 0);
+  ctx.fillText('ROADFLARE', 0, 0);
   ctx.restore();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -288,10 +288,10 @@ function getGantryBannerTexture(isFinish, targetAspect = 11.4) {
     c2.font = '700 20px "Barlow Condensed", sans-serif';
     c2.textAlign = 'center';
     c2.textBaseline = 'middle';
-    c2.fillText(isFinish ? 'CHECKERED LINE' : 'KESTREL CUP', 0, 32);
+    c2.fillText(isFinish ? 'CHECKERED LINE' : 'ROADFLARE CUP', 0, 32);
     c2.fillStyle = '#f8fafc';
     c2.font = '900 62px "Russo One", sans-serif';
-    c2.fillText(isFinish ? 'FINISH' : 'KESTREL RUN', 0, 82);
+    c2.fillText(isFinish ? 'FINISH' : 'ROADFLARE', 0, 82);
   });
 
   const tex = new THREE.CanvasTexture(c);

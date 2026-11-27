@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Kestrel Run — Daytime Arcade Racing</title>
+    <title>Roadflare — Daytime Arcade Racing</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -16,7 +16,7 @@
       <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#090d16;color:#f8fafc;font-family:sans-serif;padding:24px;text-align:center;">
         <div>
           <h1 style="margin-bottom:10px;">JavaScript Required</h1>
-          <p>Kestrel Run requires JavaScript and a WebGL-capable browser to run.</p>
+          <p>Roadflare requires JavaScript and a WebGL-capable browser to run.</p>
         </div>
       </div>
     </noscript>
@@ -36,8 +36,7 @@
 
       <!-- LOADING SCREEN -->
       <div class="loading-screen" id="screen-loading">
-        <div class="loading-emblem">KESTREL RUN</div>
-        <div class="brand-logo">KESTREL <span>RUN</span></div>
+        <div class="brand-logo">ROAD<span>FLARE</span></div>
         <div class="brand-tag">DAYTIME ARCADE MOTORSPORT</div>
         <div class="loading-bar-wrap" id="loading-bar-wrap">
           <div class="loading-bar-track">
@@ -66,7 +65,7 @@
       <div class="screen-layer hidden" id="screen-main-menu">
         <aside class="menu-left-rail" aria-label="Main Menu">
           <div class="menu-header">
-            <div class="brand-logo">KESTREL <span>RUN</span></div>
+            <div class="brand-logo">ROAD<span>FLARE</span></div>
           </div>
 
           <nav class="menu-nav" aria-label="Primary Navigation">
@@ -205,7 +204,7 @@
                   <span>Time Attack</span>
                 </button>
                 <button type="button" class="race-btn compact cup-btn" id="btn-track-cup" title="3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 CP Cup Bonus">
-                  <span>Kestrel Cup</span>
+                  <span>Roadflare Cup</span>
                 </button>
                 <button type="button" class="race-btn primary compact" id="btn-track-start"><span>Start race</span></button>
               </div>
@@ -287,7 +286,7 @@
                   <input type="checkbox" id="set-driving-hints" class="setting-checkbox" checked />
                 </div>
                 <div class="setting-row">
-                  <label for="set-quickplay-unlock" title="Opens every event and the Kestrel Cup for this session without earning them">Unlock All Events (Quick Play)</label>
+                  <label for="set-quickplay-unlock" title="Opens every event and the Roadflare Cup for this session without earning them">Unlock All Events (Quick Play)</label>
                   <input type="checkbox" id="set-quickplay-unlock" class="setting-checkbox" />
                 </div>
                 <div class="setting-row">
@@ -433,7 +432,7 @@
               <div class="howto-section">
                 <div class="howto-card">
                   <div class="howto-title">Racing</div>
-                  <p>Race five rivals on three tracks: laps at Greenvale and Redrock Canyon, and a one-way sprint through Harbor Town. Finish in the <strong>top 3</strong> to unlock the next track. Once all three are open, you can enter the <strong>Kestrel Cup</strong>. <strong>Time Attack</strong> lets you race a ghost car on your own. All 8 cars are available in the <strong>Garage</strong>, and <strong>Settings → Unlock All Events</strong> opens everything for a quick game.</p>
+                  <p>Race five rivals on three tracks: laps at Greenvale and Redrock Canyon, and a one-way sprint through Harbor Town. Finish in the <strong>top 3</strong> to unlock the next track. Once all three are open, you can enter the <strong>Roadflare Cup</strong>. <strong>Time Attack</strong> lets you race a ghost car on your own. All 8 cars are available in the <strong>Garage</strong>, and <strong>Settings → Unlock All Events</strong> opens everything for a quick game.</p>
                 </div>
 
                 <div class="howto-card">
@@ -487,7 +486,7 @@
                 <div><strong>Studio &amp; Pure Sky HDRIs + PBR Surface Textures:</strong> Poly Haven (polyhaven.com) &amp; ambientCG — CC0 1.0 Public Domain</div>
                 <div><strong>3D Engine, Water Map &amp; Post-Processing:</strong> Three.js &amp; pmndrs/postprocessing — MIT / Zlib</div>
                 <div><strong>Typography:</strong> Russo One &amp; Barlow Condensed — SIL Open Font License 1.1</div>
-                <div class="privacy-notice-box"><strong>Privacy &amp; Session Notice:</strong> Kestrel Run runs 100% locally in your browser as a single-player, session-based game. No accounts, analytics, tracking, or external servers are used, and gameplay progress is kept in memory only for your current play session. Only your audio, display, and control preferences are saved locally in browser storage.</div>
+                <div class="privacy-notice-box"><strong>Privacy &amp; Session Notice:</strong> Roadflare runs 100% locally in your browser as a single-player, session-based game. No accounts, analytics, tracking, or external servers are used, and gameplay progress is kept in memory only for your current play session. Only your audio, display, and control preferences are saved locally in browser storage.</div>
               </div>
             </div>
 
@@ -554,7 +553,7 @@
         <!-- Center Countdown Start Lights, Intro Telemetry & Alerts -->
         <div class="hud-center-alerts">
           <div class="hud-intro-banner hidden" id="hud-intro-banner">
-            <div class="intro-kicker" id="hud-intro-kicker">KESTREL CUP EVENT</div>
+            <div class="intro-kicker" id="hud-intro-kicker">ROADFLARE CUP EVENT</div>
             <div class="intro-title" id="hud-intro-title">GREENVALE CIRCUIT</div>
           </div>
           <div class="start-lights-pod hidden" id="hud-start-lights">

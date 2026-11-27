@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * invested in one daytime visual profile optimized for integrated GPUs and standard PCs.
  */
 export const UNIFIED_GRAPHICS_PROFILE = Object.freeze({
-  profileName: 'KESTREL_Unified_Daytime_LowEndCompatible_v1',
+  profileName: 'ROADFLARE_Unified_Daytime_LowEndCompatible_v1',
   maxPixelRatio: 1.5,
   targetDrawCalls: 150,
   hardCapDrawCalls: 200,
@@ -67,7 +67,7 @@ export function createUnifiedRenderer(containerElement) {
  */
 export function createDaytimeSceneAndLights() {
   const scene = new THREE.Scene();
-  scene.name = 'KestrelDaytimeScene';
+  scene.name = 'RoadflareDaytimeScene';
   scene.background = new THREE.Color(UNIFIED_GRAPHICS_PROFILE.skyHorizonColor);
   scene.fog = new THREE.Fog(
     UNIFIED_GRAPHICS_PROFILE.skyHorizonColor,

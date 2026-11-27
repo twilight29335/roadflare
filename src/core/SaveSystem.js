@@ -8,10 +8,11 @@ import { PAINT_BY_ID } from '../vehicle/CarCatalog.js';
  * - Gameplay progress (driver rank, CP, medals, lap/race records, selections, unlocks)
  * lives strictly in memory for the active play session and resets on every fresh launch.
  * - Only basic user configuration preferences (audio, graphics, camera, sensitivity, touch UI)
- * are persisted locally under `KESTREL_SETTINGS_V1`.
+ * are persisted locally under `ROADFLARE_SETTINGS_V1`.
  */
-const SETTINGS_STORAGE_KEY = 'KESTREL_SETTINGS_V1';
-const LEGACY_SETTINGS_STORAGE_KEY = 'HORIZON_SETTINGS_V1';
+const SETTINGS_STORAGE_KEY = 'ROADFLARE_SETTINGS_V1';
+// Earlier names of the game; their saved settings are still read once.
+const LEGACY_SETTINGS_STORAGE_KEYS = ['KESTREL_SETTINGS_V1', 'HORIZON_SETTINGS_V1'];
 const SETTINGS_VERSION = 1;
 
 export const DEFAULT_TRACK_ORDER = Object.freeze([
@@ -39,8 +40,8 @@ export const DRIVER_RANK_TIERS = Object.freeze([
   { level: 2, minPoints: 300, title: 'Club Racer' },
   { level: 3, minPoints: 750, title: 'Street Apex' },
   { level: 4, minPoints: 1400, title: 'Pro Grand Prix' },
-  { level: 5, minPoints: 2300, title: 'Kestrel Champion' },
-  { level: 6, minPoints: 3500, title: 'Kestrel Legend' }
+  { level: 5, minPoints: 2300, title: 'Roadflare Champion' },
+  { level: 6, minPoints: 3500, title: 'Roadflare Legend' }
 ]);
 
 const MEDAL_ORDER = { none: 0, bronze: 1, silver: 2, gold: 3 };
@@ -217,7 +218,7 @@ export function createSaveSystem(storage = null) {
     const def = createDefaultSaveData();
     if (!store) return def;
     try {
-      const text = store.getItem(SETTINGS_STORAGE_KEY) ?? store.getItem(LEGACY_SETTINGS_STORAGE_KEY);
+      const text = [SETTINGS_STORAGE_KEY, ...LEGACY_SETTINGS_STORAGE_KEYS].map((k) => store.getItem(k)).find((v) => v != null);
       if (!text) return def;
       const parsed = JSON.parse(text);
       def.settings = sanitizeSettings(parsed?.settings ?? parsed);

@@ -1,7 +1,7 @@
-# Kestrel Run — Asset Credits & License Register
+# Roadflare — Asset Credits & License Register
 
 **Last updated:** `2026-11-27` (Unified Art Style Pass: *Sunlit Graphic Motorsport*)
-**Policy:** Every external asset integrated into Kestrel Run is 100% free and open-licensed (**CC0 1.0 Universal Public Domain**, **CC-BY 3.0**, **MIT**, **Apache-2.0**, **Zlib**, or **SIL Open Font License 1.1** for fonts). No commercial, pirated, or franchise-ripped assets are used.
+**Policy:** Every external asset integrated into Roadflare is 100% free and open-licensed (**CC0 1.0 Universal Public Domain**, **CC-BY 3.0**, **MIT**, **Apache-2.0**, **Zlib**, or **SIL Open Font License 1.1** for fonts). No commercial, pirated, or franchise-ripped assets are used.
 
 ---
 

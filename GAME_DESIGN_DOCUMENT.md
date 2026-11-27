@@ -1,4 +1,4 @@
-# Kestrel Run — Game Design Document
+# Roadflare — Game Design Document
 
 **Course:** STI IT2012 Game Development, finals project
 **Build described:** the Three.js prototype on branch `originality-pass` (November 2026)
@@ -12,7 +12,7 @@ The sections follow the course handouts (01–06) and the six items of the Game 
 
 ### 1.1 Platform, pacing and player mode (Handout 01)
 
-| | Kestrel Run |
+| | Roadflare |
 |---|---|
 | Platform | Computer: a desktop web browser with WebGL2. Touch screens and gamepads also work. |
 | Pacing | Real-time. Races run continuously with a race clock. |
@@ -22,7 +22,7 @@ The sections follow the course handouts (01–06) and the six items of the Game 
 
 - **Purpose:** to entertain, with short, readable races that reward skill without punishing mistakes.
 - **Genre:** action, arcade racing, seen from a third-person chase camera.
-- **Objective:** finish each race as high as possible, unlock all three tracks, then win the three-round Kestrel Cup.
+- **Objective:** finish each race as high as possible, unlock all three tracks, then win the three-round Roadflare Cup.
 
 ### 1.3 Players (Handout 03)
 
@@ -31,9 +31,9 @@ The sections follow the course handouts (01–06) and the six items of the Game 
 
 ### 1.4 Story and characters (Handout 04)
 
-Racing games can work with little story, so Kestrel Run uses a light frame rather than a plot.
+Racing games can work with little story, so Roadflare uses a light frame rather than a plot.
 
-- **Premise:** a county racing series where an unknown driver (the player) takes on five regulars across the countryside, a harbor town and a desert canyon, ending in the Kestrel Cup.
+- **Premise:** a county racing series where an unknown driver (the player) takes on five regulars across the countryside, a harbor town and a desert canyon, ending in the Roadflare Cup.
 - **Three-act structure:** the three tracks act as the opening (Greenvale, learning the car), the middle (Harbor Town, tighter streets and higher stakes) and the ending (Redrock Canyon, the hardest track and the Cup finale).
 - **Player character:** the player's car, chosen and painted in the garage.
 - **NPC antagonists:** five named AI rivals, each with a driving personality:
@@ -105,7 +105,7 @@ A medal can also be earned by beating a track's target time, so a player who fin
 | **Flow** | 3 laps, wide sweeping bends | One run from a hilltop down to the harbor | 2 laps, a 500 m straight into canyon corners |
 | **Duration** | about 1:50 (gold 1:48) | about 50 s (gold 46.5 s) | about 1:25 (gold 1:22) |
 | **Availability** | Open from the start | After a top-3 finish at Greenvale | After a top-3 finish at Harbor Town |
-| **Relationship** | Countryside opening act | Coastal middle act | Desert finale; all three form the Kestrel Cup |
+| **Relationship** | Countryside opening act | Coastal middle act | Desert finale; all three form the Roadflare Cup |
 | **Progression** | Medals, Cup Points and driver rank build across tracks; four paints unlock with rank, gold medals and a Cup win |
 
 **Time (Handout 06):** each track has a fixed time of day (midday countryside, coastal afternoon, golden-hour canyon). Race time is real time with a clock.

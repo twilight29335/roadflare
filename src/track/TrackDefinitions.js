@@ -1,5 +1,5 @@
 /**
- * Three Distinct Full-Scale Spline Tracks for Kestrel Run:
+ * Three Distinct Full-Scale Spline Tracks for Roadflare:
  * 1. Greenvale Circuit (3 Laps, ~1.9 km/lap, sunlit rolling countryside circuit)
  * 2. Harbor Town Sprint (Point-to-Point, ~2.6 km, coastal approach into bustling small town)
  * 3. Redrock Canyon GP (2 Laps, ~2.5 km/lap, golden-hour desert canyon technical Grand Prix circuit)

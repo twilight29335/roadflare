@@ -159,7 +159,7 @@ describe('Session track progression', () => {
     expect(save.selectTrack('harbor-town-sprint')).toBe(false);
   });
 
-  it('opens the Kestrel Cup only once all three tracks are unlocked', () => {
+  it('opens the Roadflare Cup only once all three tracks are unlocked', () => {
     const save = createSaveSystem(null);
     expect(save.isCupUnlocked()).toBe(false);
     race(save, 'greenvale-circuit', 2);

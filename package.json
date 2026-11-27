@@ -1,9 +1,9 @@
 {
-  "name": "kestrel-run",
+  "name": "roadflare",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Kestrel Run — Daytime 3D Arcade Racing Game (Three.js + Vanilla JS ES Modules + Vite)",
+  "description": "Roadflare — Daytime 3D Arcade Racing Game (Three.js + Vanilla JS ES Modules + Vite)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

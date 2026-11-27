@@ -666,8 +666,8 @@ export function createMenuController({
       cupBtn.classList.toggle('locked', !cupOpen);
       cupBtn.title = cupOpen
         ? '3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 CP Cup Bonus'
-        : 'Unlock all three events to enter the Kestrel Cup';
-      cupBtn.querySelector('span').innerHTML = cupOpen ? 'Kestrel Cup' : `${ICO.lock} Kestrel Cup`;
+        : 'Unlock all three events to enter the Roadflare Cup';
+      cupBtn.querySelector('span').innerHTML = cupOpen ? 'Roadflare Cup' : `${ICO.lock} Roadflare Cup`;
     }
 
     grid.querySelectorAll('.track-card').forEach((card) => {
@@ -795,7 +795,7 @@ export function createMenuController({
       if (isCupFinale) {
         titleEl.textContent =
           cupSummary.playerCupRank === 1
-            ? 'Kestrel Cup champion'
+            ? 'Roadflare Cup champion'
             : cupSummary.playerCupRank <= 3
               ? `Cup podium — P${cupSummary.playerCupRank} overall`
               : `Cup finished — P${cupSummary.playerCupRank} overall`;
@@ -824,7 +824,7 @@ export function createMenuController({
       const diffId = summary.difficultyId || saveSystem.data.selectedDifficulty || 'pro';
       const diffLabel = diffId.charAt(0).toUpperCase() + diffId.slice(1);
       const cupPrefix = cupSummary
-        ? `Kestrel Cup round ${cupSummary.round}/${cupSummary.totalRounds}  ·  `
+        ? `Roadflare Cup round ${cupSummary.round}/${cupSummary.totalRounds}  ·  `
         : '';
       const modeTag = isTimeAttack ? 'Time attack' : `${diffLabel} difficulty`;
       const trapTag = summary.speedTrapBestKmh
@@ -919,7 +919,7 @@ export function createMenuController({
       if (cupSummary?.cupStandings?.length > 0) {
         cupBoardEl.classList.remove('hidden');
         cupBoardEl.innerHTML = `
-          <div class="cup-board-title">Kestrel Cup standings after round ${cupSummary.round}/${cupSummary.totalRounds}</div>
+          <div class="cup-board-title">Roadflare Cup standings after round ${cupSummary.round}/${cupSummary.totalRounds}</div>
           <div class="cup-board-pills">
             ${cupSummary.cupStandings
               .map(
@@ -948,7 +948,7 @@ export function createMenuController({
         msgs.push(`New event unlocked: ${unlockedTrack.name}`);
       }
       if (progressionOutcome?.cupNewlyUnlocked) {
-        msgs.push('Kestrel Cup unlocked');
+        msgs.push('Roadflare Cup unlocked');
       }
       if (isCupFinale && cupSummary.playerCupRank === 1) {
         msgs.push('Cup won (+300 CP)');

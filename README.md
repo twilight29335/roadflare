@@ -1,4 +1,4 @@
-# Kestrel Run
+# Roadflare
 
 A single-player 3D arcade racing game that runs in the browser. You race five AI drivers across three daytime tracks, unlock them in order, and then enter a three-round cup.
 
@@ -26,7 +26,7 @@ npm run build
 ## How it plays
 
 - **Goal:** finish each race ahead of the five AI rivals. A top-3 finish unlocks the next track, so the tracks open in order: **Greenvale Circuit → Harbor Town Sprint → Redrock Canyon GP**.
-- **Kestrel Cup:** once all three tracks are open, the cup runs them back to back with championship points (25-18-15-12-10-8).
+- **Roadflare Cup:** once all three tracks are open, the cup runs them back to back with championship points (25-18-15-12-10-8).
 - **Time Attack:** a solo run against a gold-pace ghost car.
 - **Difficulty:** Rookie, Pro or Ace, which sets how fast and aggressive the rivals are.
 - **Quick play:** Settings → *Unlock All Events* opens every track and the cup for the current session.
