@@ -527,7 +527,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     expect(track.speedTrap).toBeTruthy();
     expect(track.speedTrap.targetKmh).toBeGreaterThanOrEqual(220);
 
-    const pCar = buildCarEntity({ carId: 'spectre-gtr' });
+    const pCar = buildCarEntity({ carId: 'spectre-vanta' });
     const pCtrl = createArcadeVehicleController({
       carWrapper: pCar,
       sampledTrack: track,

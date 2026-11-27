@@ -269,7 +269,7 @@ function getBakedPaintTexture(atlasSrc, paintHex) {
 
 /**
  * Computes smooth creased normals (`creaseDeg = 34°`) so split-vertex low/mid-poly car bodies
- * (`Veloce F40`, `Spectre GT-R`, `Titan V8`, `Atlas 4x4`) get sleek curved hoods & roofs
+ * (`Veloce Strada`, `Spectre Vanta`, `Titan V8`, `Atlas 4x4`) get sleek curved hoods & roofs
  * while preserving crisp feature lines!
  */
 function computeCreasedNormals(geo, creaseDeg = 34) {
@@ -653,7 +653,7 @@ export function buildCarEntity({
     popLeft.position.set(-exhaustX, exhaustY, exhaustZ - 0.02);
     popRight.position.set(exhaustX, exhaustY, exhaustZ - 0.02);
 
-    // Split Spectre GT-R (`supercar-gtr`) combined `light` mesh into Front Headlights (z < 0) vs Rear Reverse Lamps (z >= 0)
+    // Split Spectre Vanta (`supercar-gtr`) combined `light` mesh into Front Headlights (z < 0) vs Rear Reverse Lamps (z >= 0)
     if (modelKey === 'supercar-gtr') {
       carVisualRoot.updateMatrixWorld(true);
       const invVis = carVisualRoot.matrixWorld.clone().invert();
@@ -952,7 +952,7 @@ export function buildCarEntity({
           }
           assignedMat = glossy;
         } else {
-          // Authentic automotive basecoat + clearcoat: low metalness preserves deep, rich Corsa Red saturation!
+          // Authentic automotive basecoat + clearcoat: low metalness preserves deep, rich red saturation!
           const glossy = new THREE.MeshPhysicalMaterial({
             name: origMat?.name || 'CarPaint',
             color: paintHex,

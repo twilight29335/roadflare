@@ -3,16 +3,16 @@
  * Normalized to authentic athletic motorsport proportions (~4.45–4.80 m length, ~1.85–2.15 m width).
  */
 export const PAINT_SWATCHES = Object.freeze([
-  { id: 'crimson', name: 'Corsa Red', hex: 0xd91424, css: '#e62937' },
+  { id: 'crimson', name: 'Signal Red', hex: 0xd91424, css: '#e62937' },
   { id: 'cobalt', name: 'Cobalt Blue', hex: 0x155ee0, css: '#1d6ff2' },
   { id: 'solar', name: 'Solar Orange', hex: 0xf2560d, css: '#ff6b1a' },
-  { id: 'emerald', name: 'British Emerald', hex: 0x0b9668, css: '#10b981' },
-  { id: 'gold', name: 'Giallo Gold', hex: 0xeba800, css: '#f5b700' },
+  { id: 'emerald', name: 'Pine Emerald', hex: 0x0b9668, css: '#10b981' },
+  { id: 'gold', name: 'Sunflower Gold', hex: 0xeba800, css: '#f5b700' },
   { id: 'miami', name: 'Riviera Cyan', hex: 0x00a8cc, css: '#06b6d4' },
   { id: 'pearl', name: 'Pearl White', hex: 0xeef2f7, css: '#f1f5f9' },
   { id: 'violet', name: 'Hyper Violet', hex: 0x7642eb, css: '#8b5cf6' },
   { id: 'magenta', name: 'Kestrel Rose', hex: 0xd61f69, css: '#ec4899' },
-  { id: 'verde', name: 'Manthey Lime', hex: 0x65c914, css: '#84cc16' },
+  { id: 'verde', name: 'Meadow Lime', hex: 0x65c914, css: '#84cc16' },
   { id: 'titanium', name: 'Liquid Silver', hex: 0x9aa6b8, css: '#cbd5e1' },
   { id: 'stealth', name: 'Stealth Carbon', hex: 0x1e2634, css: '#263040' },
   {
@@ -83,9 +83,9 @@ export const CAR_CATALOG = Object.freeze({
     }
   },
 
-  'veloce-f40': {
-    id: 'veloce-f40',
-    name: 'Veloce F40',
+  'veloce-strada': {
+    id: 'veloce-strada',
+    name: 'Veloce Strada',
     classLabel: 'CLASSIC SUPER',
     powertrain: '2.9L TT V8',
     drivetrain: 'RWD',
@@ -112,9 +112,9 @@ export const CAR_CATALOG = Object.freeze({
     }
   },
 
-  'spectre-gtr': {
-    id: 'spectre-gtr',
-    name: 'Spectre GT-R',
+  'spectre-vanta': {
+    id: 'spectre-vanta',
+    name: 'Spectre Vanta',
     classLabel: 'AWD HYPER',
     powertrain: '3.8L TT V6',
     drivetrain: 'AWD',
@@ -293,8 +293,8 @@ export const CAR_CATALOG = Object.freeze({
 
 export const PLAYABLE_CAR_LIST = Object.freeze([
   CAR_CATALOG['apex-v12'],
-  CAR_CATALOG['veloce-f40'],
-  CAR_CATALOG['spectre-gtr'],
+  CAR_CATALOG['veloce-strada'],
+  CAR_CATALOG['spectre-vanta'],
   CAR_CATALOG['kuro-rx'],
   CAR_CATALOG['titan-v8'],
   CAR_CATALOG['atlas-4x4'],

@@ -906,9 +906,15 @@ export function createHudController({
       }
     }
 
+    // Center text messages are shown one at a time, in priority order:
+    // sector/lap toast > action callout > first-time coaching hint > corner cue.
+    const toastShown = Boolean(sst.toastTimer > 0 && sst.toastText);
+    let calloutShown = false;
+    let coachShown = false;
+
     // Sector / Lap toast
     if (elToast) {
-      if (sst.toastTimer > 0 && sst.toastText) {
+      if (toastShown) {
         elToast.classList.remove('hidden');
         elToast.textContent = sst.toastText;
       } else {
@@ -918,22 +924,22 @@ export function createHudController({
 
     // Dynamic Action Callout Pill (Overtake / Slipstream Slingshot / Drift Pop Ready)
     if (elCalloutPill) {
+      // Drift charge is already shown by the drift meter, so it gets no callout here.
       let callout = '';
-      if (sst.calloutTimer > 0 && sst.calloutText) {
+      if (toastShown) {
+        callout = '';
+      } else if (sst.calloutTimer > 0 && sst.calloutText) {
         callout = sst.calloutText;
-      } else if (sst.raceState === 'RACING' && sst.toastTimer <= 0) {
+      } else if (sst.raceState === 'RACING') {
         if (pst.slingshotReady) {
           callout = 'SLINGSHOT CHARGED — PULL OUT TO SURGE!';
         } else if (pst.isDrafting) {
           const pct = Math.round((pst.draftCharge || 0) * 100);
           const draftTarget = sst.draftingRivalName ? ` ${sst.draftingRivalName.toUpperCase()}` : ' TOW';
           callout = `SLIPSTREAM${draftTarget} (${pct}%)  +SPEED & N2O`;
-        } else if (pst.isDrifting && pst.driftChargeTier >= 2) {
-          callout = 'SUPER DRIFT CHARGED — RELEASE FOR +10% N2O!';
-        } else if (pst.isDrifting && pst.driftChargeTier === 1) {
-          callout = 'DRIFT BOOST READY — HOLD OR RELEASE!';
         }
       }
+      calloutShown = Boolean(callout);
       if (callout) {
         let calloutIcon = '';
         if (callout.startsWith('DRIFT BOOST')) calloutIcon = `${ICO.drift} `;
@@ -992,25 +998,17 @@ export function createHudController({
       }
     }
 
-    // Upcoming Sharp Corner Pace-Note Cue
-    if (elCornerCue) {
-      const showCorner = sst.raceState === 'RACING' && pst.upcomingTurnDir !== 0 && !pst.isWrongWay;
-      elCornerCue.classList.toggle('hidden', !showCorner);
-      if (showCorner) {
-        const isHairpin = pst.upcomingTurnSeverity >= 2;
-        elCornerCue.classList.toggle('hairpin', isHairpin);
-        if (pst.upcomingTurnDir < 0) {
-          elCornerCue.textContent = isHairpin ? 'HAIRPIN LEFT — BRAKE' : 'SHARP LEFT';
-        } else {
-          elCornerCue.textContent = isHairpin ? 'HAIRPIN RIGHT — BRAKE' : 'SHARP RIGHT';
-        }
-      }
-    }
-
     // Lightweight Contextual First-Time Coaching Prompts (dismissed immediately upon use!)
     if (elCoachingPill) {
       let coachText = '';
-      if (drivingHintsEnabled && sst.raceState === 'RACING' && sst.elapsedRaceSeconds > 2.4 && !pst.isWrongWay) {
+      if (
+        drivingHintsEnabled &&
+        !toastShown &&
+        !calloutShown &&
+        sst.raceState === 'RACING' &&
+        sst.elapsedRaceSeconds > 2.4 &&
+        !pst.isWrongWay
+      ) {
         if (!hasUsedDriftInSession && pst.upcomingTurnDir !== 0 && !pst.isDrifting) {
           coachText =
             tokens.dev === 'touch'
@@ -1031,11 +1029,34 @@ export function createHudController({
               : `N2O FULL — HOLD ${tokens.nitro} ON STRAIGHTS TO BOOST!`;
         }
       }
+      coachShown = Boolean(coachText);
       elCoachingPill.classList.toggle('hidden', !coachText);
       if (coachText) {
         elCoachingPill.textContent = coachText;
       }
     }
+
+    // Upcoming Sharp Corner Pace-Note Cue
+    if (elCornerCue) {
+      const showCorner =
+        sst.raceState === 'RACING' &&
+        pst.upcomingTurnDir !== 0 &&
+        !pst.isWrongWay &&
+        !toastShown &&
+        !calloutShown &&
+        !coachShown;
+      elCornerCue.classList.toggle('hidden', !showCorner);
+      if (showCorner) {
+        const isHairpin = pst.upcomingTurnSeverity >= 2;
+        elCornerCue.classList.toggle('hairpin', isHairpin);
+        if (pst.upcomingTurnDir < 0) {
+          elCornerCue.textContent = isHairpin ? 'HAIRPIN LEFT — BRAKE' : 'SHARP LEFT';
+        } else {
+          elCornerCue.textContent = isHairpin ? 'HAIRPIN RIGHT — BRAKE' : 'SHARP RIGHT';
+        }
+      }
+    }
+
 
     // Wrong way
     if (elWrongWay) {

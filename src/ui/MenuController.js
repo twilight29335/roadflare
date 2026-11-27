@@ -883,16 +883,22 @@ export function createMenuController({
     if (fpBreakEl) {
       const bd = progressionOutcome?.fpBreakdown;
       if (bd) {
+        // Three grouped lines; the individual driving bonuses are listed in the tooltip.
+        const drivingParts = [
+          ['Clean passes', bd.overtakeFp],
+          ['Close passes', bd.nearMissFp],
+          ['Clean sectors', bd.sectorFp],
+          ['Clean race', bd.cleanRaceBonus],
+          ['Drift master', bd.driftMasterBonus],
+          ['Perfect launch', bd.launchBonus],
+          ['Speed trap', bd.speedTrapBonus]
+        ].filter(([, pts]) => pts > 0);
+        const drivingTotal = drivingParts.reduce((sum, [, pts]) => sum + pts, 0);
+        const drivingTip = drivingParts.map(([label, pts]) => `${label} +${pts}`).join(' · ');
         const chips = [`<span>Race Finish <b>+${bd.raceFinishFp}</b></span>`];
-        if (bd.overtakeFp > 0) chips.push(`<span>Clean Passes <b>+${bd.overtakeFp}</b></span>`);
-        if (bd.nearMissFp > 0) chips.push(`<span>Close Passes <b>+${bd.nearMissFp}</b></span>`);
-        if (bd.sectorFp > 0) chips.push(`<span>Clean Sectors <b>+${bd.sectorFp}</b></span>`);
-        if (bd.cleanRaceBonus > 0) chips.push(`<span class="bonus">Clean Race <b>+${bd.cleanRaceBonus}</b></span>`);
-        if (bd.driftMasterBonus > 0) chips.push(`<span class="bonus">Drift Master <b>+${bd.driftMasterBonus}</b></span>`);
-        if (bd.launchBonus > 0) chips.push(`<span class="bonus">Perfect Launch <b>+${bd.launchBonus}</b></span>`);
-        if (bd.speedTrapBonus > 0) chips.push(`<span class="bonus">Speed Trap <b>+${bd.speedTrapBonus}</b></span>`);
-        if (bd.recordFp > 0) chips.push(`<span>Records &amp; Medals <b>+${bd.recordFp}</b></span>`);
-        if (bd.cupBonusFp > 0) chips.push(`<span class="bonus">Cup Finale Bonus <b>+${bd.cupBonusFp}</b></span>`);
+        if (drivingTotal > 0) chips.push(`<span class="bonus" title="${drivingTip}">Driving Bonuses <b>+${drivingTotal}</b></span>`);
+        const recordsTotal = (bd.recordFp || 0) + (bd.cupBonusFp || 0);
+        if (recordsTotal > 0) chips.push(`<span>Records, Medals &amp; Cup <b>+${recordsTotal}</b></span>`);
         fpBreakEl.innerHTML = chips.join('');
         fpBreakEl.classList.remove('hidden');
       } else {
@@ -950,12 +956,6 @@ export function createMenuController({
       }
       if (progressionOutcome?.isNewMedal && progressionOutcome.medal !== 'none') {
         msgs.push(`${progressionOutcome.medal.toUpperCase()} MEDAL EARNED`);
-      }
-      if ((summary.nearMisses || 0) > 0) {
-        msgs.push(`${summary.nearMisses} HIGH-SPEED CLOSE PASS${summary.nearMisses === 1 ? '' : 'ES'}`);
-      }
-      if ((summary.cleanSectors || 0) >= 2) {
-        msgs.push(`${summary.cleanSectors} CLEAN SECTORS (+${summary.cleanSectors * 12} CP)`);
       }
       if (progressionOutcome?.leveledUp && progressionOutcome.driverProfile) {
         msgs.push(`RANK UP: LV.${progressionOutcome.driverProfile.level} ${progressionOutcome.driverProfile.title.toUpperCase()}`);

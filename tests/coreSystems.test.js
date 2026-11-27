@@ -59,7 +59,7 @@ describe('SaveSystem session isolation & settings persistence', () => {
     expect(save.isCarUnlocked('atlas-4x4')).toBe(true);
 
     save.updateSettings({ masterVolume: 0.6, steeringSensitivity: 1.25, speedLinesEnabled: false });
-    save.selectCar('spectre-gtr');
+    save.selectCar('spectre-vanta');
     save.recordRaceResult({
       trackId: 'greenvale-circuit',
       rank: 1,

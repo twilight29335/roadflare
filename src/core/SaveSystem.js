@@ -25,8 +25,8 @@ export const PODIUM_RANK = 3;
 
 export const ALL_CAR_IDS = Object.freeze([
   'apex-v12',
-  'veloce-f40',
-  'spectre-gtr',
+  'veloce-strada',
+  'spectre-vanta',
   'kuro-rx',
   'titan-v8',
   'atlas-4x4',
