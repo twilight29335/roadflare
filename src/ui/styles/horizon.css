@@ -3890,3 +3890,269 @@ body.hud-minimal #hud-shift-leds {
 .tach-status {
   display: none;
 }
+
+/* ==========================================================================
+   Secondary screens (garage, events, settings, pause, results, how to play,
+   credits): same calm style as the main menu.
+   ========================================================================== */
+.screen-title {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 30px;
+}
+
+.screen-title-row {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.modal-frame {
+  border-top-width: 2px;
+}
+
+/* Buttons: upright, sentence case, no arrows */
+.race-btn {
+  transform: none;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  border-radius: 2px;
+}
+
+.race-btn > span {
+  transform: none;
+}
+
+.race-btn .btn-arrow {
+  display: none;
+}
+
+.race-btn.primary,
+.race-btn.primary:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.race-btn.primary:hover {
+  background: #ff6d36;
+}
+
+/* Small labels: sentence case instead of letter-spaced capitals */
+.settings-section-label,
+.diff-title,
+.paint-header-row,
+.stat-compare-header,
+.res-kpi-card .k,
+.elev-meta,
+.track-specs,
+.car-tab .c-class,
+.car-tab .c-lock,
+.pause-telemetry-strip,
+.howto-title,
+.cam-preset-btn,
+.cup-board-title,
+.setting-row label {
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+/* Settings: a plain list with dividers instead of a box per row */
+.settings-section-label {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 16px 0 4px;
+}
+
+.setting-row {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 9px 2px;
+}
+
+.setting-row label {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+/* Garage */
+.car-tab {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: transparent;
+}
+
+.car-tab .c-class {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.car-tab .c-lock {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.spec-pill,
+.spec-pill.cyan {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--text-main);
+}
+
+.spec-pill + .spec-pill::before {
+  content: '·';
+  margin: 0 7px;
+  color: var(--text-muted);
+}
+
+.stat-compare-header:empty {
+  display: none;
+}
+
+.stat-compare-header {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stat-fill {
+  background: var(--accent);
+}
+
+.paint-header-row {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.garage-cam-bar {
+  transform: none;
+}
+
+/* Events */
+.track-biome-tag,
+.weather-chip,
+.track-badge:empty {
+  display: none;
+}
+
+.track-elev-box {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.track-specs {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.diff-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+/* Pause: one primary action, then plain links like the main menu */
+.pause-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.pause-nav .race-btn.primary {
+  justify-content: flex-start;
+  padding: 14px 20px;
+  margin-bottom: 10px;
+  font-size: 20px;
+}
+
+.pause-telemetry-strip {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.menu-link.danger-link {
+  color: #e39385;
+}
+
+.menu-link.danger-link::before {
+  background: #e5533d;
+}
+
+.menu-link.danger-link:hover,
+.menu-link.danger-link:focus-visible,
+.menu-link.danger-link.armed {
+  color: #ff8a78;
+}
+
+/* Results */
+.res-kpi-card {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+}
+
+.res-kpi-card .k {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* How to play */
+.howto-card {
+  background: none;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 0;
+}
+
+.howto-title {
+  font-size: 18px;
+}
+
+/* Remaining menu-screen labels: sentence case (the race HUD keeps its own style) */
+.stat-row,
+.cam-bar-label,
+.diff-pill,
+.track-equipped-summary,
+.setting-select,
+.standings-table th,
+.unlock-banner,
+.driver-rank-title,
+.results-fp-breakdown,
+.text-link-btn,
+.keybind-btn .kb-act,
+.autosave-pill,
+.results-shortcut-hint,
+.paint-lock-hint,
+.track-badge,
+.track-meta-pills span {
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+.diff-pill,
+.diff-pill > span {
+  transform: none;
+}
+
+.stat-row,
+.standings-table th,
+.unlock-banner,
+.results-fp-breakdown,
+.driver-rank-title {
+  font-size: 14px;
+}
+
+.race-btn:disabled {
+  transform: none;
+}

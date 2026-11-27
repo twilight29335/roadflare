@@ -109,7 +109,7 @@
             <div>
               <h2 class="screen-title">Garage</h2>
             </div>
-            <button type="button" class="race-btn compact" id="btn-garage-back"><span id="garage-back-label">← Menu</span></button>
+            <button type="button" class="race-btn compact" id="btn-garage-back"><span id="garage-back-label">Back</span></button>
           </div>
 
           <div class="car-tabs" id="garage-car-tabs"></div>
@@ -144,7 +144,7 @@
 
           <div class="paint-section">
             <div class="paint-header-row">
-              <span>Clearcoat Finish</span>
+              <span>Paint</span>
               <span id="garage-paint-name" class="paint-active-name">Signal Red</span>
             </div>
             <div class="swatch-row" id="garage-swatches"></div>
@@ -152,7 +152,7 @@
           </div>
 
           <button type="button" class="race-btn primary" id="btn-garage-equip" style="margin-top:auto;">
-            <span>Continue to Events →</span>
+            <span>Continue</span>
           </button>
         </aside>
 
@@ -173,9 +173,9 @@
           <div class="modal-frame" role="dialog" aria-modal="true" aria-labelledby="title-track-select">
             <div class="screen-title-row">
               <div>
-                <h2 class="screen-title" id="title-track-select">Select Event</h2>
+                <h2 class="screen-title" id="title-track-select">Events</h2>
               </div>
-              <button type="button" class="race-btn compact" id="btn-track-back"><span>← Main Menu <kbd>Esc</kbd></span></button>
+              <button type="button" class="race-btn compact" id="btn-track-back"><span>Back <kbd>Esc</kbd></span></button>
             </div>
 
             <div class="modal-body">
@@ -183,7 +183,7 @@
 
               <div class="diff-selector">
                 <div class="diff-info-col">
-                  <div class="diff-title">Rival AI Pace &amp; Event Rewards</div>
+                  <div class="diff-title">Difficulty</div>
                   <div class="diff-sub" id="diff-desc-text">Balanced 6-car pack battles &amp; slipstream drafting · 1.2× Cup Points</div>
                 </div>
                 <div class="diff-pills" id="diff-pills" role="group" aria-label="AI Difficulty">
@@ -196,7 +196,7 @@
 
             <div class="action-bar spread">
               <div class="equipped-bar-box">
-                <button type="button" class="race-btn compact" id="btn-track-garage"><span>Change Car</span></button>
+                <button type="button" class="race-btn compact" id="btn-track-garage"><span>Change car</span></button>
                 <span class="paint-dot-badge" id="track-equipped-paint-dot"></span>
                 <div class="track-equipped-summary" id="track-equipped-summary">Apex V12 · Signal Red</div>
               </div>
@@ -205,9 +205,9 @@
                   <span>Time Attack</span>
                 </button>
                 <button type="button" class="race-btn compact cup-btn" id="btn-track-cup" title="3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 CP Cup Bonus">
-                  <span>3-Event Kestrel Cup</span>
+                  <span>Kestrel Cup</span>
                 </button>
-                <button type="button" class="race-btn primary compact" id="btn-track-start"><span>Start Single Event →</span></button>
+                <button type="button" class="race-btn primary compact" id="btn-track-start"><span>Start race</span></button>
               </div>
             </div>
           </div>
@@ -220,13 +220,13 @@
           <div class="modal-frame settings-frame" role="dialog" aria-modal="true" aria-labelledby="title-settings">
             <div class="screen-title-row">
               <div>
-                <h2 class="screen-title" id="title-settings">Settings &amp; Controls</h2>
+                <h2 class="screen-title" id="title-settings">Settings</h2>
               </div>
               <button type="button" class="race-btn compact" id="btn-settings-top-close"><span>Close <kbd>Esc</kbd></span></button>
             </div>
 
             <div class="modal-body">
-              <div class="settings-section-label">AUDIO MIX</div>
+              <div class="settings-section-label">Audio</div>
               <div class="settings-grid">
                 <div class="setting-row">
                   <label for="set-master-vol">Master Volume (<span id="val-master-vol">85%</span>)</label>
@@ -246,7 +246,7 @@
                 </div>
               </div>
 
-              <div class="settings-section-label">DISPLAY, COMFORT &amp; ACCESSIBILITY</div>
+              <div class="settings-section-label">Display and comfort</div>
               <div class="settings-grid">
                 <div class="setting-row">
                   <label for="set-res-scale">3D Resolution Scale (<span id="val-res-scale">100%</span>)</label>
@@ -309,7 +309,7 @@
               </div>
 
               <div class="keybind-header-row">
-                <span class="settings-section-label" style="margin:0;">KEYBOARD BINDINGS (CLICK TO REBIND)</span>
+                <span class="settings-section-label" style="margin:0;">Keys (click one to change it)</span>
                 <div class="keybind-header-right">
                   <span class="rebind-status-msg" id="rebind-status-msg">Arrow keys also steer/drive · P/Esc Pause · M Mute</span>
                   <button type="button" class="text-link-btn" id="btn-reset-keys">Default Keys</button>
@@ -351,13 +351,13 @@
               <button type="button" class="race-btn compact" id="btn-pause-top-resume"><span>Resume <kbd>Esc</kbd></span></button>
             </div>
             <div class="pause-telemetry-strip" id="pause-telemetry-strip">Greenvale Circuit · Lap 1/3 · P4/6</div>
-            <div class="menu-nav" style="margin-top:14px;">
-              <button type="button" class="race-btn primary" id="btn-pause-resume"><span>Resume Race</span><span class="btn-arrow">→</span></button>
-              <button type="button" class="race-btn" id="btn-pause-reset-cp"><span id="pause-reset-label">Reset to Track (R)</span><span class="btn-arrow">→</span></button>
-              <button type="button" class="race-btn" id="btn-pause-restart"><span>Restart Event</span><span class="btn-arrow">→</span></button>
-              <button type="button" class="race-btn" id="btn-pause-how-to-play"><span>How to Play</span><span class="btn-arrow">→</span></button>
-              <button type="button" class="race-btn" id="btn-pause-settings"><span>Settings &amp; Controls</span><span class="btn-arrow">→</span></button>
-              <button type="button" class="race-btn danger-btn" id="btn-pause-menu"><span>Quit to Menu</span><span class="btn-arrow">→</span></button>
+            <div class="pause-nav">
+              <button type="button" class="race-btn primary" id="btn-pause-resume"><span>Resume race</span></button>
+              <button type="button" class="menu-link" id="btn-pause-reset-cp"><span id="pause-reset-label">Reset car to track (R)</span></button>
+              <button type="button" class="menu-link" id="btn-pause-restart"><span>Restart race</span></button>
+              <button type="button" class="menu-link" id="btn-pause-how-to-play"><span>How to play</span></button>
+              <button type="button" class="menu-link" id="btn-pause-settings"><span>Settings</span></button>
+              <button type="button" class="menu-link danger-link" id="btn-pause-menu"><span>Quit to menu</span></button>
             </div>
           </div>
         </div>
@@ -369,7 +369,7 @@
           <div class="modal-frame results-frame" role="dialog" aria-modal="true" aria-labelledby="results-title">
             <div class="screen-title-row">
               <div>
-                <h2 class="screen-title" id="results-title">1ST PLACE — VICTORY!</h2>
+                <h2 class="screen-title" id="results-title">1st place</h2>
               </div>
               <div class="results-shortcut-hint"><kbd>R</kbd> Retry · <kbd>Enter</kbd> Continue · <kbd>Esc</kbd> Events</div>
             </div>
@@ -393,9 +393,9 @@
                     <tr>
                       <th>Pos</th>
                       <th>Driver</th>
-                      <th>Machine</th>
-                      <th>Total Time</th>
-                      <th>Interval</th>
+                      <th>Car</th>
+                      <th>Time</th>
+                      <th>Gap</th>
                       <th class="cup-col hidden" id="results-cup-th">Cup Pts</th>
                     </tr>
                   </thead>
@@ -406,12 +406,12 @@
 
             <div class="action-bar spread">
               <div class="action-bar-group">
-                <button type="button" class="race-btn compact" id="btn-results-menu"><span>Main Menu</span></button>
+                <button type="button" class="race-btn compact" id="btn-results-menu"><span>Main menu</span></button>
                 <button type="button" class="race-btn compact" id="btn-results-tracks"><span>Events <kbd>Esc</kbd></span></button>
               </div>
               <div class="action-bar-group">
-                <button type="button" class="race-btn compact" id="btn-results-retry"><span>Race Again <kbd>R</kbd></span></button>
-                <button type="button" class="race-btn primary compact hidden" id="btn-results-next"><span>Next Event → <kbd>Enter</kbd></span></button>
+                <button type="button" class="race-btn compact" id="btn-results-retry"><span>Race again <kbd>R</kbd></span></button>
+                <button type="button" class="race-btn primary compact hidden" id="btn-results-next"><span>Next event <kbd>Enter</kbd></span></button>
               </div>
             </div>
           </div>
@@ -424,7 +424,7 @@
           <div class="modal-frame narrow" role="dialog" aria-modal="true" aria-labelledby="title-howto">
             <div class="screen-title-row">
               <div>
-                <h2 class="screen-title" id="title-howto">How to Play</h2>
+                <h2 class="screen-title" id="title-howto">How to play</h2>
               </div>
               <button type="button" class="race-btn compact" id="btn-howto-top-close"><span>Close <kbd>Esc</kbd></span></button>
             </div>
@@ -432,36 +432,36 @@
             <div class="modal-body">
               <div class="howto-section">
                 <div class="howto-card">
-                  <div class="howto-title">Race Modes &amp; Objective</div>
-                  <p>Compete against a 6-car rival grid across <strong>Circuit Laps</strong> (Greenvale, Redrock Canyon) and a <strong>Point-to-Point Sprint</strong> (Harbor Town). Win <strong>Single Events</strong>, chase solo ghosts in <strong>Time Attack</strong>, or conquer the 3-Round <strong>Kestrel Cup</strong>. Finish in the <strong>top 3</strong> to unlock the next event; open all three to enter the Cup (or turn on <strong>Unlock All Events</strong> in Settings for quick play). All 6 cars are available from the start in <strong>Garage &amp; Paint</strong>.</p>
+                  <div class="howto-title">Racing</div>
+                  <p>Race five rivals on three tracks: laps at Greenvale and Redrock Canyon, and a one-way sprint through Harbor Town. Finish in the <strong>top 3</strong> to unlock the next track. Once all three are open, you can enter the <strong>Kestrel Cup</strong>. <strong>Time Attack</strong> lets you race a ghost car on your own. All 8 cars are available in the <strong>Garage</strong>, and <strong>Settings → Unlock All Events</strong> opens everything for a quick game.</p>
                 </div>
 
                 <div class="howto-card">
-                  <div class="howto-title">Winning Techniques</div>
+                  <div class="howto-title">Tips</div>
                   <ul class="howto-list">
-                    <li><strong>Perfect Launch:</strong> Feather Gas during <code>3-2-1</code> so the RPM needle stays inside the green launch zone for an instant surge + <strong>25% N2O</strong>.</li>
-                    <li><strong>2-Tier Drift Boost:</strong> Hold <kbd id="howto-key-drift">Space</kbd> while steering into corners to build Tier 1 / Tier 2 Drift Boost and refill Nitro, then release on exit!</li>
-                    <li><strong>Slipstream &amp; Apex Curbs:</strong> Draft behind rivals to charge a <strong>Slingshot</strong> pass, and ride red-white apex curbs for bonus Nitro.</li>
-                    <li><strong>Instant Recovery:</strong> Off-line or facing backward? Press <kbd id="howto-key-reset">R</kbd> (or tap <strong>RESET</strong>) anytime.</li>
+                    <li><strong>Launch:</strong> during the countdown, keep the needle in the green zone for a boost at the start.</li>
+                    <li><strong>Drift:</strong> hold <kbd id="howto-key-drift">Space</kbd> while turning. Hold it longer for a bigger boost when you let go.</li>
+                    <li><strong>Nitro:</strong> it refills on its own, and faster while you drift, follow close behind a rival, or ride the red-and-white curbs.</li>
+                    <li><strong>Reset:</strong> stuck or facing the wrong way? Press <kbd id="howto-key-reset">R</kbd>.</li>
                   </ul>
                 </div>
 
                 <div class="howto-card">
-                  <div class="howto-title">Controls at a Glance</div>
+                  <div class="howto-title">Controls</div>
                   <div class="howto-controls-grid" id="howto-controls-grid">
                     <div><kbd>W</kbd>/<kbd>↑</kbd> Gas · <kbd>S</kbd>/<kbd>↓</kbd> Brake/Rev</div>
                     <div><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Steer</div>
                     <div><kbd>Space</kbd> Drift · <kbd>Shift</kbd> Nitro</div>
                     <div><kbd>C</kbd> Camera · <kbd>R</kbd> Reset · <kbd>P</kbd> Pause</div>
                   </div>
-                  <p class="howto-sub">Keys can be customized in <strong>Settings &amp; Controls</strong>. Touch pedals and USB/Bluetooth gamepads work automatically.</p>
+                  <p class="howto-sub">Keys can be changed in <strong>Settings</strong>. Touch pedals and USB/Bluetooth gamepads work automatically.</p>
                 </div>
               </div>
             </div>
 
             <div class="action-bar spread">
-              <button type="button" class="race-btn compact" id="btn-howto-close"><span>← Back</span></button>
-              <button type="button" class="race-btn primary compact" id="btn-howto-race"><span>Start Quick Race →</span></button>
+              <button type="button" class="race-btn compact" id="btn-howto-close"><span>Back</span></button>
+              <button type="button" class="race-btn primary compact" id="btn-howto-race"><span>Quick race</span></button>
             </div>
           </div>
         </div>

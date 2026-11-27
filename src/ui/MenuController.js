@@ -7,6 +7,15 @@ import { DEFAULT_KEY_BINDINGS } from '../core/SaveSystem.js';
 import { formatKeyCode } from '../core/InputManager.js';
 import { ICO } from './icons.js';
 
+// 'AWD HYPER' -> 'AWD Hyper', 'OFF-ROAD BUGGY' -> 'Off-road Buggy': keep short acronyms in capitals.
+const CLASS_ACRONYMS = new Set(['AWD', 'GT', 'SUV', 'RWD', '4WD']);
+function formatClassLabel(label = '') {
+  return label
+    .split(' ')
+    .map((w) => (CLASS_ACRONYMS.has(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
+    .join(' ');
+}
+
 const BIOME_LABELS = {
   countryside: 'COUNTRYSIDE CIRCUIT',
   town: 'COASTAL TOWN SPRINT',
@@ -170,7 +179,7 @@ export function createMenuController({
     if (quitBtn) {
       quitBtn.classList.remove('armed');
       const sp = quitBtn.querySelector('span');
-      if (sp) sp.textContent = 'Quit to Menu';
+      if (sp) sp.textContent = 'Quit to menu';
     }
   }
 
@@ -213,7 +222,7 @@ export function createMenuController({
     const resetLblEl = document.getElementById('pause-reset-label');
     const b = saveSystem.data.settings.keyBindings || DEFAULT_KEY_BINDINGS;
     if (resetLblEl) {
-      resetLblEl.textContent = `Reset to Track (${formatKeyCode(b.reset)})`;
+      resetLblEl.textContent = `Reset car to track (${formatKeyCode(b.reset)})`;
     }
     if (stripEl && ctx) {
       stripEl.textContent = ctx.summaryText;
@@ -350,7 +359,7 @@ export function createMenuController({
     const backLblEl = document.getElementById('garage-back-label');
 
     if (backLblEl) {
-      backLblEl.textContent = garageReturnState === GAME_STATES.TRACK_SELECT ? '← Events' : '← Menu';
+      backLblEl.textContent = 'Back';
     }
 
     const speedUnit = saveSystem.data.settings.speedUnit || 'kmh';
@@ -366,9 +375,9 @@ export function createMenuController({
         const isAct = c.id === activeSpec.id;
         return `
           <button type="button" class="car-tab ${isAct ? 'active' : ''} ${!isUnl ? 'locked' : ''}" data-car-id="${c.id}">
-            <div class="c-class">${c.classLabel} · ${c.drivetrain || 'RWD'}</div>
+            <div class="c-class">${formatClassLabel(c.classLabel)}</div>
             <div class="c-name">${c.name}</div>
-            <div class="c-lock">${isUnl ? (saveSystem.data.selectedCarId === c.id ? 'EQUIPPED' : `${c.horsepower || 650} HP`) : `${ICO.lock} LOCKED`}</div>
+            <div class="c-lock">${isUnl ? (saveSystem.data.selectedCarId === c.id ? 'Equipped' : `${c.horsepower || 650} hp`) : `${ICO.lock} Locked`}</div>
           </button>
         `;
       }).join('');
@@ -432,7 +441,7 @@ export function createMenuController({
 
     if (unlockEl) {
       unlockEl.classList.toggle('hidden', unlocked);
-      unlockEl.textContent = `LOCKED — ${activeSpec.unlockHint || 'Win races to unlock'}`;
+      unlockEl.textContent = `Locked — ${activeSpec.unlockHint || 'Win races to unlock'}`;
     }
 
     function updateStatBars(targetSpec, refSpec) {
@@ -441,10 +450,10 @@ export function createMenuController({
       const statHeaderEl = document.getElementById('garage-stat-header');
       if (statHeaderEl) {
         if (targetSpec.id !== refSpec.id) {
-          statHeaderEl.textContent = `COMPARING ${targetSpec.name.toUpperCase()} VS ${refSpec.name.toUpperCase()}`;
+          statHeaderEl.textContent = `Compared with your ${refSpec.name}`;
           statHeaderEl.classList.add('comparing');
         } else {
-          statHeaderEl.textContent = `PERFORMANCE PROFILE · ${targetSpec.name.toUpperCase()}`;
+          statHeaderEl.textContent = '';
           statHeaderEl.classList.remove('comparing');
         }
       }
@@ -559,10 +568,10 @@ export function createMenuController({
       equipBtn.querySelector('span').textContent = !unlocked
         ? 'Locked'
         : garageReturnState === GAME_STATES.TRACK_SELECT
-          ? 'Confirm & Return to Events →'
+          ? 'Use this car'
           : equipped
-            ? 'Continue to Events →'
-            : 'Equip & Continue →';
+            ? 'Continue'
+            : 'Use this car';
     }
   }
 
@@ -600,19 +609,19 @@ export function createMenuController({
       const formatLabel = td.isLoop ? `${td.laps} Laps · ${distVal}/lap` : `Sprint · ${distVal}`;
       const goldTarget = td.targetTimesSec?.gold ? formatRaceTime(td.targetTimesSec.gold) : null;
       const silverTarget = td.targetTimesSec?.silver ? formatRaceTime(td.targetTimesSec.silver) : null;
-      const trapBest = rec?.bestTrapKmh ? ` · TRAP ${formatSpeedValue(rec.bestTrapKmh, speedUnit)}` : '';
+      const trapBest = rec?.bestTrapKmh ? ` · Trap ${formatSpeedValue(rec.bestTrapKmh, speedUnit)}` : '';
       const prevTrackName = TRACK_LIST[TRACK_LIST.findIndex((t) => t.id === td.id) - 1]?.name;
       const bestLabel = !unlocked && prevTrackName
         ? `Finish top 3 at ${prevTrackName} to unlock`
         : rec?.bestTimeSec
         ? `Best ${formatRaceTime(rec.bestTimeSec)}${trapBest}`
         : goldTarget
-          ? `GOLD ${goldTarget}${silverTarget ? ` · SILVER ${silverTarget}` : ''}`
-          : 'No Record';
+          ? `Gold ${goldTarget}${silverTarget ? ` · Silver ${silverTarget}` : ''}`
+          : 'No record';
       const medal = rec?.medal || ((rec?.wins || 0) > 0 ? 'gold' : 'none');
       const badgeCls = medal === 'gold' ? 'gold' : medal === 'silver' ? 'silver' : medal === 'bronze' ? 'bronze' : '';
       const badgeLabel = !unlocked
-        ? `${ICO.lock} LOCKED`
+        ? `${ICO.lock} Locked`
         : medal === 'gold'
           ? 'GOLD'
           : medal === 'silver'
@@ -620,8 +629,8 @@ export function createMenuController({
             : medal === 'bronze'
               ? 'BRONZE'
               : selected
-                ? 'SELECTED'
-                : 'OPEN';
+                ? ''
+                : '';
 
       return `
         <button type="button" class="track-card ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''}" data-track-id="${td.id}" aria-pressed="${selected}">
@@ -637,8 +646,8 @@ export function createMenuController({
           <p>${td.subtitle}</p>
           <div class="track-elev-box">
             <div class="elev-meta">
-              <span>ELEVATION PROFILE (Δ ${prev.elevSpan}M)</span>
-              <span>${prev.sectors} SECTORS</span>
+              <span>Elevation ${prev.elevSpan} m</span>
+              <span>${prev.sectors} sectors</span>
             </div>
             ${prev.elevSvg}
           </div>
@@ -658,7 +667,7 @@ export function createMenuController({
       cupBtn.title = cupOpen
         ? '3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 CP Cup Bonus'
         : 'Unlock all three events to enter the Kestrel Cup';
-      cupBtn.querySelector('span').innerHTML = cupOpen ? '3-Event Kestrel Cup' : `${ICO.lock} Kestrel Cup`;
+      cupBtn.querySelector('span').innerHTML = cupOpen ? 'Kestrel Cup' : `${ICO.lock} Kestrel Cup`;
     }
 
     grid.querySelectorAll('.track-card').forEach((card) => {
@@ -786,51 +795,52 @@ export function createMenuController({
       if (isCupFinale) {
         titleEl.textContent =
           cupSummary.playerCupRank === 1
-            ? 'KESTREL CUP CHAMPION!'
+            ? 'Kestrel Cup champion'
             : cupSummary.playerCupRank <= 3
-              ? `CUP PODIUM — #${cupSummary.playerCupRank} OVERALL`
-              : `KESTREL CUP FINALE — #${cupSummary.playerCupRank} OVERALL`;
+              ? `Cup podium — P${cupSummary.playerCupRank} overall`
+              : `Cup finished — P${cupSummary.playerCupRank} overall`;
         titleEl.style.color = cupSummary.playerCupRank === 1 ? '#fde047' : cupSummary.playerCupRank <= 3 ? '#38bdf8' : '#f8fafc';
       } else if (isTimeAttack) {
         titleEl.textContent =
           medalOutcome === 'gold'
-            ? 'TIME ATTACK — GOLD MEDAL!'
+            ? 'Time attack — gold'
             : medalOutcome === 'silver'
-              ? 'TIME ATTACK — SILVER MEDAL'
+              ? 'Time attack — silver'
               : medalOutcome === 'bronze'
-                ? 'TIME ATTACK — BRONZE MEDAL'
-                : 'TIME ATTACK COMPLETE';
+                ? 'Time attack — bronze'
+                : 'Time attack complete';
         titleEl.style.color = medalOutcome === 'gold' ? '#fde047' : medalOutcome === 'silver' ? '#e2e8f0' : medalOutcome === 'bronze' ? '#fb923c' : '#f8fafc';
       } else {
         titleEl.textContent =
           summary.playerRank === 1
-            ? '1ST PLACE — VICTORY!'
+            ? '1st place'
             : summary.isPodium
-              ? `PODIUM FINISH — ${summary.playerRank === 2 ? '2ND' : '3RD'} PLACE`
-              : `FINISHED ${summary.playerRank}TH PLACE`;
+              ? `${summary.playerRank === 2 ? '2nd' : '3rd'} place`
+              : `${summary.playerRank}th place`;
         titleEl.style.color = summary.playerRank === 1 ? '#4ade80' : summary.isPodium ? '#facc15' : '#f8fafc';
       }
     }
     if (subEl) {
-      const diffLabel = (summary.difficultyId || saveSystem.data.selectedDifficulty || 'pro').toUpperCase();
+      const diffId = summary.difficultyId || saveSystem.data.selectedDifficulty || 'pro';
+      const diffLabel = diffId.charAt(0).toUpperCase() + diffId.slice(1);
       const cupPrefix = cupSummary
-        ? `KESTREL CUP ROUND ${cupSummary.round}/${cupSummary.totalRounds}  ·  `
+        ? `Kestrel Cup round ${cupSummary.round}/${cupSummary.totalRounds}  ·  `
         : '';
-      const modeTag = isTimeAttack ? 'SOLO TIME ATTACK' : `${diffLabel} AI GRID  ·  6 RACERS CLASSIFIED`;
+      const modeTag = isTimeAttack ? 'Time attack' : `${diffLabel} difficulty`;
       const trapTag = summary.speedTrapBestKmh
-        ? `  ·  SPEED TRAP ${formatSpeedValue(summary.speedTrapBestKmh, speedUnit)} ${unitLabel}`
+        ? `  ·  Speed trap ${formatSpeedValue(summary.speedTrapBestKmh, speedUnit)} ${unitLabel}`
         : '';
       subEl.textContent = `${cupPrefix}${summary.trackName}  ·  ${modeTag}${trapTag}`;
     }
 
     if (kpiEl) {
       const hasBestLap = typeof summary.bestLapSec === 'number' && summary.bestLapSec > 0;
-      const thirdKpiLabel = hasBestLap ? 'BEST LAP' : 'GOLD TARGET';
+      const thirdKpiLabel = hasBestLap ? 'Best lap' : 'Gold time';
       const thirdKpiVal = hasBestLap
         ? formatRaceTime(summary.bestLapSec)
         : summary.targetGoldSec
           ? formatRaceTime(summary.targetGoldSec)
-          : 'SPRINT FINISH';
+          : '—';
       const medalStr =
         progressionOutcome?.medal && progressionOutcome.medal !== 'none'
           ? progressionOutcome.medal.toUpperCase()
@@ -848,11 +858,11 @@ export function createMenuController({
         : `${formatSpeedValue(summary.avgSpeedKmh || 178, speedUnit)} ${unitLabel}`;
       kpiEl.innerHTML = `
         <div class="res-kpi-card">
-          <span class="k">${isTimeAttack ? 'TIME ATTACK' : 'EVENT AWARD'}</span>
+          <span class="k">${isTimeAttack ? 'Time attack' : 'Result'}</span>
           <span class="v accent">${awardValue}</span>
         </div>
         <div class="res-kpi-card">
-          <span class="k">TOTAL RACE TIME</span>
+          <span class="k">Time</span>
           <span class="v">${formatRaceTime(summary.playerTimeSec)}</span>
         </div>
         <div class="res-kpi-card">
@@ -860,7 +870,7 @@ export function createMenuController({
           <span class="v">${thirdKpiVal}</span>
         </div>
         <div class="res-kpi-card">
-          <span class="k">TOP SPEED &amp; REWARD</span>
+          <span class="k">Top speed · points</span>
           <span class="v">${topSpeedVal} ${unitLabel} · ${fpGain}</span>
         </div>
       `;
@@ -868,11 +878,11 @@ export function createMenuController({
 
     const prof = progressionOutcome?.driverProfile || (saveSystem.getDriverProfile ? saveSystem.getDriverProfile() : null);
     if (prof) {
-      if (resLvlEl) resLvlEl.textContent = `LV.${prof.level}`;
+      if (resLvlEl) resLvlEl.textContent = `Lv.${prof.level}`;
       if (resTitleEl) {
         resTitleEl.textContent = prof.nextTitle
-          ? `${prof.title} · Next: ${prof.nextTitle} (${prof.nextMinPoints} CP)`
-          : `${prof.title} (MAX RANK)`;
+          ? `${prof.title} · next rank at ${prof.nextMinPoints} CP`
+          : `${prof.title} (top rank)`;
       }
       if (resXpFillEl) resXpFillEl.style.width = `${prof.progressPct}%`;
       if (resFpEl) resFpEl.textContent = `${prof.cupPoints} CP`;
@@ -909,7 +919,7 @@ export function createMenuController({
       if (cupSummary?.cupStandings?.length > 0) {
         cupBoardEl.classList.remove('hidden');
         cupBoardEl.innerHTML = `
-          <div class="cup-board-title">KESTREL CUP CHAMPIONSHIP STANDINGS (ROUND ${cupSummary.round}/${cupSummary.totalRounds})</div>
+          <div class="cup-board-title">Kestrel Cup standings after round ${cupSummary.round}/${cupSummary.totalRounds}</div>
           <div class="cup-board-pills">
             ${cupSummary.cupStandings
               .map(
@@ -935,40 +945,40 @@ export function createMenuController({
       const msgs = [];
       const unlockedTrack = TRACK_DEFINITIONS[progressionOutcome?.newlyUnlockedTrackId];
       if (unlockedTrack) {
-        msgs.push(`NEW EVENT UNLOCKED: ${unlockedTrack.name.toUpperCase()}`);
+        msgs.push(`New event unlocked: ${unlockedTrack.name}`);
       }
       if (progressionOutcome?.cupNewlyUnlocked) {
-        msgs.push('KESTREL CUP UNLOCKED');
+        msgs.push('Kestrel Cup unlocked');
       }
       if (isCupFinale && cupSummary.playerCupRank === 1) {
-        msgs.push('CHAMPIONSHIP CUP WON (+300 BONUS CP)');
+        msgs.push('Cup won (+300 CP)');
       } else if (isCupFinale && cupSummary.playerCupRank <= 3) {
-        msgs.push(`CUP PODIUM #${cupSummary.playerCupRank} (+150 BONUS CP)`);
+        msgs.push(`Cup podium, P${cupSummary.playerCupRank} (+150 CP)`);
       }
       if (progressionOutcome?.isNewBest) {
         const savedDelta =
           typeof progressionOutcome.prevBestTimeSec === 'number'
             ? ` (-${Math.abs(progressionOutcome.prevBestTimeSec - summary.playerTimeSec).toFixed(2)}s)`
             : '';
-        msgs.push(`NEW PERSONAL BEST RECORD${savedDelta}`);
+        msgs.push(`New personal best${savedDelta}`);
       }
       if (progressionOutcome?.isNewMedal && progressionOutcome.medal !== 'none') {
-        msgs.push(`${progressionOutcome.medal.toUpperCase()} MEDAL EARNED`);
+        msgs.push(`${progressionOutcome.medal.charAt(0).toUpperCase()}${progressionOutcome.medal.slice(1)} medal`);
       }
       if (progressionOutcome?.leveledUp && progressionOutcome.driverProfile) {
-        msgs.push(`RANK UP: LV.${progressionOutcome.driverProfile.level} ${progressionOutcome.driverProfile.title.toUpperCase()}`);
+        msgs.push(`Rank up: Lv.${progressionOutcome.driverProfile.level} ${progressionOutcome.driverProfile.title}`);
       }
       const targets = TRACK_DEFINITIONS[summary.trackId]?.targetTimesSec;
       if (targets && progressionOutcome?.medal !== 'gold' && typeof summary.playerTimeSec === 'number') {
         const nextGoal =
           progressionOutcome?.medal === 'silver'
-            ? { label: 'GOLD', time: targets.gold }
+            ? { label: 'Gold', time: targets.gold }
             : progressionOutcome?.medal === 'bronze'
-              ? { label: 'SILVER', time: targets.silver }
-              : { label: 'BRONZE', time: targets.bronze };
+              ? { label: 'Silver', time: targets.silver }
+              : { label: 'Bronze', time: targets.bronze };
         const diffSec = summary.playerTimeSec - nextGoal.time;
         if (diffSec > 0) {
-          msgs.push(`NEXT MEDAL: ${nextGoal.label} ${formatRaceTime(nextGoal.time)} (${diffSec.toFixed(2)}s AWAY)`);
+          msgs.push(`${nextGoal.label} needs ${formatRaceTime(nextGoal.time)} (${diffSec.toFixed(2)}s faster)`);
         }
       }
       if (msgs.length > 0) {
@@ -1012,7 +1022,7 @@ export function createMenuController({
 
     if (retryBtn) {
       retryBtn.querySelector('span').innerHTML =
-        cupSummary && !isCupFinale ? 'Retry Round <kbd>R</kbd>' : 'Race Again <kbd>R</kbd>';
+        cupSummary && !isCupFinale ? 'Retry round <kbd>R</kbd>' : 'Race again <kbd>R</kbd>';
     }
 
     if (nextBtn) {
@@ -1022,7 +1032,7 @@ export function createMenuController({
           nextBtn.dataset.cupAdvance = '1';
           nextBtn.dataset.nextTrackId = '';
           nextBtn.dataset.nextMode = 'race';
-          nextBtn.querySelector('span').innerHTML = `Next Cup Round (${cupSummary.round + 1}/${cupSummary.totalRounds}) → <kbd>Enter</kbd>`;
+          nextBtn.querySelector('span').innerHTML = `Next Cup round (${cupSummary.round + 1}/${cupSummary.totalRounds}) <kbd>Enter</kbd>`;
         } else {
           nextBtn.classList.add('hidden');
           nextBtn.dataset.cupAdvance = '';
@@ -1038,8 +1048,8 @@ export function createMenuController({
           nextBtn.dataset.nextTrackId = candidate.id;
           nextBtn.dataset.nextMode = isTimeAttack ? 'time-attack' : 'race';
           nextBtn.querySelector('span').innerHTML = isTimeAttack
-            ? 'Next Time Attack → <kbd>Enter</kbd>'
-            : 'Next Event → <kbd>Enter</kbd>';
+            ? 'Next time attack <kbd>Enter</kbd>'
+            : 'Next event <kbd>Enter</kbd>';
         }
       }
     }
@@ -1430,7 +1440,7 @@ export function createMenuController({
         audioEngine.playUiError ? audioEngine.playUiError() : audioEngine.playUiClick();
         quitArmed = true;
         btn.classList.add('armed');
-        if (sp) sp.textContent = ctx?.isCup ? 'Confirm Abort Cup & Quit?' : 'Confirm Quit Race?';
+        if (sp) sp.textContent = ctx?.isCup ? 'Press again to quit the Cup' : 'Press again to quit';
         if (quitArmTimeout) clearTimeout(quitArmTimeout);
         quitArmTimeout = setTimeout(disarmQuitBtn, 3500);
         return;

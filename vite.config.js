@@ -6,6 +6,10 @@ export default defineConfig({
     strictPort: false,
     host: true
   },
+  test: {
+    // Only the game's own tests; ignore example specs shipped inside .claude/skills.
+    include: ['tests/**/*.test.js']
+  },
   build: {
     target: 'es2022',
     sourcemap: false,
