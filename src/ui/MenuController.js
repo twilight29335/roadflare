@@ -295,7 +295,7 @@ export function createMenuController({
     const elQuickTrack = document.getElementById('menu-quick-race-track');
 
     const activeTrack = TRACK_DEFINITIONS[saveSystem.data.selectedTrackId] || TRACK_LIST[0];
-    if (elQuickLbl) elQuickLbl.textContent = 'Quick Race';
+    if (elQuickLbl) elQuickLbl.textContent = 'Quick race';
     if (elQuickTrack && activeTrack) {
       elQuickTrack.textContent = activeTrack.name.replace(/\s+(Circuit|Sprint|GP)$/i, '');
     }
@@ -304,15 +304,11 @@ export function createMenuController({
       ? saveSystem.getDriverProfile()
       : { level: 1, title: 'Rookie Contender', cupPoints: 0, progressPct: 0 };
     if (elDrvLvl) elDrvLvl.textContent = `LV.${profile.level}`;
-    if (elDrvTitle) {
-      elDrvTitle.textContent = profile.nextTitle
-        ? `${profile.title} · Next ${profile.nextMinPoints} CP`
-        : `${profile.title} (MAX)`;
-    }
+    if (elDrvTitle) elDrvTitle.textContent = `Lv.${profile.level} ${profile.title}`;
     if (elDrvFp) elDrvFp.textContent = `${profile.cupPoints} CP`;
     if (elDrvXpFill) elDrvXpFill.style.width = `${profile.progressPct}%`;
 
-    if (elCar) elCar.textContent = `${car.name} — ${car.classLabel}`;
+    if (elCar) elCar.textContent = car.name;
     if (elSub) {
       elSub.textContent = `${car.horsepower || 700} HP · ${car.drivetrain || 'RWD'} · ${car.powertrain || 'V8'} · ${paint.name}`;
     }
@@ -1157,7 +1153,7 @@ export function createMenuController({
       if (!nextMuted) audioEngine.playUiClick();
     });
 
-    document.querySelectorAll('.race-btn').forEach((btn) => {
+    document.querySelectorAll('.race-btn, .menu-link').forEach((btn) => {
       btn.addEventListener('mouseenter', () => audioEngine.playUiHover());
     });
 

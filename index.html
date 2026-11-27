@@ -67,59 +67,39 @@
         <aside class="menu-left-rail" aria-label="Main Menu">
           <div class="menu-header">
             <div class="brand-logo">KESTREL <span>RUN</span></div>
-            <div class="brand-tag">DAYTIME ARCADE RACING</div>
           </div>
 
           <nav class="menu-nav" aria-label="Primary Navigation">
-            <button type="button" class="race-btn primary" id="btn-menu-quick-race">
+            <button type="button" class="race-btn primary menu-primary" id="btn-menu-quick-race">
               <span class="btn-label">
-                <span id="menu-quick-race-label">Quick Race</span>
+                <span id="menu-quick-race-label">Quick race</span>
                 <span class="btn-track-tag" id="menu-quick-race-track">Greenvale</span>
               </span>
-              <span class="btn-arrow">→</span>
             </button>
-            <button type="button" class="race-btn" id="btn-menu-play">
-              <span class="btn-label">Events &amp; Kestrel Cup</span>
-              <span class="btn-arrow">→</span>
-            </button>
-            <button type="button" class="race-btn" id="btn-menu-garage">
-              <span class="btn-label">Garage &amp; Paint</span>
-              <span class="btn-arrow">→</span>
-            </button>
-            <button type="button" class="race-btn" id="btn-menu-how-to-play">
-              <span class="btn-label">How to Play</span>
-              <span class="btn-arrow">→</span>
-            </button>
-            <button type="button" class="race-btn" id="btn-menu-settings">
-              <span class="btn-label">Settings &amp; Controls</span>
-              <span class="btn-arrow">→</span>
-            </button>
-            <button type="button" class="race-btn" id="btn-menu-credits">
-              <span class="btn-label">Credits &amp; Licenses</span>
-              <span class="btn-arrow">→</span>
-            </button>
+            <div class="menu-links">
+              <button type="button" class="menu-link" id="btn-menu-play">Events</button>
+              <button type="button" class="menu-link" id="btn-menu-garage">Garage</button>
+              <button type="button" class="menu-link" id="btn-menu-how-to-play">How to play</button>
+              <button type="button" class="menu-link" id="btn-menu-settings">Settings</button>
+              <button type="button" class="menu-link" id="btn-menu-credits">Credits</button>
+            </div>
           </nav>
 
-          <div class="menu-footer-badge">
-            <div class="driver-rank-strip">
-              <span class="driver-lvl-pill" id="menu-driver-lvl">LV.1</span>
-              <span class="driver-rank-title" id="menu-driver-title">Rookie Contender</span>
-              <span class="driver-fp-val" id="menu-driver-fp">0 CP</span>
+          <div class="menu-driver">
+            <div class="active-car-row">
+              <span class="paint-dot-badge" id="menu-paint-dot"></span>
+              <div class="val" id="menu-current-car">Apex V12</div>
+            </div>
+            <div class="menu-driver-rank">
+              <span id="menu-driver-title">Rookie Contender</span>
+              <span id="menu-driver-fp">0 CP</span>
             </div>
             <div class="driver-xp-track">
               <div class="driver-xp-fill" id="menu-driver-xp-fill"></div>
             </div>
-            <div class="label" style="margin-top:4px;">Active Machine</div>
-            <div class="active-car-row">
-              <span class="paint-dot-badge" id="menu-paint-dot"></span>
-              <div class="val" id="menu-current-car">Apex V12 — SUPERCAR</div>
-            </div>
-            <div class="active-car-subspec" id="menu-car-subspec">770 HP · RWD · 6.5L V12</div>
-            <div class="menu-trophy-row" id="menu-trophy-pips"></div>
-            <div class="career-pill-row" id="menu-career-stats">0 Wins · 0/3 Gold</div>
           </div>
         </aside>
-        <div class="drag-hint" id="menu-drag-hint">Drag to orbit · <kbd>Space</kbd> Rev · <kbd>↑↓</kbd> Navigate</div>
+        <div class="drag-hint" id="menu-drag-hint">Drag to rotate · <kbd>Space</kbd> to rev</div>
       </div>
 
       <!-- GARAGE SCREEN (Live 3D Pavilion + Car & Clearcoat Paint Selector + Camera Angles) -->

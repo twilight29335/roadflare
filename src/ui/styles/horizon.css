@@ -3740,3 +3740,153 @@ body.hud-minimal #hud-shift-leds {
 .live-dot {
   display: none;
 }
+
+/* ==========================================================================
+   Main menu: one primary action, plain text links, a small driver card.
+   ========================================================================== */
+#screen-main-menu .menu-left-rail {
+  justify-content: flex-start;
+  gap: 40px;
+  padding: 48px 44px 36px;
+}
+
+#screen-main-menu .menu-nav {
+  gap: 26px;
+}
+
+#screen-main-menu .menu-primary {
+  transform: none;
+  padding: 16px 22px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--accent);
+  justify-content: flex-start;
+}
+
+#screen-main-menu .menu-primary > span {
+  transform: none;
+}
+
+#screen-main-menu .menu-primary:hover,
+#screen-main-menu .menu-primary:focus-visible {
+  background: #ff6d36;
+}
+
+#screen-main-menu .menu-primary .btn-label {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+#screen-main-menu #menu-quick-race-label {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+#screen-main-menu .btn-track-tag {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.82);
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.menu-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-link {
+  position: relative;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 7px 0 7px 16px;
+  font-family: var(--font-ui);
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.12s ease;
+}
+
+.menu-link::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 4px;
+  height: 0;
+  background: var(--accent);
+  transform: translateY(-50%);
+  transition: height 0.12s ease;
+}
+
+.menu-link:hover,
+.menu-link:focus-visible {
+  color: var(--text-main);
+  outline: none;
+}
+
+.menu-link:hover::before,
+.menu-link:focus-visible::before {
+  height: 60%;
+}
+
+.menu-driver {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-ui);
+}
+
+.menu-driver .val {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.menu-driver .paint-dot-badge {
+  transform: none;
+  border-radius: 50%;
+}
+
+.menu-driver-rank {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.menu-driver .driver-xp-fill {
+  background: var(--accent);
+}
+
+#screen-main-menu .drag-hint {
+  transform: none;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  color: rgba(243, 241, 236, 0.7);
+}
+
+/* Race HUD: drop labels that repeat what the numbers already show. */
+.hud-pos-label,
+.minimap-zone-tag,
+.tach-status {
+  display: none;
+}

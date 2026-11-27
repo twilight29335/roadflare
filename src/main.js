@@ -176,11 +176,11 @@ const hudController = createHudController({
 function syncShowroomHintLabel(touchActive) {
   if (!menuDragHintEl) return;
   if (touchActive) {
-    menuDragHintEl.innerHTML = '<span>⟳</span> Swipe to orbit · Tap car to rev';
+    menuDragHintEl.textContent = 'Swipe to rotate · Tap the car to rev';
   } else if (inputManager.getActiveDevice() === 'gamepad') {
-    menuDragHintEl.innerHTML = '<span>⟳</span> Drag to orbit · <kbd>A</kbd> Select · <kbd>Space</kbd> Rev';
+    menuDragHintEl.innerHTML = 'Drag to rotate · <kbd>A</kbd> select';
   } else {
-    menuDragHintEl.innerHTML = '<span>⟳</span> Drag to orbit · <kbd>Space</kbd> Rev · <kbd>↑↓</kbd> Navigate';
+    menuDragHintEl.innerHTML = 'Drag to rotate · <kbd>Space</kbd> to rev';
   }
 }
 

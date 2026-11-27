@@ -317,14 +317,8 @@ export function createRaceSessionController({
                 sessionState.lastSplitDeltaSec = lapTime - compareLap;
                 sessionState.lastSplitTimer = 3.2;
               }
-              const deltaStr =
-                compareLap !== null && compareLap !== undefined
-                  ? ` (${lapTime <= compareLap ? '-' : '+'}${Math.abs(lapTime - compareLap).toFixed(2)}s)`
-                  : ` (${lapTime.toFixed(2)}s)`;
-              showToast(
-                isFinal ? `FINAL LAP!${deltaStr}` : `LAP ${r.lap} / ${sessionState.totalLaps}${deltaStr}`,
-                2.5
-              );
+              // The lap delta is shown in the split pill, so the toast stays short.
+              showToast(isFinal ? 'FINAL LAP' : `LAP ${r.lap} / ${sessionState.totalLaps}`, 2.2);
               if (onLapCompleted) onLapCompleted({ lap: r.lap, lastLapSec: lapTime, bestLapSec: r.bestLapSec });
             }
           }
@@ -339,18 +333,13 @@ export function createRaceSessionController({
               r.bestLapSec ??
               refBestLap ??
               (track.targetTimesSec?.gold ? track.targetTimesSec.gold / Math.max(1, sessionState.totalLaps) : null);
-            let splitSuffix = `${splitSec.toFixed(2)}s`;
             if (prevBestSplit !== undefined) {
-              const dSplit = splitSec - prevBestSplit;
-              sessionState.lastSplitDeltaSec = dSplit;
+              sessionState.lastSplitDeltaSec = splitSec - prevBestSplit;
               sessionState.lastSplitTimer = 2.6;
-              splitSuffix += ` (${dSplit <= 0 ? '-' : '+'}${Math.abs(dSplit).toFixed(2)}s)`;
             } else if (targetLapRef) {
               const expectedAtGate = targetLapRef * (targetCp.distanceMeters / Math.max(1, totalLen));
-              const dSplit = splitSec - expectedAtGate;
-              sessionState.lastSplitDeltaSec = dSplit;
+              sessionState.lastSplitDeltaSec = splitSec - expectedAtGate;
               sessionState.lastSplitTimer = 2.6;
-              splitSuffix += ` (${dSplit <= 0 ? '-' : '+'}${Math.abs(dSplit).toFixed(2)}s)`;
             }
             const isCleanSec = sessionState.sectorCleanFlag;
             if (isCleanSec) {
@@ -358,7 +347,7 @@ export function createRaceSessionController({
               if (playerController.addNitro) playerController.addNitro(4);
             }
             sessionState.sectorCleanFlag = true;
-            showToast(`SECTOR ${r.nextCheckpointIndex} · ${splitSuffix}${isCleanSec ? ' · CLEAN +4% N2O' : ''}`, 1.45);
+            showToast(`SECTOR ${r.nextCheckpointIndex}${isCleanSec ? ' · CLEAN +4% N2O' : ''}`, 1.3);
             if (onCheckpointPassed) onCheckpointPassed({ orderIndex: r.nextCheckpointIndex, total: numCps, isClean: isCleanSec });
           }
           r.nextCheckpointIndex = (r.nextCheckpointIndex + 1) % numCps;
@@ -369,14 +358,11 @@ export function createRaceSessionController({
           finishRacer(r);
         } else {
           if (r.isPlayer) {
-            let splitSuffix = `${sessionState.elapsedRaceSeconds.toFixed(2)}s`;
             const sprintRef = refBestTime ?? track.targetTimesSec?.gold ?? null;
             if (sprintRef) {
               const frac = r.nextCheckpointIndex / Math.max(1, numCps - 1);
-              const dSplit = sessionState.elapsedRaceSeconds - sprintRef * frac;
-              sessionState.lastSplitDeltaSec = dSplit;
+              sessionState.lastSplitDeltaSec = sessionState.elapsedRaceSeconds - sprintRef * frac;
               sessionState.lastSplitTimer = 2.6;
-              splitSuffix += ` (${dSplit <= 0 ? '-' : '+'}${Math.abs(dSplit).toFixed(2)}s)`;
             }
             const isCleanSec = sessionState.sectorCleanFlag;
             if (isCleanSec) {
@@ -384,10 +370,7 @@ export function createRaceSessionController({
               if (playerController.addNitro) playerController.addNitro(4);
             }
             sessionState.sectorCleanFlag = true;
-            showToast(
-              `SECTOR ${r.nextCheckpointIndex} / ${numCps - 1} · ${splitSuffix}${isCleanSec ? ' · CLEAN +4% N2O' : ''}`,
-              1.45
-            );
+            showToast(`SECTOR ${r.nextCheckpointIndex} / ${numCps - 1}${isCleanSec ? ' · CLEAN +4% N2O' : ''}`, 1.3);
             if (onCheckpointPassed) onCheckpointPassed({ orderIndex: r.nextCheckpointIndex, total: numCps, isClean: isCleanSec });
           }
           r.nextCheckpointIndex = Math.min(numCps - 1, r.nextCheckpointIndex + 1);
@@ -415,7 +398,7 @@ export function createRaceSessionController({
       updateRankings();
       sessionState.raceState = 'FINISHING';
       sessionState.finishCelebrationTimer = 1.65;
-      const rankStr = r.rank === 1 ? '1ST PLACE — VICTORY!' : r.rank <= 3 ? `PODIUM FINISH — #${r.rank}!` : `FINISHED #${r.rank}`;
+      const rankStr = r.rank === 1 ? '1ST PLACE' : r.rank <= 3 ? `PODIUM · P${r.rank}` : `FINISHED P${r.rank}`;
       showToast(rankStr, 2.2);
     }
   }
@@ -682,7 +665,7 @@ export function createRaceSessionController({
           if (playerController.triggerLaunchBoost) playerController.triggerLaunchBoost(1.0);
           if (playerController.addNitro) playerController.addNitro(25);
           if (onPerfectLaunch) onPerfectLaunch();
-          showToast('⚡ PERFECT LAUNCH! +25% N2O', 1.85);
+          showToast('PERFECT LAUNCH · +25% N2O', 1.85);
         } else if (launchRpm >= 0.34 && launchRpm < 0.54) {
           if (playerController.triggerLaunchBoost) playerController.triggerLaunchBoost(0.45);
           if (playerController.addNitro) playerController.addNitro(12);
@@ -690,7 +673,7 @@ export function createRaceSessionController({
         } else if (launchRpm > 0.88) {
           if (playerController.triggerLaunchBoost) playerController.triggerLaunchBoost(0.25);
           if (onOverRevLaunch) onOverRevLaunch();
-          showToast('OVER-REV WHEELSPIN!', 1.35);
+          showToast('WHEELSPIN', 1.35);
         }
       }
       return;
