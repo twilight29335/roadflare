@@ -65,9 +65,9 @@ On `[PDF PAGE 4]` under **Earlier Game Concept Activity**, the PDF documents an 
 Visual inspection of `Finals.png` and the text under **Finals Project Development** on `[PDF PAGE 4]` confirms that the course notes show only the module header **`07 Project Development (Final)`** and explicitly state:
 > *"The folder leaves the exact deliverables, deadline, rubric, required engine or version, platform, team size, game scope, and submission format unverified."* (`[PDF PAGE 4]`)
 
-To unblock Phase 1 per `AGENT_RULES.md` §3.4 and `PHASE_PROMPTS.md`, the owner recorded the following explicit Phase 1 gate decisions on `2026-11-22`:
+To unblock Phase 1 per `AGENT_RULES.md` §3.4 and `docs/process/PHASE_PROMPTS.md`, the owner recorded the following explicit Phase 1 gate decisions on `2026-11-22`:
 
-1. **Exact Module 07 Finals deliverables (`[PDF PAGE 4]`):** Absent from PDF (`NEEDS CLARIFICATION`); **Owner Decision (`2026-11-22`):** Deliver a playable web build, complete source code, `GAME_DESIGN_DOCUMENT.md`, `README.md`, `ASSET_CREDITS.md`, `REQUIREMENT_TRACEABILITY.md`, and `TEST_REPORT.md`.
+1. **Exact Module 07 Finals deliverables (`[PDF PAGE 4]`):** Absent from PDF (`NEEDS CLARIFICATION`); **Owner Decision (`2026-11-22`):** Deliver a playable web build, complete source code, `GAME_DESIGN_DOCUMENT.md`, `README.md`, `ASSET_CREDITS.md`, `REQUIREMENT_TRACEABILITY.md`, and `docs/process/TEST_REPORT.md`.
 2. **Official Module 07 Finals grading rubric (`[PDF PAGE 4]`):** Absent from PDF (`NEEDS CLARIFICATION`); **Owner Decision (`2026-11-22`):** Protect and satisfy all 6 criteria of the earlier 60-point **`06 Task Performance 1 - ARG`** Game Concept Activity (`[PDF PAGE 4]`) plus Handout 05 Balance (`difficulty options`) and Handout 06 Level Structure (`availability, relationship, and progression`) so the project is covered if those criteria are used for Finals grading.
 3. **Submission deadline (`[PDF PAGE 4]`):** Absent from PDF; **Owner Confirmation (`2026-11-22`):** Confirmed **no fixed deadline / self-paced workflow** (`AGENT_RULES.md` §3.4 entry gate cleared).
 4. **Permitted game engine, framework, and version (`[PDF PAGE 4]`):** Absent from PDF; **Owner Decision (`2026-11-22`):** Proceed with **Three.js + vanilla JavaScript ES modules + HTML/CSS + Vite** (owner explicitly accepts the unverified Module 07 engine risk).
@@ -265,7 +265,7 @@ HORIZON uses **one unified graphics setting** engineered to balance daytime visu
 
 - Browser: Chrome Stable.
 - Viewports: `1366×768` and `1920×1080`.
-- Test machine ID: `TEST-PC-01` (record real manufacturer/model, CPU, GPU, RAM, OS, Chrome version, hardware acceleration, and viewport in `TEST_REPORT.md`).
+- Test machine ID: `TEST-PC-01` (record real manufacturer/model, CPU, GPU, RAM, OS, Chrome version, hardware acceleration, and viewport in `docs/process/TEST_REPORT.md`).
 - Use a consistent 60-second test run along the race route after a brief warm-up.
 
 ### 9.3 Numeric targets
@@ -302,7 +302,7 @@ Pass only if all three races complete cleanly, both AI rivals follow the route w
 Run one phase at a time. Each phase follows: **inspect → plan → implement → run → browser-test → fix → report**.
 
 ### Phase 0 — Course evidence, extraction, and workspace audit
-- **Tasks:** Verify `references/COURSE_NOTES_EXTRACTED.txt` against `references/Game_Development_Course_and_Finals_Project_Notes.pdf` page-by-page; separate Handouts 01–06 / 60-point Game Concept Activity from Module 07 Finals; extract deliverables, rubric, deadline, engine/platform rules, team size, and AI rules (or mark `NEEDS CLARIFICATION` and draft instructor questions); create `REQUIREMENT_TRACEABILITY.md` and `DEVELOPMENT_LOG.md`.
+- **Tasks:** Verify `references/COURSE_NOTES_EXTRACTED.txt` against `references/Game_Development_Course_and_Finals_Project_Notes.pdf` page-by-page; separate Handouts 01–06 / 60-point Game Concept Activity from Module 07 Finals; extract deliverables, rubric, deadline, engine/platform rules, team size, and AI rules (or mark `NEEDS CLARIFICATION` and draft instructor questions); create `REQUIREMENT_TRACEABILITY.md` and `docs/process/DEVELOPMENT_LOG.md`.
 - **Pass criteria:** Every PDF page accounted for; earlier handouts separated from finals; confirmed requirements cited to exact pages; deadline filled or visibly blocked; no game code or scope cuts yet.
 
 ### Phase 1 — GDD and MVP scope approval
@@ -335,7 +335,7 @@ Run one phase at a time. Each phase follows: **inspect → plan → implement �
 - **Pass criteria:** Every visible button works; menu focus blocks driving input; audio and visual cues enhance race feel without console errors; all performance targets pass.
 
 ### Phase 8 — Final verification and handoff
-- **Tasks:** Execute clean install, dev server, production build, browser viewport tests (`1366×768` and `1920×1080`), 60-second performance benchmark, 3-race repeatable AI test (seed `424242`), production `?debug` exclusion check, and course-compliance audit; finalize `TEST_REPORT.md`, `README.md`, `ASSET_CREDITS.md`, `DEVELOPMENT_LOG.md`, and `REQUIREMENT_TRACEABILITY.md`.
+- **Tasks:** Execute clean install, dev server, production build, browser viewport tests (`1366×768` and `1920×1080`), 60-second performance benchmark, 3-race repeatable AI test (seed `424242`), production `?debug` exclusion check, and course-compliance audit; finalize `docs/process/TEST_REPORT.md`, `README.md`, `ASSET_CREDITS.md`, `docs/process/DEVELOPMENT_LOG.md`, and `REQUIREMENT_TRACEABILITY.md`.
 - **Pass criteria:** Production build passes with zero uncaught errors; 3 repeatable AI races pass; performance meets budget (`<=150` target draw calls, `>=55 FPS` standard / `>=30 FPS` low-end floor); all confirmed course requirements evidenced.
 
 ---
@@ -351,8 +351,8 @@ Maintain the following project files as needed:
 - `GAME_DESIGN_DOCUMENT.md` — approved GDD.
 - `ROAD_DATA_SPEC.md` — canonical road data contract.
 - `ASSET_CREDITS.md` — verified asset/source/license register.
-- `DEVELOPMENT_LOG.md` — changes, decisions, bugs, next step.
-- `TEST_REPORT.md` — repeatable test cases/results, machine/browser/viewports/performance.
+- `docs/process/DEVELOPMENT_LOG.md` — changes, decisions, bugs, next step.
+- `docs/process/TEST_REPORT.md` — repeatable test cases/results, machine/browser/viewports/performance.
 - `README.md` — setup, run, build, controls, and project overview.
 
 Do not mark an academic requirement `PASS` until its course source, implementation/deliverable, and test/evidence are all recorded.

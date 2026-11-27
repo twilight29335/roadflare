@@ -1,75 +1,85 @@
-# HORIZON — Stylized 3D Arcade Racing Game
+# Kestrel Run
 
-**Version:** `1.0.0` (Public Session-Based Release)  
-**Tech Stack:** Three.js (`^0.170`) + Vanilla JavaScript (ES Modules) + `postprocessing` (SMAA, Selective Bloom, Vignette, ACES Filmic) + Vite (`^6.0`) + Sample-Based Web Audio API  
-**Working Title Notice:** `HORIZON` remains a provisional working title; rename before public commercial distribution to avoid trademark overlap.
+A single-player 3D arcade racing game that runs in the browser. You race five AI drivers across three daytime tracks, unlock them in order, and then enter a three-round cup.
 
----
+It is built with Three.js, plain JavaScript modules and Vite. This build is the working prototype for the STI IT2012 Game Development finals project; the final submission is planned as a Unity port.
 
-## Playing the Public Build (No Dev Environment Required)
-
-HORIZON builds to a self-contained static web bundle in `dist/`. Players only need any modern WebGL2-capable desktop or mobile browser (Chrome, Edge, Firefox, Safari) with hardware acceleration enabled.
-
-To build and serve the production distribution locally:
+## Running it
 
 ```powershell
 npm install
-npm run build
-npm run preview
+npm run dev
 ```
 
-Or host the generated `dist/` directory on any standard static HTTPS web server (ensuring `.wasm`, `.glb`, `.gltf`, `.hdr`, `.ogg`, and `.woff2` files are served cleanly from `dist/`).
-
-For local development:
+Then open http://localhost:5173/. Other commands:
 
 ```powershell
-npm run dev      # Start Vite dev server at http://localhost:5173/
-npm test         # Run Vitest unit, session & CC0 asset integrity suite
+npm test
 ```
 
----
+```powershell
+npm run build
+```
 
-## Session-Based Single-Player Design
+`npm run build` writes a static site to `dist/` that any web server can host. `npm run preview` serves that build locally. The game needs a browser with WebGL2 and hardware acceleration.
 
-- **Pure Single-Player Experience:** No multiplayer, lobbies, accounts, tracking, or external servers. Everything runs locally in the browser.
-- **Fresh Session Every Launch:** Gameplay records, medals, Festival Points, and cup progress live in memory only for the current play session and reset cleanly on relaunch or via **Settings → Reset Session**.
-- **Preferences Only:** Only audio, display, camera, steering sensitivity, and touch-control preferences are saved locally in browser storage (`HORIZON_SETTINGS_V1`).
+## How it plays
 
----
+- **Goal:** finish each race ahead of the five AI rivals. A top-3 finish unlocks the next track, so the tracks open in order: **Greenvale Circuit → Harbor Town Sprint → Redrock Canyon GP**.
+- **Kestrel Cup:** once all three tracks are open, the cup runs them back to back with championship points (25-18-15-12-10-8).
+- **Time Attack:** a solo run against a gold-pace ghost car.
+- **Difficulty:** Rookie, Pro or Ace, which sets how fast and aggressive the rivals are.
+- **Quick play:** Settings → *Unlock All Events* opens every track and the cup for the current session.
+- **Sessions:** progress (unlocks, medals, Cup Points, driver rank) lasts until you close the tab. Only settings such as volume, controls and camera are saved in the browser.
 
-## What's Inside
+### Driving
 
-### 3 Full-Scale Spline Tracks (Zero Terrain Clipping)
-Every track uses a single canonical 3D spline (`src/track/TrackSampler.js`) that drives crowned rubberized PBR asphalt, red/white apex curbs, continuous Armco guardrails with glowing reflectors, motorsport sector truss portals, start/finish gantries, a smooth spline-carved heightfield terrain (`src/world/TerrainBuilder.js`), and the live directional SVG minimap:
-1. **Greenvale Circuit** — 3-Lap sunlit countryside circuit (~1.9 km/lap) with wind-swaying 3D grass verges, golden wheat fields, Quaternius red timber barns & grain silos, animated stone windmills, farm tractors, hay bales, illuminated Festival Ferris Wheel, cheering grandstand crowds, soaring birds, and festival hot-air balloons.
-2. **Harbor Town Sprint** — Point-to-point coastal sprint (~2.6 km) diving from highland overlooks through cobblestone boulevards, Quaternius single- & double-arm streetlights, waterfront market stalls, a turquoise-to-cobalt dual-wave harbor marina with buoyant ships/skiffs & rotating headland lighthouse, into an unobstructed Grand Civic Hall & animated Fountain Finish Plaza.
-3. **Redrock Canyon GP** — Golden-hour desert canyon Grand Prix (2 Laps, ~2.1 km/lap) under a softened 2K Poly Haven sunset sky with tri-planar stratified Utah sandstone mesas, faceted stratified canyon arches, Quaternius desert boulders, sun-bleached canyon deadwood, saguaro cacti, soaring hawks, and festival hot-air balloons.
+Nitro fills slowly on its own and faster when you drift, draft behind a rival or pass someone closely. Holding a drift through a corner charges a boost that fires when you release it. Hitting the walls slides you along them instead of stopping you dead, and `R` puts you back on the track.
 
-### Garage & 8 Playable Vehicles
-- **8 Distinct Vehicles** unlocked from the start: **Apex V12** (Supercar), **Veloce F40** (Classic Super), **Spectre GT-R** (AWD Hyper), **Kuro RX** (Street Tuner), **Titan V8** (Muscle GT), **Atlas 4x4** (Pickup Truck), **Nomad V8 SUV** (Sport SUV), and **Dune Raid** (Off-Road Buggy).
-- Dedicated **1K Poly Haven Studio Showroom HDRI**, high-gloss epoxy turntable pavilion with rotating compass bezel & dyno monitors, **12 metallic clearcoat finishes** (+ 4 in-session prestige finishes), live stat comparison deltas, dynamic wheel rigs, feathered dual-core plasma exhaust plumes, and 6-speed automatic gearbox (`203–288 km/h` with Nitro & Slipstream drafting).
+### Tracks
 
-### 6-Car Grid, Horizon Cup, VFX, Audio & Onboarding
-- **3-Event Horizon Festival Cup & Single Events:** Race standalone events or enter the 3-Round **Horizon Festival Cup** (`Greenvale` → `Harbor Town` → `Redrock Canyon`) with FIA championship points (`25–18–15–12–10–8`), **Gold / Silver / Bronze Event Medals**, and in-session **Driver Rank** progression (`Rookie Contender` → `Festival Legend`).
-- **5 Class-Balanced Named AI Rivals:** Camber-aware racing lines with staggered launch reactions, slipstream drafting, dynamic multi-lane overtaking, mass-weighted car-to-car collision physics (`890–2,120 kg`), and Rookie / Pro / Ace difficulty tiers.
-- **First-Time Player Onboarding:** Built-in **How to Play** briefing (highlighted for first-time drivers and accessible from both Main Menu and Pause Menu), live countdown launch & control hints, and non-intrusive contextual coaching prompts for drifting and Nitro (toggleable in Settings).
-- **Desktop, Touch, Gamepad & Accessibility Support:** Full keyboard & gamepad spatial navigation across all menus, **interactive click-to-rebind keyboard controls** with automatic conflict swapping, dynamic input-device-matched HUD prompts, responsive multi-touch driving pedals & top utility bar (`Auto` / `On` / `Off`), **HUD & Text Scale** (`90%–115%`), **Speedometer Units** (`KM/H` / `MPH`), separate **Master / Engine SFX / UI Sounds / Music** volume sliders, **Steering Sensitivity** (`70%–140%`), **Camera Shake**, **High-Speed Radial Lines**, **Reduced UI Motion**, and automatic pause on tab/window focus loss.
+| Track | Format | Setting |
+|---|---|---|
+| Greenvale Circuit | 3 laps, ~1.9 km per lap | Countryside: farms, fields and a county fair |
+| Harbor Town Sprint | Point to point, ~2.6 km | Hillside run down into a harbor town |
+| Redrock Canyon GP | 2 laps, ~2.1 km per lap | Desert canyon at golden hour |
 
----
+### Cars
+
+Eight cars, all available from the start, each with its own handling and 12 paint colors (plus 4 earned ones): Apex V12, Veloce Strada, Spectre Vanta, Kuro RX, Titan V8, Atlas 4x4, Nomad V8 SUV and Dune Raid.
 
 ## Controls
 
 | Input | Action |
 |---|---|
-| `W / S` or `↑ / ↓` | Throttle / Brake & Reverse |
-| `A / D` or `← / →` | Speed-Sensitive Steering |
-| `Spacebar` | Handbrake Drift (2-Tier Boost & Nitro) · **Rev Engine in Showroom/Garage** |
-| `Left / Right Shift` | Nitro Boost |
-| `C` | Cycle Camera (`Chase Near` / `Chase Far` / `Hood`) |
-| `B` or `Q` | Look Back |
-| `R` | Safe Track Reset (or Quick Retry on Results) |
-| `P` or `Escape` | Pause / Resume / Back in Menus |
-| `M` | Toggle Mute |
-| Touch / Gamepad | On-screen GAS / BRAKE / L-R / DRIFT / N2O graphic plates · Standard Gamepad Triggers, Stick & Face Buttons |
+| `W` / `S` or `↑` / `↓` | Throttle / brake and reverse |
+| `A` / `D` or `←` / `→` | Steer |
+| `Space` | Handbrake drift (revs the engine in the garage) |
+| `Shift` | Nitro |
+| `C` | Change camera |
+| `B` or `Q` | Look back |
+| `R` | Reset to the track (quick retry on the results screen) |
+| `P` or `Esc` | Pause, or go back in menus |
+| `M` | Mute |
 
-See [ASSET_CREDITS.md](ASSET_CREDITS.md) for full CC0, CC-BY 3.0, MIT, Zlib, and OFL provenance for every integrated model, HDRI, texture, sound, and font.
+Keys can be rebound in Settings. Gamepads and touch screens are supported too.
+
+## Project layout
+
+| Path | What's there |
+|---|---|
+| `src/main.js` | Startup and the game state machine wiring |
+| `src/core/` | Input, settings and session progress, assets, events |
+| `src/track/` | Track definitions, spline sampling and road meshes |
+| `src/vehicle/` | Car catalog, car models, driving physics, gearbox, camera |
+| `src/race/` | Race rules, AI rivals, collisions |
+| `src/world/`, `src/render/`, `src/vfx/`, `src/audio/` | Scenery, lighting and post effects, particles, sound |
+| `src/ui/` | Menus, HUD and styles |
+| `tests/` | Vitest tests |
+| `GAME_DESIGN_DOCUMENT.md` | Design document for the course |
+| `ASSET_CREDITS.md` | License and source for every third-party asset |
+| `docs/process/` | Development log and the prompts used during development |
+
+## Credits
+
+Every model, texture, sky, sound and font is free and openly licensed (CC0, CC-BY 3.0, MIT, Zlib or OFL). Sources and authors are listed in [ASSET_CREDITS.md](ASSET_CREDITS.md) and on the in-game Credits screen.
