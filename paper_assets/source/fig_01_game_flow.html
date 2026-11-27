@@ -1,0 +1,90 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; height: 1030px; background: #f6f8fb; font-family: "Segoe UI", Arial, sans-serif; color: #1e293b; }
+  header { background: #0f172a; color: #fff; padding: 20px 36px; height: 98px; }
+  header h1 { font-size: 30px; font-weight: 700; }
+  header p { font-size: 16px; color: #94a3b8; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: 320px 56px 400px 56px 440px 56px 496px; grid-template-rows: auto 70px auto 40px auto; gap: 0; padding: 40px 48px 0; }
+  .box { border: 3px solid var(--c); border-radius: 12px; background: #fff; box-shadow: 0 4px 0 rgba(15,23,42,0.08); }
+  .box h2 { background: var(--c); color: #fff; font-size: 19px; padding: 10px 16px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; }
+  .box h2 span { font-size: 12px; background: rgba(255,255,255,0.22); padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em; }
+  .box ul { list-style: none; padding: 14px 18px 16px; font-size: 15.5px; line-height: 1.6; }
+  .box ul li::before { content: "• "; color: var(--c); font-weight: 700; }
+  .arrow { display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #334155; flex-direction: column; }
+  .arrow b { font-size: 30px; line-height: 1; color: #475569; }
+  .tag { border: 2px solid #475569; border-radius: 6px; padding: 1px 7px; background: #fff; }
+  .down { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; color: #334155; }
+  .down b { font-size: 26px; color: #475569; }
+  .levels { padding: 12px 16px 16px; display: grid; gap: 10px; }
+  .lvl { border: 2px solid var(--l); border-radius: 8px; padding: 8px 12px; font-size: 14.5px; }
+  .lvl strong { display: block; color: var(--l); font-size: 16px; margin-bottom: 2px; }
+  .unlock { text-align: center; font-size: 13px; font-weight: 700; color: #b45309; }
+</style></head><body>
+<header>
+  <h1>Kestrel Run — Game Flow &amp; Screen States</h1>
+  <p>State machine: Boot → Main Menu ↔ Garage / Settings / Credits → Event Select → Race ↔ Pause → Results</p>
+</header>
+<div class="grid">
+  <div class="box" style="--c:#475569;grid-column:1;grid-row:1">
+    <h2>1. BOOT &amp; LOADING <span>INIT</span></h2>
+    <ul><li>Preload cars, tracks, skies, audio</li><li>Compile shaders</li><li>Load saved settings only</li><li>New session: Greenvale open</li></ul>
+  </div>
+  <div class="arrow" style="grid-column:2;grid-row:1"><b>→</b><span class="tag">100%</span></div>
+  <div class="box" style="--c:#2563eb;grid-column:3;grid-row:1">
+    <h2>2. MAIN MENU (SHOWROOM) <span>HUB</span></h2>
+    <ul><li>Rotating 3D car showcase</li><li>Driver Rank &amp; Cup Points (CP)</li><li>Quick Race / Events / Garage</li><li>How to Play / Settings / Credits</li><li>Drag to orbit, Space to rev</li></ul>
+  </div>
+  <div class="arrow" style="grid-column:4;grid-row:1"><b>⇄</b><span class="tag">Play</span></div>
+  <div class="box" style="--c:#c2410c;grid-column:5;grid-row:1">
+    <h2>3. EVENT &amp; TRACK SELECT <span>SETUP</span></h2>
+    <ul><li>Single Race or Time Attack</li><li>3-Round Kestrel Cup (once all tracks open)</li><li>Difficulty: Rookie / Pro / Ace</li><li>Locked tracks show how to unlock</li><li>Track map &amp; elevation preview</li></ul>
+  </div>
+  <div class="arrow" style="grid-column:6;grid-row:1"><b>→</b><span class="tag">Start</span></div>
+  <div class="box" style="--c:#047857;grid-column:7;grid-row:1">
+    <h2>4. COUNTDOWN &amp; RACE <span>GAMEPLAY</span></h2>
+    <ul><li>6-car grid, 5-lamp start, launch boost</li><li>HUD: position, laps, speed, nitro, map</li><li>Drift boost, slipstream, overtakes</li><li>Ordered checkpoints, wrong-way warning</li><li>R resets the car onto the track</li></ul>
+  </div>
+
+  <div class="down" style="grid-column:1;grid-row:2"><b>↓</b><span class="tag">Garage</span></div>
+  <div class="down" style="grid-column:3;grid-row:2"><b>↓</b><span class="tag">Settings</span></div>
+  <div class="down" style="grid-column:5;grid-row:2"><b>↓</b><span class="tag">Loads track</span></div>
+  <div class="down" style="grid-column:7;grid-row:2"><b>⇅</b><span class="tag">Esc / P</span></div>
+
+  <div class="box" style="--c:#7c3aed;grid-column:1;grid-row:3">
+    <h2>GARAGE <span>8 CARS</span></h2>
+    <ul><li>8 cars, all available</li><li>12 paints + 4 earned</li><li>Stat comparison bars</li><li>5 camera angles, engine rev</li></ul>
+  </div>
+  <div class="box" style="--c:#334155;grid-column:3;grid-row:3">
+    <h2>SETTINGS &amp; CREDITS <span>OPTIONS</span></h2>
+    <ul><li>Volumes, resolution, effects</li><li>Rebindable keys, gamepad, touch</li><li>Text size, units, reduced motion</li><li>Unlock All Events (quick play)</li><li>Reset Session</li></ul>
+  </div>
+  <div class="box" style="--c:#b45309;grid-column:5;grid-row:3">
+    <h2>TRACK ORDER &amp; UNLOCKS <span>PROGRESSION</span></h2>
+    <div class="levels">
+      <div class="lvl" style="--l:#047857"><strong>Level 1: Greenvale Circuit</strong>3 laps · ~1.9 km/lap · countryside · gold 1:48.0</div>
+      <div class="unlock">↓ finish top 3 to unlock</div>
+      <div class="lvl" style="--l:#0369a1"><strong>Level 2: Harbor Town Sprint</strong>point to point · ~2.6 km · coastal town · gold 46.5 s</div>
+      <div class="unlock">↓ finish top 3 to unlock</div>
+      <div class="lvl" style="--l:#c2410c"><strong>Level 3: Redrock Canyon GP</strong>2 laps · ~2.1 km/lap · desert canyon · gold 1:22.0</div>
+      <div class="unlock">all three open → Kestrel Cup</div>
+    </div>
+  </div>
+  <div class="box" style="--c:#be123c;grid-column:7;grid-row:3">
+    <h2>5. PAUSE <span>PAUSED</span></h2>
+    <ul><li>Freezes physics &amp; clock</li><li>Resume / restart event</li><li>Reset car (R)</li><li>Settings / quit to menu</li><li>Auto-pause when the tab loses focus</li></ul>
+  </div>
+
+  <div class="down" style="grid-column:7;grid-row:4"><b>↓</b><span class="tag">Finish line</span></div>
+
+  <div class="box" style="--c:#0f766e;grid-column:1 / span 7;grid-row:5">
+    <h2>6. RESULTS <span>END OF RACE</span></h2>
+    <ul>
+      <li>Finishing order of all 6 drivers with car, total time and gap; Cup standings in Cup mode (25-18-15-12-10-8)</li>
+      <li>Medal (by place or target time), Cup Points in three lines (race finish, driving bonuses, records/medals/cup), driver rank bar</li>
+      <li>Banner for new unlocks (next event, Kestrel Cup), personal bests and rank-ups</li>
+      <li>Buttons: Race Again · Next Event (or next Cup round) · Events · Main Menu</li>
+    </ul>
+  </div>
+</div>
+</body></html>

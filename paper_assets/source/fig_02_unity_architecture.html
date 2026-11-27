@@ -1,0 +1,98 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; height: 820px; background: #f6f8fb; font-family: "Segoe UI", Arial, sans-serif; color: #1e293b; }
+  header { background: #0f172a; color: #fff; padding: 20px 36px; height: 92px; }
+  header h1 { font-size: 30px; font-weight: 700; }
+  header p { font-size: 16px; color: #94a3b8; margin-top: 4px; }
+  .status { position: absolute; top: 28px; right: 36px; background: #f59e0b; color: #0f172a; font-weight: 800; font-size: 15px; padding: 8px 14px; border-radius: 8px; }
+  .wrap { padding: 28px 48px; display: grid; grid-template-columns: 560px 1fr; grid-template-rows: auto auto; gap: 26px 30px; }
+  .box { border: 3px solid var(--c); border-radius: 12px; background: #fff; }
+  .box h2 { background: var(--c); color: #fff; font-size: 19px; padding: 10px 16px; border-radius: 8px 8px 0 0; display: flex; justify-content: space-between; align-items: center; }
+  .box h2 span { font-size: 12px; background: rgba(255,255,255,0.22); padding: 3px 8px; border-radius: 6px; }
+  ul { list-style: none; padding: 12px 18px 14px; font-size: 15px; line-height: 1.55; }
+  li.sub { padding-left: 16px; color: #475569; }
+  .js { color: #0f766e; font-size: 13px; font-family: Consolas, monospace; }
+  .inner { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 16px; }
+</style></head><body>
+<header>
+  <h1>Kestrel Run — Planned Unity Port: Scenes, GameObjects &amp; C# Components</h1>
+  <p>Unity 6 (URP) · Unity Splines · Cinemachine · Input System · uGUI + TextMeshPro — green labels show the Three.js prototype module each part ports from</p>
+</header>
+<div class="status">PLANNED — NOT YET BUILT</div>
+<div class="wrap">
+  <div class="box" style="--c:#4338ca;grid-column:1 / span 2">
+    <h2>SCENE 0: BootstrapScene (DontDestroyOnLoad managers) <span>PERSISTENT</span></h2>
+    <ul>
+      <li>GameBootstrap → GameStateManager.cs <span class="js">core/GameStateMachine.js</span> · SessionProgress.cs (in-memory unlocks, medals, CP) + SettingsStore.cs (PlayerPrefs) <span class="js">core/SaveSystem.js</span> · EventBusService.cs <span class="js">core/EventBus.js</span></li>
+      <li>AudioDirector → AudioMixer (Master / SFX / UI / Music) · EngineAudio.cs <span class="js">audio/AudioEngine.js</span></li>
+      <li>SceneTransitionLoader → AsyncSceneLoader.cs · TransitionCurtainUI.cs</li>
+    </ul>
+  </div>
+
+  <div style="display:grid;gap:26px;grid-column:1;grid-row:2">
+    <div class="box" style="--c:#7c3aed">
+      <h2>SCENE 1: ShowroomMenuScene <span>MENUS &amp; GARAGE</span></h2>
+      <ul>
+        <li>ShowroomEnvironment: turntable, studio light, reflection probe <span class="js">world/GarageStage.js</span></li>
+        <li>ShowroomCameraRig: Cinemachine orbit, 5 presets</li>
+        <li>MenuUICanvas: Main Menu, Garage, Event Select, Settings, Credits <span class="js">ui/MenuController.js</span></li>
+        <li class="sub">Locked track cards + Kestrel Cup lock, Unlock All Events toggle</li>
+      </ul>
+    </div>
+    <div class="box" style="--c:#b45309">
+      <h2>DATA: ScriptableObjects <span>DATA-DRIVEN</span></h2>
+      <ul>
+        <li>VehicleSpecSO ×8: power, mass, top speed, grip, drift, nitro <span class="js">vehicle/CarCatalog.js</span></li>
+        <li>TrackDefinitionSO ×3: spline, laps, medal times, unlock order <span class="js">track/TrackDefinitions.js</span></li>
+        <li>RivalPersonalitySO ×5 + DifficultySO ×3 <span class="js">race/AiPersonalities.js</span></li>
+        <li>PaintCatalogSO: 12 paints + 4 earned</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box" style="--c:#0e7490;grid-column:2;grid-row:2">
+    <h2>SCENES 2–4: GreenvaleCircuit · HarborTownSprint · RedrockCanyonGP <span>RACE</span></h2>
+    <div class="inner">
+      <div class="box" style="--c:#047857">
+        <h2>Player &amp; 5 AI Rival Prefabs <span>PREFABS</span></h2>
+        <ul>
+          <li>CarPhysicsRoot: Rigidbody (890–2,120 kg), BoxCollider</li>
+          <li class="sub">ArcadeVehicleController.cs <span class="js">vehicle/ArcadeVehicleController.js</span></li>
+          <li class="sub">Gearbox.cs <span class="js">vehicle/Gearbox.js</span></li>
+          <li class="sub">AiRivalDriver.cs (rivals) <span class="js">race/AiRivalController.js</span></li>
+          <li>CarVisualRoot: model, wheel pivots <span class="js">vehicle/WheelRig.js</span>, brake lights, nitro VFX</li>
+        </ul>
+      </div>
+      <div class="box" style="--c:#c2410c">
+        <h2>Track &amp; World <span>WORLD</span></h2>
+        <ul>
+          <li>SplineContainer + TrackSampler.cs <span class="js">track/TrackSampler.js</span></li>
+          <li>RoadMeshBuilder.cs: asphalt, curbs, barriers <span class="js">track/TrackMeshBuilder.js</span></li>
+          <li>CheckpointGate triggers (ordered)</li>
+          <li>Terrain + instanced scenery <span class="js">world/TerrainBuilder.js, WorldPopulator.js</span></li>
+          <li>URP Volume: SMAA, bloom, tonemapping <span class="js">render/PostFX.js</span></li>
+        </ul>
+      </div>
+      <div class="box" style="--c:#1d4ed8">
+        <h2>Race Director &amp; Camera <span>SYSTEMS</span></h2>
+        <ul>
+          <li>RaceSessionController.cs: countdown, laps, standings, unlocks <span class="js">race/RaceSessionController.js</span></li>
+          <li>CarCollisionResolver.cs <span class="js">physics/CollisionSystem.js</span></li>
+          <li>VfxPool.cs: smoke, skids, sparks <span class="js">vfx/VfxManager.js</span></li>
+          <li>ChaseCameraRig.cs (Cinemachine) <span class="js">vehicle/ChaseCameraController.js</span></li>
+        </ul>
+      </div>
+      <div class="box" style="--c:#be123c">
+        <h2>Race HUD Canvas <span>UI</span></h2>
+        <ul>
+          <li>Position, laps, timer, standings <span class="js">ui/HudController.js</span></li>
+          <li>Tachometer, gear, nitro bar, minimap</li>
+          <li>One center message at a time</li>
+          <li>Pause menu, results screen</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>

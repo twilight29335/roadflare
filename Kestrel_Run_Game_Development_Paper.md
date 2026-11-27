@@ -1,7 +1,7 @@
-# HORIZON: Festival Circuit Series — Game Development Document
+# Kestrel Run — Game Development Document
 
 > **Course:** `IT2012 — Game Development` (Finals Project Paper)  
-> **Target Engine:** Unity 6 (3D Universal Render Pipeline / C#) · **Interactive Prototype Demo:** Three.js WebGL  
+> **Final Target Engine:** Unity 6 (URP / C#), port planned · **Current Playable Build:** Three.js WebGL prototype  
 > **Status:** Draft v1.0 (`2026-11-25`) — *Fill in `[DRAFT]` developer/section placeholders before final turn-in.*
 
 ---
@@ -10,10 +10,10 @@
 
 | Attribute | Project Specification |
 | --- | --- |
-| Game Title | HORIZON: Festival Circuit Series (Working Title) |
+| Game Title | Kestrel Run |
 | Genre | Action — 3D Arcade Racing & Motorsport Simulation |
 | Target Platform | PC (Microsoft Windows 10/11, 1366×768 & 1920×1080 Desktop Display) with Interactive WebGL / Three.js Playable Prototype Demo |
-| Primary Game Engine | Unity 6 (Universal Render Pipeline / URP, C#) — Validated via Interactive Three.js WebGL Prototype |
+| Game Engine | Playable prototype: Three.js (WebGL, JavaScript). Final submission: Unity 6 (URP, C#) port, planned (see Section 7) |
 | Player Mode & Pacing | Competitive Single-Player vs. 5 Autonomous AI Rivals (6-Car Grid) · Continuous Real-Time Play with Session & Lap Timers |
 | Target Audience | Teen & Young Adult PC Players (Ages 13+, Casual-to-Midcore Arcade Racing Fans) |
 | Course / Subject | IT2012 — Game Development (Finals Project Document) |
@@ -28,26 +28,27 @@
 
 ### 2.1 Story & High-Concept Premise
 
-**HORIZON** takes place at the annual **Horizon Motorsport Festival**, a sunlit road-racing invitational spanning three contrasting regional biomes: the rolling farmlands of **Greenvale Valley**, the coastal boulevards of **Harbor Town**, and the towering sandstone mesas of **Redrock Canyon**. Keeping arcade momentum front and center, the experience unfolds across an implicit **Three-Act Championship Arc**:
-- **Act I — Opening Qualification (`Greenvale Circuit`):** Wide, sweeping countryside asphalt surrounded by grandstands, windmills, and festival hot-air balloons introduces core handling, slipstream drafting, and apex curbing.
+**Kestrel Run** takes place over a season of the **Kestrel County racing series**, a sunlit road-racing invitational spanning three contrasting regional biomes: the rolling farmlands of **Greenvale Valley**, the coastal boulevards of **Harbor Town**, and the towering sandstone mesas of **Redrock Canyon**. Keeping arcade momentum front and center, the experience unfolds across an implicit **Three-Act Championship Arc**:
+- **Act I — Opening Qualification (`Greenvale Circuit`):** Wide, sweeping countryside asphalt surrounded by grandstands, windmills, a county fair and hot-air balloons introduces core handling, slipstream drafting, and apex curbing.
 - **Act II — Technical Escalation (`Harbor Town Sprint`):** Racers plunge from a `+26 m` highland cliff overlook into tight `90°` cobblestone town streets and waterfront promenades toward the Grand Civic Hall finish plaza.
 - **Act III — Championship Finale (`Redrock Canyon GP`):** Under golden-hour desert skies, competitors hit `280+ km/h` down a `500 m` straight before battling through heavy-braking sunset hairpins and `+28 m` sandstone arches.
 
-**Characters in Play:** The player competes against five named AI rival antagonists—**Elena Rossi** (*Veloce F40*), **Marcus Vance** (*Spectre GT-R*), **Sofia Lind** (*Apex V12*), **Kenji Sato** (*Kuro RX*), and **Viktor Novak** (*Titan V8*)—each with distinct vehicle physics and cornering aggression.
+**Characters in Play:** The player competes against five named AI rival antagonists—**Elena Rossi** (*Veloce Strada*), **Marcus Vance** (*Spectre Vanta*), **Sofia Lind** (*Apex V12*), **Kenji Sato** (*Kuro RX*), and **Viktor Novak** (*Titan V8*)—each with distinct vehicle physics and cornering aggression.
 
 ### 2.2 Core Objectives
 
 - **Primary Race Objective:** Launch from `P4` on a staggered 6-car starting grid, pass every sequential sector checkpoint without skipping gates, and cross the Finish Gantry in **1st Place**.
 - **Medal & Time Mastery:** Beat track-specific **Gold, Silver, and Bronze** target times while chaining clean overtakes and high-speed close passes.
-- **Horizon Festival Cup & Driver Rank Progression:** Compete across all three levels in a 3-Round Championship scored with FIA points (`25–18–15–12–10–8`) and earn **Festival Points (FP)** across six Driver Ranks (`Lv.1 Rookie Contender` → `Lv.6 Festival Legend`).
+- **Track Unlocks:** Each session starts with only Greenvale open. Finishing in the top 3 unlocks the next track (Greenvale → Harbor Town → Redrock Canyon).
+- **Kestrel Cup & Driver Rank Progression:** Once all three tracks are open, compete in a 3-Round Championship scored with championship points (`25–18–15–12–10–8`) and earn **Cup Points (CP)** across six Driver Ranks (`Lv.1 Rookie Contender` → `Lv.6 Kestrel Legend`).
 
 ### 2.3 Win and Lose Conditions
 
 | Outcome State | Trigger Condition | In-Game Consequence & UI Feedback |
 | --- | --- | --- |
-| Victory — 1st Place & Gold Medal | Pass every sequential sector checkpoint across all required laps (or point-to-point route) and cross the Finish Gantry in 1st Place (/6), or beat the track's Gold Target Time. | Triggers podium confetti VFX, celebratory audio fanfare, Gold Medal badge, maximum Festival Points (+240 base FP × difficulty multiplier + bonuses), and 25 FIA Cup Points. |
-| Podium Finish — 2nd or 3rd Place (Silver / Bronze) | Complete all required checkpoints/laps cleanly and finish 2nd (/6) or 3rd (/6), or within the Silver / Bronze target time thresholds. | Awards Silver (2nd) or Bronze (3rd) Event Medal, 18 or 15 FIA Cup Points in Horizon Cup mode, and scaled Festival Points toward Driver Rank progression. |
-| Loss — Outperformed by AI Rivals (4th–6th Place) | Complete the event after three or more AI rivals have already crossed the finish line (finishing 4th, 5th, or 6th out of 6). | Displays 'FINISHED 4TH–6TH' classification with interval time gaps behind the winner, records completion telemetry, and offers instant 'Race Again' retry. |
+| Victory — 1st Place & Gold Medal | Pass every sequential sector checkpoint across all required laps (or point-to-point route) and cross the Finish Gantry in 1st Place (/6), or beat the track's Gold Target Time. | Triggers podium confetti VFX, celebratory audio fanfare, Gold Medal badge, the most Cup Points (+240 base CP × difficulty multiplier + bonuses), 25 championship points in the Cup, and unlocks the next track. |
+| Podium Finish — 2nd or 3rd Place (Silver / Bronze) | Complete all required checkpoints/laps cleanly and finish 2nd (/6) or 3rd (/6), or within the Silver / Bronze target time thresholds. | Awards Silver (2nd) or Bronze (3rd) Event Medal, 18 or 15 championship points in Kestrel Cup mode, scaled Cup Points toward Driver Rank progression, and unlocks the next track. |
+| Loss — Outperformed by AI Rivals (4th–6th Place) | Complete the event after three or more AI rivals have already crossed the finish line (finishing 4th, 5th, or 6th out of 6). | Displays 'FINISHED 4TH–6TH' classification with interval time gaps behind the winner, records completion telemetry, and offers instant 'Race Again' retry. The next track stays locked. |
 | Incomplete / Forfeit — Event Aborted or Off-Course | Player opens the Pause Menu (Esc / P) and selects 'Restart Event' or 'Quit to Menu' prior to finishing, or drives against track direction. | Wrong-way travel (>1.0 s) triggers a high-contrast 'WRONG WAY' HUD alert and prompts safe track reset (R); quitting aborts the current run without awarding a win. |
 
 ---
@@ -83,8 +84,8 @@
 | Vehicle | Class | Powertrain | Power / Mass | Max / Nitro | Handling Profile |
 | --- | --- | --- | --- | --- | --- |
 | Apex V12 | Supercar | 6.5L V12 · RWD | 770 HP / 1,420 kg | 238 / 279 km/h | Balanced flagship supercar with crisp turn-in and strong straight-line pace. |
-| Veloce F40 | Classic Super | 2.9L TT V8 · RWD | 685 HP / 1,190 kg | 236 / 277 km/h | Featherweight twin-turbo icon with razor-sharp handling (95) and cornering grip. |
-| Spectre GT-R | AWD Hyper | 3.8L TT V6 · AWD | 820 HP / 1,540 kg | 247 / 288 km/h | Highest top speed and traction; dominates hairpins and long canyon straights. |
+| Veloce Strada | Classic Super | 2.9L TT V8 · RWD | 685 HP / 1,190 kg | 236 / 277 km/h | Featherweight twin-turbo icon with razor-sharp handling (95) and cornering grip. |
+| Spectre Vanta | AWD Hyper | 3.8L TT V6 · AWD | 820 HP / 1,540 kg | 247 / 288 km/h | Highest top speed and traction; dominates hairpins and long canyon straights. |
 | Kuro RX | Street Tuner | 1.3L TT Rotary · RWD | 540 HP / 1,240 kg | 214 / 259 km/h | Agile drift specialist with rapid +19%/s drift nitro regeneration for tight streets. |
 | Titan V8 | Muscle GT | 6.2L SC V8 · RWD | 715 HP / 1,760 kg | 225 / 266 km/h | Heavy muscle coupe delivering ferocious launch torque and physical collision stability. |
 | Atlas 4x4 | Pickup Truck | 5.0L V8 · 4WD | 560 HP / 2,120 kg | 203 / 247 km/h | Heavyweight crew-cab 4x4 (2,120 kg) with commanding road presence and momentum. |
@@ -104,11 +105,11 @@
 
 Screen navigation and session lifecycle are controlled by a 10-state Finite State Machine: `BOOT -> LOADING -> MAIN_MENU <-> { GARAGE, TRACK_SELECT, SETTINGS, CREDITS } -> RACE <-> PAUSED -> RESULTS`.
 
-![HORIZON Game Flow Diagram](paper_assets/fig_01_game_flow.png)
+![Kestrel Run Game Flow Diagram](paper_assets/fig_01_game_flow.png)
 
-1. **Boot & Asset Preload (`LOADING`):** Compiles shaders, preloads 3D vehicles/tracks/HDRIs/audio, and loads saved JSON career state.
-2. **Showroom Hub (`MAIN_MENU`):** Displays the player's active car on a rotating 3D studio turntable alongside Driver Rank, FP bar, and navigation to **Enter Events**, **Garage & Paint**, **Settings & Controls**, and **Credits**.
-3. **Event & Cup Selection (`TRACK_SELECT`):** Previews SVG track layouts and elevation sparklines, sets AI difficulty (`Rookie / Pro / Ace`), and launches either a **Single Event** or the **3-Event Horizon Cup** (`Greenvale -> Harbor Town -> Redrock Canyon`).
+1. **Boot & Asset Preload (`LOADING`):** Compiles shaders, preloads 3D vehicles/tracks/HDRIs/audio, and loads saved settings. Race progress is kept only for the current session, so every launch starts fresh with Greenvale open.
+2. **Showroom Hub (`MAIN_MENU`):** Displays the player's active car on a rotating 3D studio turntable alongside Driver Rank, CP bar, and navigation to **Enter Events**, **Garage & Paint**, **Settings & Controls**, and **Credits**.
+3. **Event & Cup Selection (`TRACK_SELECT`):** Previews SVG track layouts and elevation sparklines, sets AI difficulty (`Rookie / Pro / Ace`), and launches either a **Single Event** or the **3-Event Kestrel Cup** (`Greenvale -> Harbor Town -> Redrock Canyon`). Locked tracks show what is needed to open them, and the Cup opens once all three tracks are unlocked. **Settings → Unlock All Events** opens everything for quick play.
 4. **Active Race, Pause & Results (`RACE <-> PAUSED -> RESULTS`):** Runs the 5-lamp gantry countdown into real-time racing with Pause (`Esc`/`P`) support and concludes at the **Official Event Classification** screen (`Race Again`, `Next Event`, `Events`, or `Main Menu`).
 
 ---
@@ -117,14 +118,14 @@ Screen navigation and session lifecycle are controlled by a 10-state Finite Stat
 
 | Level | Biome & Theme | Format & Length | Elevation | Medal Targets | Primary Objective & Challenge Focus |
 | --- | --- | --- | --- | --- | --- |
-| Level 1: Greenvale Circuit | Sunlit Countryside Valley | 3-Lap Closed Circuit (~1.91 km/lap · 5.73 km total · 6 Sectors) | -2 m to +24 m (26 m span) | Gold <= 115s · Silver <= 125s · Bronze <= 138s | Master core throttle, apex curbing, high-speed banked sweepers, valley S-chicanes, and uphill hairpin braking. |
-| Level 2: Harbor Town Sprint | Highland Overlook to Coastal Town | Point-to-Point Sprint (~2.46 km · 7 Ordered Sectors) | +0.8 m to +26 m (25 m descent) | Gold <= 48s · Silver <= 53s · Bronze <= 60s | Transition from fast rural descent into narrow 90° cobblestone town streets, harbor promenade straights, and plaza sprint. |
-| Level 3: Redrock Canyon GP | Golden-Hour Desert Canyon | 2-Lap Grand Prix Circuit (~2.06 km/lap · 4.13 km total · 7 Sectors) | +2.5 m to +28 m (25.5 m span) | Gold <= 88s · Silver <= 96s · Bronze <= 106s | Manage slipstream & nitro on the 500 m straight, survive heavy sunset hairpin braking, and thread elevated mesa chicanes & stone arches. |
+| Level 1: Greenvale Circuit | Sunlit Countryside Valley | 3-Lap Closed Circuit (~1.91 km/lap · 5.73 km total · 6 Sectors) | -2 m to +24 m (26 m span) | Gold <= 108s · Silver <= 118s · Bronze <= 132s | Master core throttle, apex curbing, high-speed banked sweepers, valley S-chicanes, and uphill hairpin braking. |
+| Level 2: Harbor Town Sprint | Highland Overlook to Coastal Town | Point-to-Point Sprint (~2.46 km · 7 Ordered Sectors) | +0.8 m to +26 m (25 m descent) | Gold <= 46.5s · Silver <= 52s · Bronze <= 60s | Transition from fast rural descent into narrow 90° cobblestone town streets, harbor promenade straights, and plaza sprint. |
+| Level 3: Redrock Canyon GP | Golden-Hour Desert Canyon | 2-Lap Grand Prix Circuit (~2.06 km/lap · 4.13 km total · 7 Sectors) | +2.5 m to +28 m (25.5 m span) | Gold <= 82s · Silver <= 90s · Bronze <= 100s | Manage slipstream & nitro on the 500 m straight, survive heavy sunset hairpin braking, and thread elevated mesa chicanes & stone arches. |
 
 
-- **Level 1 — Greenvale Circuit:** 3-lap sunlit countryside circuit (`5.73 km` total, 6 sectors/lap, Gold `<= 115s`). Climbs from `+2 m` main straight to `+24 m` ridge crest, dips into a `-2 m` valley S-chicane, and tests uphill hairpin traction.
-- **Level 2 — Harbor Town Sprint:** Point-to-point coastal sprint (`2.46 km`, 7 ordered sectors, Gold `<= 48s`). Plunges from `+26 m` rural cliffs into `12.8 m`-wide `90°` cobblestone town streets and waterfront harbour boulevards into the Civic Hall & Fountain finish plaza.
-- **Level 3 — Redrock Canyon GP:** 2-lap golden-hour canyon Grand Prix (`4.13 km` total, 7 sectors/lap, Gold `<= 88s`). Combines a `500 m` top-speed nitro straight with heavy sunset-hairpin braking, `+28 m` sandstone mesa chicanes, natural stone arches, and gorge S-bends.
+- **Level 1 — Greenvale Circuit:** 3-lap sunlit countryside circuit (`5.73 km` total, 6 sectors/lap, Gold `<= 108s`; open from the start). Climbs from `+2 m` main straight to `+24 m` ridge crest, dips into a `-2 m` valley S-chicane, and tests uphill hairpin traction.
+- **Level 2 — Harbor Town Sprint:** Point-to-point coastal sprint (`2.46 km`, 7 ordered sectors, Gold `<= 46.5s`; unlocked by a top-3 finish at Greenvale). Plunges from `+26 m` rural cliffs into `12.8 m`-wide `90°` cobblestone town streets and waterfront harbour boulevards into the Civic Hall & Fountain finish plaza.
+- **Level 3 — Redrock Canyon GP:** 2-lap golden-hour canyon Grand Prix (`4.13 km` total, 7 sectors/lap, Gold `<= 82s`; unlocked by a top-3 finish at Harbor Town). Combines a `500 m` top-speed nitro straight with heavy sunset-hairpin braking, `+28 m` sandstone mesa chicanes, natural stone arches, and gorge S-bends.
 
 ---
 
@@ -152,19 +153,19 @@ Screen navigation and session lifecycle are controlled by a 10-state Finite Stat
 
 - **Animations, VFX & Audio:** Instant 3D vehicle swap on the turntable socket, real-time PBR clearcoat shader tinting, animated stat fill bars with (+/-) delta badges, smooth damped camera preset interpolation, and engine rev audio sample playback.
 
-- **Scene Transitions:** '← Menu' returns smoothly to Main Menu; 'Continue to Tracks →' saves the selected car/paint to persistent JSON storage and transitions directly to Event & Track Select.
+- **Scene Transitions:** '← Menu' returns smoothly to Main Menu; 'Continue to Tracks →' keeps the selected car and paint for the session and transitions directly to Event & Track Select.
 
-### PANEL 03 — Event, Difficulty & Horizon Festival Cup Selection
+### PANEL 03 — Event, Difficulty & Kestrel Cup Selection
 
-![PANEL 03 — Event, Difficulty & Horizon Festival Cup Selection](paper_assets/panel_03_event_track_select.png)
+![PANEL 03 — Event, Difficulty & Kestrel Cup Selection](paper_assets/panel_03_event_track_select.png)
 
 - **Visual / Sketch Composition:** *Three side-by-side track cards displaying procedurally generated SVG circuit outlines and 3D elevation profile sparklines above the AI Difficulty bar.*
 
-- **Player Actions:** Player chooses a track card (Greenvale Circuit, Harbor Town Sprint, or Redrock Canyon GP), selects Rival AI Pace (Rookie, Pro, or Ace), optionally clicks '⇄ Change Car', and launches either 'Start Single Event →' or '★ 3-Event Horizon Cup'.
+- **Player Actions:** Player chooses a track card (Greenvale Circuit, Harbor Town Sprint, or Redrock Canyon GP), selects Rival AI Pace (Rookie, Pro, or Ace), optionally clicks '⇄ Change Car', and launches either 'Start Single Event →' or '3-Event Kestrel Cup'. In a fresh session Harbor Town and Redrock Canyon show a lock and the top-3 finish needed to open them, and the Cup button stays locked until all three are open.
 
 - **Animations, VFX & Audio:** Card hover elevation lift and active neon border glow, dynamic SVG track polyline & elevation sparkline rendering, and crisp UI confirmation audio cues.
 
-- **Scene Transitions:** Clicking 'Start Single Event' or '3-Event Horizon Cup' closes the Showroom scene, applies the target biome skybox/HDRI, builds the 3D spline track & 6-car grid, and wipes into the Race Scene.
+- **Scene Transitions:** Clicking 'Start Single Event' or '3-Event Kestrel Cup' closes the Showroom scene, applies the target biome skybox/HDRI, builds the 3D spline track & 6-car grid, and wipes into the Race Scene.
 
 ### PANEL 04 — Pre-Race Staggered Grid & 5-Lamp Start Gantry
 
@@ -178,9 +179,9 @@ Screen navigation and session lifecycle are controlled by a 10-state Finite Stat
 
 - **Scene Transitions:** When countdown reaches 0.0 s ('GO!'), start lamps flash green, intro banners fade out, physics locks release simultaneously for all 6 racers, and the 126 BPM race soundtrack engages.
 
-### PANEL 05 — Level 1 Gameplay — Greenvale Circuit (Countryside Pack Racing)
+### PANEL 05 — Level 1 Gameplay — Greenvale Circuit (Leading the Field)
 
-![PANEL 05 — Level 1 Gameplay — Greenvale Circuit (Countryside Pack Racing)](paper_assets/panel_05_greenvale_racing.png)
+![PANEL 05 — Level 1 Gameplay — Greenvale Circuit (Leading the Field)](paper_assets/panel_05_greenvale_racing.png)
 
 - **Visual / Sketch Composition:** *Full racing HUD: top-left Rank & Lap Timer, top-right Live Standings & SVG Minimap, bottom-right Radial Tachometer, 6 Shift LEDs, Gear & Nitro gauge.*
 
@@ -220,36 +221,38 @@ Screen navigation and session lifecycle are controlled by a 10-state Finite Stat
 
 - **Visual / Sketch Composition:** *Centered motorsport classification modal over a live 360° podium orbit camera with confetti bursts, KPI reward badges, and 6-driver standings table.*
 
-- **Player Actions:** Player reviews final finish position (1st–6th), total time, interval gaps, earned Gold/Silver/Bronze medal, Festival Points (+FP) & Driver Rank XP bar, and selects '↻ Race Again', 'Next Event →' (in Cup mode), 'Events', or 'Main Menu'.
+- **Player Actions:** Player reviews final finish position (1st–6th), total time, interval gaps, earned Gold/Silver/Bronze medal, Cup Points (+CP, grouped into race finish, driving bonuses and records) & Driver Rank XP bar, any new track unlock, and selects '↻ Race Again', 'Next Event →' (in Cup mode), 'Events', or 'Main Menu'.
 
 - **Animations, VFX & Audio:** 3D celebration confetti burst around the player's car, smooth orbital showcase camera around the finishing plaza, victory fanfare audio, and animated KPI / Driver Rank level-up banners.
 
-- **Scene Transitions:** 'Next Event →' loads the next Championship Cup track (Greenvale -> Harbor Town -> Redrock Canyon) while accumulating FIA points; 'Race Again' resets the grid instantly; 'Main Menu' returns to the Showroom.
+- **Scene Transitions:** 'Next Event →' loads the next unlocked track, or the next Kestrel Cup round while accumulating championship points; 'Race Again' resets the grid instantly; 'Main Menu' returns to the Showroom.
 
 ---
 
-## 7. Unity Implementation
+## 7. Planned Unity Implementation
 
-HORIZON is designed for **Unity 6 (Universal Render Pipeline / URP)** using **Unity Splines** (`com.unity.splines`), **Cinemachine 3** (`com.unity.cinemachine`), **Unity Input System** (`com.unity.inputsystem`), and **uGUI + TextMeshPro**, with gameplay mechanics and spline architecture validated in the companion **Three.js WebGL** playable demo.
+> **Status:** not built yet. The playable game today is the Three.js prototype; this section is the plan for porting it to Unity for the final submission. Every planned script below lists the prototype module it will be ported from.
 
-![HORIZON Unity Architecture Diagram](paper_assets/fig_02_unity_architecture.png)
+Kestrel Run will be ported to **Unity 6 (Universal Render Pipeline / URP)** using **Unity Splines** (`com.unity.splines`), **Cinemachine 3** (`com.unity.cinemachine`), **Unity Input System** (`com.unity.inputsystem`), and **uGUI + TextMeshPro**, reusing the gameplay rules, tuning values and spline architecture already working in the **Three.js** prototype.
 
-### 7.1 Unity Scenes (`Build Settings` Index `0–4`)
+![Kestrel Run Planned Unity Architecture Diagram](paper_assets/fig_02_unity_architecture.png)
+
+### 7.1 Planned Unity Scenes (`Build Settings` Index `0–4`)
 
 | Scene Asset & Build Index | Role | Key Contents & Scene Responsibilities |
 | --- | --- | --- |
-| 0 — BootstrapScene.unity | Persistent Core (DontDestroyOnLoad) | Initializes GameStateManager, SaveDataManager (JSON persistence), AudioDirector (AudioMixer groups), and AsyncSceneLoader before loading the Showroom. |
+| 0 — BootstrapScene.unity | Persistent Core (DontDestroyOnLoad) | Initializes GameStateManager, SaveDataManager (in-memory session progress, PlayerPrefs settings), AudioDirector (AudioMixer groups), and AsyncSceneLoader before loading the Showroom. |
 | 1 — ShowroomMenuScene.unity | Interactive Menu & Garage Hub | Houses the 3D Studio Showroom Pavilion, rotating TurntablePlatform, 5-angle Cinemachine orbit rig, and uGUI/TMP canvases for Main Menu, Garage, Event Select, Settings, and Credits. |
 | 2 — GreenvaleCircuit.unity | Level 1 Race Scene (3 Laps) | Sunlit countryside spline circuit with carved Terrain, instanced woodlands/farms/Ferris wheel, 6 sector trigger gates, 6-car grid spawner, and RaceHUDCanvas. |
 | 3 — HarborTownSprint.unity | Level 2 Race Scene (Point-to-Point) | Highland-to-harbor coastal spline route featuring modular town blocks, cobblestone streets, animated ocean shader bay with buoyant vessels, and Civic Hall Finish Plaza. |
 | 4 — RedrockCanyonGP.unity | Level 3 Race Scene (2 Laps) | Golden-hour desert canyon Grand Prix scene with tri-planar sandstone mesas, natural stone arches, 500 m straight, URP sunset skybox/Volume, and canyon foliage. |
 
 
-### 7.2 Core GameObjects, Prefabs & Components
+### 7.2 Planned GameObjects, Prefabs & Components
 
 | GameObject / Prefab Hierarchy | Attached Unity & Custom Components | Architectural Purpose |
 | --- | --- | --- |
-| GameBootstrap | GameStateManager, SaveDataManager, EventBusService | Persistent singleton root managing finite game states (BOOT -> MAIN_MENU -> GARAGE -> TRACK_SELECT -> RACE -> PAUSED -> RESULTS) and career save data. |
+| GameBootstrap | GameStateManager, SaveDataManager, EventBusService | Persistent singleton root managing finite game states (BOOT -> MAIN_MENU -> GARAGE -> TRACK_SELECT -> RACE -> PAUSED -> RESULTS) and session progress. |
 | PlayerVehiclePrefab -> CarPhysicsRoot | Rigidbody, BoxCollider, ArcadeVehicleController, SixSpeedGearbox, PlayerInput, AudioSource | Canonical physics root (1 unit = 1 m, +Z/-Z aligned, centered between axles at ground level) governing velocity, lateral grip/drift, nitro, and barrier sliding. |
 | PlayerVehiclePrefab -> CarVisualRoot | Transform, MeshFilter, MeshRenderer (URP Lit Clearcoat), WheelRigController, ParticleSystem (×3) | Child visual wrapper isolating model scale/pivot normalization plus dynamic suspension pitch (±2.2°), cornering body roll (±3.5°), 4-wheel spin/steer, brake glow, and nitro plumes. |
 | AIRivalPrefab (×5 Instances) | Rigidbody, BoxCollider, ArcadeVehicleController, AiRivalDriver | Autonomous rival vehicles (Elena Rossi, Marcus Vance, Sofia Lind, Kenji Sato, Viktor Novak) following camber-aware racing lines with look-ahead braking and overtaking. |
@@ -260,25 +263,25 @@ HORIZON is designed for **Unity 6 (Universal Render Pipeline / URP)** using **Un
 | RaceHUDCanvas | Canvas, CanvasScaler, GraphicRaycaster, HudTelemetryUI, MinimapRendererUI, PauseMenuUI, RaceResultsUI | Responsive 16:9 uGUI + TextMeshPro overlay rendering the radial RPM tachometer, 6 shift LEDs, rank badge, lap timer, nitro bar, spline minimap, pause menu, and results table. |
 
 
-### 7.3 C# MonoBehaviour & ScriptableObject Scripts
+### 7.3 Planned C# Scripts and the Prototype Modules They Port
 
-| C# Script Name | Project Folder | Host GameObject | Core Logic & Runtime Responsibilities |
-| --- | --- | --- | --- |
-| GameStateManager.cs | Scripts/Core/ | GameBootstrap | Finite state machine orchestrating transitions between Showroom menus, active racing, pause suspension, and post-race classification. |
-| SaveDataManager.cs | Scripts/Core/ | GameBootstrap | Serializes equipped vehicle/paint, best track times, Gold/Silver/Bronze medals, Festival Points (FP), Driver Rank, and audio/display settings to JSON. |
-| SplineTrackSampler.cs | Scripts/Track/ | CanonicalTrackSpline | Samples uniform arc-length frames (position, tangent, normal, banking, curvature, width) from Unity's SplineContainer; projects world positions for progress & bounds. |
-| RoadRibbonMeshBuilder.cs | Scripts/Track/ | CanonicalTrackSpline | Procedurally extrudes crowned PBR asphalt, shoulder skirts, lane markings, FIA curbs, and Armco guardrails from shared spline samples. |
-| ArcadeVehicleController.cs | Scripts/Vehicle/ | CarPhysicsRoot | FixedUpdate (60 Hz) arcade vehicle physics: speed-sensitive steering, lateral tire grip vs. handbrake drift slip, 2-tier drift boost, nitro pool, slipstream, and tangent barrier slide. |
-| SixSpeedGearbox.cs | Scripts/Vehicle/ | CarPhysicsRoot | Simulates 6 forward ratios + Reverse, normalized engine RPM (1,150–8,000 RPM), automatic upshift/downshift hysteresis, and launch sweet-spot detection. |
-| WheelRigController.cs | Scripts/Vehicle/ | CarVisualRoot | Rotates all 4 wheel pivots proportionally to forward speed and yaws front wheel pivots according to steering angle without distorting brake calipers. |
-| AiRivalDriver.cs | Scripts/AI/ | AIRivalPrefab (×5) | Scans upcoming spline curvature (15–35 m look-ahead) for corner braking, maintains preferred lateral racing offsets, drafts/overtakes slower cars, and auto-recovers if stalled. |
-| CarCollisionResolver.cs | Scripts/Physics/ | RaceDirector | Resolves mass-weighted (890–2,120 kg) car-to-car oriented bounding-box / Rigidbody contacts with spark VFX, audio thuds, and clean-overtake tracking. |
-| RaceSessionController.cs | Scripts/Race/ | RaceDirector | Manages 2×3 staggered grid placement, 3-2-1-GO gantry countdown, sequential sector/lap counting, live 1st–6th sorting, near-miss bonuses, and FIA Cup scoring. |
-| ChaseCameraRig.cs | Scripts/Camera/ | RaceCameraRig | Controls spring-damped Chase Near, Chase Far, Hood, Rear-Look, and Showroom Orbit camera modes with dynamic speed/nitro FOV expansion. |
-| VfxPoolManager.cs | Scripts/VFX/ | RaceDirector | Pre-allocates reusable object pools for tire smoke, asphalt skid marks, nitro exhaust plumes, barrier sparks, and podium confetti (zero GC spikes). |
-| AudioEngineController.cs | Scripts/Audio/ | AudioDirector | Routes RPM-crossfaded engine loops, drift tire scrub, nitro burst, Doppler pass whooshes, UI clicks, and music stems through Master/SFX/Music AudioMixer groups. |
-| HudTelemetryUI.cs & MenuControllerUI.cs | Scripts/UI/ | RaceHUDCanvas / MenuUICanvas | Updates radial tachometer needle, shift LEDs, split delta pills, directional minimap, Garage stat bars, Track Select sparklines, Pause modal, and Results table. |
-| VehicleSpecSO.cs & TrackDefinitionSO.cs | Scripts/Data/ | ScriptableObject Assets | Inspector-editable data containers defining all 8 vehicle physics profiles, 12 clearcoat swatches, 5 AI personalities, and 3 track configurations. |
+| C# Script Name | Project Folder | Host GameObject | Core Logic & Runtime Responsibilities | Ported From (Three.js prototype) |
+| --- | --- | --- | --- | --- |
+| GameStateManager.cs | Scripts/Core/ | GameBootstrap | Finite state machine orchestrating transitions between Showroom menus, active racing, pause suspension, and post-race classification. | `src/core/GameStateMachine.js` |
+| SaveDataManager.cs | Scripts/Core/ | GameBootstrap | Keeps track unlocks, best times, medals, Cup Points (CP) and Driver Rank for the current session, and saves only audio/display/control settings (PlayerPrefs). | `src/core/SaveSystem.js` |
+| SplineTrackSampler.cs | Scripts/Track/ | CanonicalTrackSpline | Samples uniform arc-length frames (position, tangent, normal, banking, curvature, width) from Unity's SplineContainer; projects world positions for progress & bounds. | `src/track/TrackSampler.js` |
+| RoadRibbonMeshBuilder.cs | Scripts/Track/ | CanonicalTrackSpline | Procedurally extrudes crowned PBR asphalt, shoulder skirts, lane markings, FIA curbs, and Armco guardrails from shared spline samples. | `src/track/TrackMeshBuilder.js` |
+| ArcadeVehicleController.cs | Scripts/Vehicle/ | CarPhysicsRoot | FixedUpdate (60 Hz) arcade vehicle physics: speed-sensitive steering, lateral tire grip vs. handbrake drift slip, 2-tier drift boost, nitro pool, slipstream, and tangent barrier slide. | `src/vehicle/ArcadeVehicleController.js` |
+| SixSpeedGearbox.cs | Scripts/Vehicle/ | CarPhysicsRoot | Simulates 6 forward ratios + Reverse, normalized engine RPM (1,150–8,000 RPM), automatic upshift/downshift hysteresis, and launch sweet-spot detection. | `src/vehicle/Gearbox.js` |
+| WheelRigController.cs | Scripts/Vehicle/ | CarVisualRoot | Rotates all 4 wheel pivots proportionally to forward speed and yaws front wheel pivots according to steering angle without distorting brake calipers. | `src/vehicle/WheelRig.js` |
+| AiRivalDriver.cs | Scripts/AI/ | AIRivalPrefab (×5) | Scans upcoming spline curvature (15–35 m look-ahead) for corner braking, maintains preferred lateral racing offsets, drafts/overtakes slower cars, and auto-recovers if stalled. | `src/race/AiRivalController.js` |
+| CarCollisionResolver.cs | Scripts/Physics/ | RaceDirector | Resolves mass-weighted (890–2,120 kg) car-to-car oriented bounding-box / Rigidbody contacts with spark VFX, audio thuds, and clean-overtake tracking. | `src/physics/CollisionSystem.js` |
+| RaceSessionController.cs | Scripts/Race/ | RaceDirector | Manages 2×3 staggered grid placement, 3-2-1-GO gantry countdown, sequential sector/lap counting, live 1st–6th sorting, near-miss bonuses, and FIA Cup scoring. | `src/race/RaceSessionController.js` |
+| ChaseCameraRig.cs | Scripts/Camera/ | RaceCameraRig | Controls spring-damped Chase Near, Chase Far, Hood, Rear-Look, and Showroom Orbit camera modes with dynamic speed/nitro FOV expansion. | `src/vehicle/ChaseCameraController.js` |
+| VfxPoolManager.cs | Scripts/VFX/ | RaceDirector | Pre-allocates reusable object pools for tire smoke, asphalt skid marks, nitro exhaust plumes, barrier sparks, and podium confetti (zero GC spikes). | `src/vfx/VfxManager.js` |
+| AudioEngineController.cs | Scripts/Audio/ | AudioDirector | Routes RPM-crossfaded engine loops, drift tire scrub, nitro burst, Doppler pass whooshes, UI clicks, and music stems through Master/SFX/Music AudioMixer groups. | `src/audio/AudioEngine.js` |
+| HudTelemetryUI.cs & MenuControllerUI.cs | Scripts/UI/ | RaceHUDCanvas / MenuUICanvas | Updates radial tachometer needle, shift LEDs, split delta pills, directional minimap, Garage stat bars, Track Select sparklines, Pause modal, and Results table. | `src/ui/HudController.js, src/ui/MenuController.js` |
+| VehicleSpecSO.cs & TrackDefinitionSO.cs | Scripts/Data/ | ScriptableObject Assets | Inspector-editable data containers defining all 8 vehicle physics profiles, 12 clearcoat swatches, 5 AI personalities, and 3 track configurations. | `src/vehicle/CarCatalog.js, src/track/TrackDefinitions.js` |
 
 ---
 
@@ -288,13 +291,13 @@ HORIZON is designed for **Unity 6 (Universal Render Pipeline / URP)** using **Un
 
 | Resource Category | Included Game Assets | Creator / Source Repository | License |
 | --- | --- | --- | --- |
-| 3D Playable Vehicles (8 GLB Models) | Apex V12 (Ignition Labs), Veloce F40 (PuKkBuMXDD), Spectre GT-R (David Sirera), Kuro RX & Nomad SUV (IvOfficial), Titan V8 (Grzybek), Atlas 4x4 (Muhammad Reyhan), Dune Raid (Nick Slough) | Poly Pizza (https://poly.pizza) | CC-BY 3.0 (Attributed in Credits & ASSET_CREDITS.md) |
+| 3D Playable Vehicles (8 GLB Models) | Apex V12 (Ignition Labs), Veloce Strada (PuKkBuMXDD), Spectre Vanta (David Sirera), Kuro RX & Nomad SUV (IvOfficial), Titan V8 (Grzybek), Atlas 4x4 (Muhammad Reyhan), Dune Raid (Nick Slough) | Poly Pizza (https://poly.pizza) | CC-BY 3.0 (Attributed in Credits & ASSET_CREDITS.md) |
 | 3D Modular Town, Crops, Ships & Nature | Modular Coastal Buildings, Cottages, Windmills, Gazebos, Market Stalls, Double-Arm Streetlights, Oaks, Pines, Willows, Wheat, Cacti, Sailboats & Tall Ship | Quaternius (https://quaternius.com) | CC0 1.0 Public Domain |
 | 3D Racing Props, Landmarks & Parked Cars | Paddock Tents, Civic Hall, Lighthouse Tower, Animated Ferris Wheel, Plaza Fountain, Farm Tractors, Track Flags, Sky Clouds & Parked Town Cars | Kenney (https://kenney.nl) & Poimandres Market | CC0 1.0 Public Domain |
 | HDRI Skies & Studio Environment Lighting | studio_small_09 (1K Showroom), kloofendal_48d_partly_cloudy (Greenvale), rustig_koppie (Harbor Town), kloppenheim_06 (Redrock Golden Hour) | Poly Haven (https://polyhaven.com) | CC0 1.0 Public Domain |
 | PBR Surface Textures & Water Normals | Asphalt Track, Grass004, Sandstone Cracks, Rock Face, Concrete Pavement, Brick Cobblestone (1K Diff/Nor/Rough) + Water Normals | Poly Haven, ambientCG (https://ambientcg.com) & Three.js | CC0 1.0 Public Domain / MIT |
 | Audio Samples & VFX Sprites | RPM Engine Loops, Drift Skid, Collision Impact, Gear Shift, Curb Rumble, Checkpoint/Nitro SFX, UI Clicks, Smoke & Contact Shadow Sprites | Kenney Starter Kits (Racing, City Builder, 3D Platformer) | CC0 1.0 Public Domain |
-| Typography & Core Runtime Packages | Russo One & Barlow Condensed Fonts; Unity 6 URP / Splines / Cinemachine / Input System; Three.js (^0.170), postprocessing & Vite (^6.0) Demo Stack | Google Fonts, Unity Technologies, mrdoob & pmndrs | SIL OFL 1.1 / Unity Companion / MIT / Zlib |
+| Typography & Core Runtime Packages | Russo One & Barlow Condensed Fonts; Three.js (^0.170), postprocessing & Vite (^6.0) for the prototype; Unity 6 URP / Splines / Cinemachine / Input System planned for the port | Google Fonts, Unity Technologies, mrdoob & pmndrs | SIL OFL 1.1 / Unity Companion / MIT / Zlib |
 
 
 ### 8.2 Academic & Technical References
@@ -315,7 +318,7 @@ HORIZON is designed for **Unity 6 (Universal Render Pipeline / URP)** using **Un
 | --- | --- | --- |
 | 60 Hz Vehicle Physics & 6-Speed Gearbox | All 8 vehicles accelerate smoothly to class top speeds (203–288 km/h with Nitro), shift cleanly across 6 gears + Reverse, and maintain stable high-speed steering. | PASS — Verified across all 8 cars; zero physics NaN or tab-switch delta-time teleport jumps (dt clamped <= 0.05 s). |
 | Forgiving Barrier Slide & Safe Reset (R) | Scraping an Armco guardrail or town curb retains >= 72% forward tangent momentum and nudges the nose inward without snagging or dead-stopping. | PASS — Lateral offset clamped cleanly to road corridor; pressing [R] realigns car to spline tangent at zero slip. |
-| Sequential Checkpoints, Laps & Anti-Shortcut | Checkpoints trigger strictly in sequential order (0..N-1); lap counter and finish banner only validate when all intermediate sectors are cleared. | PASS — Verified via 25/25 automated unit/system tests (trackSampler & coreSystems) and live gameplay runs. |
+| Sequential Checkpoints, Laps & Anti-Shortcut | Checkpoints trigger strictly in sequential order (0..N-1); lap counter and finish banner only validate when all intermediate sectors are cleared. | PASS — Verified via 38/38 automated Vitest tests (including track-unlock progression) and live gameplay runs. |
 | 6-Car AI Grid Pace & Difficulty Balance | 5 AI rivals complete multi-lap and point-to-point tracks cleanly without stalling, scaling fairly across Rookie (0.85x), Pro (0.925x), and Ace (0.975x). | PASS — Full 6-car races verified on all 3 tracks (e.g., Greenvale Pro win 97.50 s vs AI 100.4 s; Harbor Town Ace 40.75 s vs AI 41.1 s). |
 | Real-Time Frame Rate & Draw-Call Budget | Maintain >= 55 FPS standard (>= 30 FPS low-end floor) and < 300 draw calls at both 1366×768 and 1920×1080 with SMAA + Bloom active. | PASS — Measured 60–100 FPS (10.0–17.6 ms avg) on TEST-PC-01 (Ryzen 5 5600X / RX 6600): Showroom 52–61 draws, Greenvale 212, Harbor Town 144–279, Redrock 100–210. |
 
@@ -328,7 +331,9 @@ HORIZON is designed for **Unity 6 (Universal Render Pipeline / URP)** using **Un
 | Harbor Town Overlook Draw-Call Spike (406 Calls) | Dense coastal town buildings, streetlights, and harbor vessels pushed draw calls to 406 on the ridge overlook, exceeding the 300 hard cap. | Consolidated multi-material vehicle/wheel meshes via vertex colors (reducing car rigs from 18–30 to 10–18 meshes) and added hemisphere + distance-LOD spatial chunk culling, cutting Harbor Town draw calls to 269 (< 300 cap) at 60–90 FPS. |
 | Imported 3D Car Scale, Pivot & Forward-Axis Mismatches | External Poly Pizza GLB vehicles arrived with inconsistent authoring scales (0.0094x to 2.28x), unsmoothed facet normals, and rotated forward axes (+Z or +X instead of -Z). | Created the CarPhysicsRoot -> CarVisualRoot wrapper contract: normalized exact metric bounds (~4.5 m length, minY = 0.00 m), applied per-asset yawCorrectionRad inside CarVisualRoot, computed crease-smoothed normals, and rigged 4 independent wheel pivots. |
 | Harsh Wall Collisions & Early AI Corner Overshoots | Initial rigid boundary stops frustrated players on narrow 90° Harbor Town turns, while fast AI cars occasionally braked too late entering Redrock's Sunset Hairpin. | Replaced hard stops with angle-proportional tangent velocity projection + spark feedback, and upgraded AI look-ahead curvature scanning (15–35 m) with controlled hairpin handbrake rotation and 2.5 s stuck auto-recovery. |
-| Locked Content Friction & Start Button Hitbox Jitter | Playtesters wanted immediate access to all vehicles/tracks during demos, and hover animations on the Start Race button shifted its clickable hit-area. | Unlocked all 8 vehicles and all 3 tracks from initial boot (shifting progression to Medals, Festival Points, Driver Ranks, and the 3-Round Horizon Cup) and stabilized button hover hitboxes + legacy save-ID migration. |
+| Locked Content Friction & Start Button Hitbox Jitter | Playtesters wanted immediate access to all vehicles/tracks during demos, and hover animations on the Start Race button shifted its clickable hit-area. | First unlocked everything from boot and stabilized the button hitboxes. Later restored ordered track unlocks (a top-3 finish opens the next track, all three open the Kestrel Cup) to keep level availability and progression, and added a session-only **Unlock All Events** setting for quick demos. All 8 cars stay available. |
+| Originality of Name and Branding | The working title "HORIZON", with "Festival", "Festival Points" and "Horizon Cup", closely echoed an existing racing franchise, and some car and paint names referenced real models. | Renamed the game to **Kestrel Run** (Kestrel Cup, Cup Points), renamed the cars "Veloce F40" and "Spectre GT-R" to Veloce Strada and Spectre Vanta, and renamed paints that echoed real brands. |
+| Cluttered HUD and Results Screen | Up to five text messages could stack in the center of the race HUD, and the results screen listed up to ten separate point lines. | The HUD now shows one center message at a time (lap/sector toast, then action callout, then coaching hint, then corner cue), and results group points into race finish, driving bonuses and records/medals/cup. |
 
 
 **Planned Future Improvements:** Native gamepad rumble & analog trigger curves via Unity Input System, ghost-car lap replay telemetry, dynamic dusk/wet-weather transitions, and local 2-player split-screen racing.
