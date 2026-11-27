@@ -7,7 +7,7 @@ import * as THREE from 'three';
  * - Nitro ignition punch (`nitro-burst.ogg`) + Slipstream aero wind whoosh + Overtake chime
  * - Apex curb rumble loop (`curb-rumble.ogg`) + real tire squeal (`skid.ogg`)
  * - Sample-accurate `AudioContext.currentTime` lookahead soundtrack synthesizer:
- *     * Race Mode (126 BPM Horizon Festival Electro-Drive: Kick, Snare, 16th Hats, 4-Chord Bass & Stereo Arp)
+ *     * Race Mode (126 BPM Electro-Drive: Kick, Snare, 16th Hats, 4-Chord Bass & Stereo Arp)
  *     * Menu Mode (94 BPM Showroom Chill-Synth: Warm Maj7/m9 Pads, Sub-Pulse & Shimmer Bells)
  */
 export function createAudioEngine({ assetManager }) {
@@ -705,7 +705,7 @@ export function createAudioEngine({ assetManager }) {
   }
 
   // =========================================================================
-  // PRECISION LOOKAHEAD FESTIVAL SYNTHWAVE & SHOWROOM SOUNDTRACK SCHEDULER
+  // PRECISION LOOKAHEAD SYNTHWAVE & SHOWROOM SOUNDTRACK SCHEDULER
   // =========================================================================
   // 8-Bar Progression: Am7 -> Fmaj7 -> Cmaj7 -> G6 | Am7 -> Fmaj7 -> Dm9 -> E7sus4 (128 sixteenth-note steps)
   const RACE_CHORDS = [
@@ -766,7 +766,7 @@ export function createAudioEngine({ assetManager }) {
         });
       }
 
-      // Shimmering Horizon Synth Arp (brightens during Final Lap / Boost)
+      // Shimmering Synth Arp (brightens during Final Lap / Boost)
       const arpNote = chord.arp[posInBar % chord.arp.length];
       scheduleSynthVoice({
         when,

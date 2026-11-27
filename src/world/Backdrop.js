@@ -103,7 +103,7 @@ function createBirdWingGeometry() {
  * - Aspect-fitted elliptical valley skirt + 2-tier 3D mountain massifs & desert mesas (ZERO terrain-to-backdrop gaps!)
  * - Dual-wave animated Coastal Harbor Bay ocean shader (`water_nor.jpg`) with shallow turquoise shore gradient & surf foam
  * - Drifting 3D sky cumulus clouds (`cloud.glb`)
- * - 7 Striped Festival Hot-Air Balloons gently bobbing & drifting across the horizon
+ * - 7 Striped Hot-Air Balloons gently bobbing & drifting across the horizon
  * - Soaring bird flocks banking in thermal circles over valley, harbor, and canyon landmarks
  */
 export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
@@ -482,7 +482,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
   const cloudStates = [];
 
   // =========================================================================
-  // 4. FESTIVAL HOT-AIR BALLOONS (Striped 3D Envelopes + Gondola Baskets!)
+  // 4. COUNTY FAIR HOT-AIR BALLOONS (Striped 3D Envelopes + Gondola Baskets!)
   // =========================================================================
   const balloonCount = 7;
   const envGeo = createBalloonEnvelopeGeometry();
@@ -495,13 +495,13 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
   });
   const balloonEnvInst = new THREE.InstancedMesh(envGeo, envMat, balloonCount);
   balloonEnvInst.frustumCulled = false;
-  balloonEnvInst.name = 'FestivalBalloonEnvelopes';
+  balloonEnvInst.name = 'FairBalloonEnvelopes';
 
   const basketGeo = new THREE.BoxGeometry(1.35, 1.15, 1.35);
   const basketMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.88 });
   const balloonBasketInst = new THREE.InstancedMesh(basketGeo, basketMat, balloonCount);
   balloonBasketInst.frustumCulled = false;
-  balloonBasketInst.name = 'FestivalBalloonBaskets';
+  balloonBasketInst.name = 'FairBalloonBaskets';
 
   const balloonPalette = [0xff5a1f, 0x00b4d8, 0xf59e0b, 0xe11d48, 0x10b981, 0x8b5cf6, 0xf97316];
   const balloonStates = [];

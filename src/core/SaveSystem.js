@@ -5,12 +5,13 @@ import { PAINT_BY_ID } from '../vehicle/CarCatalog.js';
  * Session-based in-memory gameplay state + lightweight localStorage preferences.
  *
  * Design rules:
- * - Gameplay progress (driver rank, FP, medals, lap/race records, selections, unlocks)
+ * - Gameplay progress (driver rank, CP, medals, lap/race records, selections, unlocks)
  *   lives strictly in memory for the active play session and resets on every fresh launch.
  * - Only basic user configuration preferences (audio, graphics, camera, sensitivity, touch UI)
- *   are persisted locally under `HORIZON_SETTINGS_V1`.
+ *   are persisted locally under `KESTREL_SETTINGS_V1`.
  */
-const SETTINGS_STORAGE_KEY = 'HORIZON_SETTINGS_V1';
+const SETTINGS_STORAGE_KEY = 'KESTREL_SETTINGS_V1';
+const LEGACY_SETTINGS_STORAGE_KEY = 'HORIZON_SETTINGS_V1';
 const SETTINGS_VERSION = 1;
 
 export const DEFAULT_TRACK_ORDER = Object.freeze([
@@ -35,8 +36,8 @@ export const DRIVER_RANK_TIERS = Object.freeze([
   { level: 2, minPoints: 300, title: 'Club Racer' },
   { level: 3, minPoints: 750, title: 'Street Apex' },
   { level: 4, minPoints: 1400, title: 'Pro Grand Prix' },
-  { level: 5, minPoints: 2300, title: 'Horizon Champion' },
-  { level: 6, minPoints: 3500, title: 'Festival Legend' }
+  { level: 5, minPoints: 2300, title: 'Kestrel Champion' },
+  { level: 6, minPoints: 3500, title: 'Kestrel Legend' }
 ]);
 
 const MEDAL_ORDER = { none: 0, bronze: 1, silver: 2, gold: 3 };
@@ -58,8 +59,8 @@ export function evaluateEventMedal(trackId, rank, totalTimeSec) {
   return MEDAL_ORDER[byRank] >= MEDAL_ORDER[byTime] ? byRank : byTime;
 }
 
-export function getDriverProfile(festivalPoints = 0) {
-  const pts = Math.max(0, Math.round(festivalPoints || 0));
+export function getDriverProfile(cupPoints = 0) {
+  const pts = Math.max(0, Math.round(cupPoints || 0));
   let cur = DRIVER_RANK_TIERS[0];
   let next = null;
   for (let i = 0; i < DRIVER_RANK_TIERS.length; i++) {
@@ -74,7 +75,7 @@ export function getDriverProfile(festivalPoints = 0) {
   return {
     level: cur.level,
     title: cur.title,
-    festivalPoints: pts,
+    cupPoints: pts,
     nextTitle: next?.title || null,
     nextMinPoints: next?.minPoints || cur.minPoints,
     progressPct
@@ -152,7 +153,7 @@ export function createDefaultSaveData() {
     unlockedCars: [...ALL_CAR_IDS],
     unlockedTracks: [...DEFAULT_TRACK_ORDER],
     career: {
-      festivalPoints: 0,
+      cupPoints: 0,
       totalRaces: 0,
       cleanOvertakes: 0,
       nearMisses: 0,
@@ -209,7 +210,7 @@ export function createSaveSystem(storage = null) {
     const def = createDefaultSaveData();
     if (!store) return def;
     try {
-      const text = store.getItem(SETTINGS_STORAGE_KEY);
+      const text = store.getItem(SETTINGS_STORAGE_KEY) ?? store.getItem(LEGACY_SETTINGS_STORAGE_KEY);
       if (!text) return def;
       const parsed = JSON.parse(text);
       def.settings = sanitizeSettings(parsed?.settings ?? parsed);
@@ -250,7 +251,7 @@ export function createSaveSystem(storage = null) {
     topSpeedKmh = 0
   }) {
     const rec = data.tracks[trackId];
-    const prevProfile = getDriverProfile(data.career.festivalPoints);
+    const prevProfile = getDriverProfile(data.career.cupPoints);
     if (!rec) {
       return {
         isNewBest: false,
@@ -308,7 +309,7 @@ export function createSaveSystem(storage = null) {
     const bonusFp = cleanRaceBonus + driftMasterBonus + launchBonus + speedTrapBonus;
     const pointsGained = raceFinishFp + recordFp + overtakeFp + nearMissFp + sectorFp + bonusFp;
 
-    data.career.festivalPoints = (data.career.festivalPoints || 0) + pointsGained;
+    data.career.cupPoints = (data.career.cupPoints || 0) + pointsGained;
     data.career.totalRaces = (data.career.totalRaces || 0) + 1;
     data.career.cleanOvertakes = (data.career.cleanOvertakes || 0) + Math.max(0, cleanOvertakes);
     data.career.nearMisses = (data.career.nearMisses || 0) + Math.max(0, nearMisses);
@@ -317,7 +318,7 @@ export function createSaveSystem(storage = null) {
       data.career.topSpeedKmh = Math.round(topSpeedKmh);
     }
 
-    const driverProfile = getDriverProfile(data.career.festivalPoints);
+    const driverProfile = getDriverProfile(data.career.cupPoints);
     const leveledUp = driverProfile.level > prevProfile.level;
 
     return {
@@ -347,20 +348,20 @@ export function createSaveSystem(storage = null) {
   }
 
   function recordCupCompletion(finalCupRank) {
-    const prevProfile = getDriverProfile(data.career.festivalPoints || 0);
+    const prevProfile = getDriverProfile(data.career.cupPoints || 0);
     let cupBonusFp = 0;
     if (finalCupRank === 1) {
       data.career.cupWins = (data.career.cupWins || 0) + 1;
       cupBonusFp = 300;
-      data.career.festivalPoints = (data.career.festivalPoints || 0) + cupBonusFp;
+      data.career.cupPoints = (data.career.cupPoints || 0) + cupBonusFp;
     } else if (finalCupRank <= 3) {
       cupBonusFp = 150;
-      data.career.festivalPoints = (data.career.festivalPoints || 0) + cupBonusFp;
+      data.career.cupPoints = (data.career.cupPoints || 0) + cupBonusFp;
     }
     if (data.career.bestCupRank === null || finalCupRank < data.career.bestCupRank) {
       data.career.bestCupRank = finalCupRank;
     }
-    const nextProfile = getDriverProfile(data.career.festivalPoints);
+    const nextProfile = getDriverProfile(data.career.cupPoints);
     return {
       ...nextProfile,
       cupBonusFp,
@@ -403,7 +404,7 @@ export function createSaveSystem(storage = null) {
     const paint = PAINT_BY_ID[paintId];
     if (!paint || !paint.unlockReq) return true;
     const req = paint.unlockReq;
-    const profile = getDriverProfile(data.career?.festivalPoints || 0);
+    const profile = getDriverProfile(data.career?.cupPoints || 0);
     const goldCount = Object.values(data.tracks || {}).filter(
       (t) => t.medal === 'gold' || (t.wins || 0) > 0
     ).length;
@@ -442,7 +443,7 @@ export function createSaveSystem(storage = null) {
     },
     recordRaceResult,
     recordCupCompletion,
-    getDriverProfile: () => getDriverProfile(data.career?.festivalPoints || 0),
+    getDriverProfile: () => getDriverProfile(data.career?.cupPoints || 0),
     updateSettings,
     resetSettingsToDefaults,
     unlockAllForDebug,

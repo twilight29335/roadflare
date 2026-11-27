@@ -21,9 +21,9 @@ const WEATHER_CHIPS = {
 };
 
 const DIFFICULTY_DESCRIPTIONS = {
-  rookie: 'Forgiving rival pace & wider corner margins · 1.0× Festival Points (3-Event Cup +300 FP)',
-  pro: 'Balanced 6-car pack battles & slipstream drafting · 1.2× Festival Points (3-Event Cup +300 FP)',
-  ace: 'Relentless apex pace & aggressive overtakes · 1.45× Festival Points (3-Event Cup +300 FP)'
+  rookie: 'Forgiving rival pace & wider corner margins · 1.0× Cup Points (3-Event Cup +300 CP)',
+  pro: 'Balanced 6-car pack battles & slipstream drafting · 1.2× Cup Points (3-Event Cup +300 CP)',
+  ace: 'Relentless apex pace & aggressive overtakes · 1.45× Cup Points (3-Event Cup +300 CP)'
 };
 
 const REBINDABLE_ACTIONS = [
@@ -302,14 +302,14 @@ export function createMenuController({
 
     const profile = saveSystem.getDriverProfile
       ? saveSystem.getDriverProfile()
-      : { level: 1, title: 'Rookie Contender', festivalPoints: 0, progressPct: 0 };
+      : { level: 1, title: 'Rookie Contender', cupPoints: 0, progressPct: 0 };
     if (elDrvLvl) elDrvLvl.textContent = `LV.${profile.level}`;
     if (elDrvTitle) {
       elDrvTitle.textContent = profile.nextTitle
-        ? `${profile.title} · Next ${profile.nextMinPoints} FP`
+        ? `${profile.title} · Next ${profile.nextMinPoints} CP`
         : `${profile.title} (MAX)`;
     }
-    if (elDrvFp) elDrvFp.textContent = `${profile.festivalPoints} FP`;
+    if (elDrvFp) elDrvFp.textContent = `${profile.cupPoints} CP`;
     if (elDrvXpFill) elDrvXpFill.style.width = `${profile.progressPct}%`;
 
     if (elCar) elCar.textContent = `${car.name} — ${car.classLabel}`;
@@ -500,7 +500,7 @@ export function createMenuController({
       swatchEl.innerHTML = PAINT_SWATCHES.map((sw) => {
         const unlockedPaint = saveSystem.isPaintUnlocked ? saveSystem.isPaintUnlocked(sw.id) : true;
         const selectedPaint = saveSystem.data.selectedPaintId === sw.id;
-        const titleTxt = unlockedPaint ? sw.name : `${sw.name} — Locked (${sw.unlockReq?.hint || 'Earn FP'})`;
+        const titleTxt = unlockedPaint ? sw.name : `${sw.name} — Locked (${sw.unlockReq?.hint || 'Earn CP'})`;
         const iconHtml = !unlockedPaint
           ? `<span class="swatch-lock" aria-hidden="true">${ICO.lock}</span>`
           : '';
@@ -773,10 +773,10 @@ export function createMenuController({
       if (isCupFinale) {
         titleEl.textContent =
           cupSummary.playerCupRank === 1
-            ? 'HORIZON CUP CHAMPION!'
+            ? 'KESTREL CUP CHAMPION!'
             : cupSummary.playerCupRank <= 3
               ? `CUP PODIUM — #${cupSummary.playerCupRank} OVERALL`
-              : `HORIZON CUP FINALE — #${cupSummary.playerCupRank} OVERALL`;
+              : `KESTREL CUP FINALE — #${cupSummary.playerCupRank} OVERALL`;
         titleEl.style.color = cupSummary.playerCupRank === 1 ? '#fde047' : cupSummary.playerCupRank <= 3 ? '#38bdf8' : '#f8fafc';
       } else if (isTimeAttack) {
         titleEl.textContent =
@@ -801,7 +801,7 @@ export function createMenuController({
     if (subEl) {
       const diffLabel = (summary.difficultyId || saveSystem.data.selectedDifficulty || 'pro').toUpperCase();
       const cupPrefix = cupSummary
-        ? `HORIZON CUP ROUND ${cupSummary.round}/${cupSummary.totalRounds}  ·  `
+        ? `KESTREL CUP ROUND ${cupSummary.round}/${cupSummary.totalRounds}  ·  `
         : '';
       const modeTag = isTimeAttack ? 'SOLO TIME ATTACK' : `${diffLabel} AI GRID  ·  6 RACERS CLASSIFIED`;
       const trapTag = summary.speedTrapBestKmh
@@ -831,7 +831,7 @@ export function createMenuController({
         : `${medalStr} · P${summary.playerRank}/${summary.totalRacers}`;
       const topSpeedVal = formatSpeedValue(summary.topSpeedKmh || summary.avgSpeedKmh || 185, speedUnit);
       const fpGain = progressionOutcome?.pointsGained
-        ? `+${progressionOutcome.pointsGained} FP`
+        ? `+${progressionOutcome.pointsGained} CP`
         : `${formatSpeedValue(summary.avgSpeedKmh || 178, speedUnit)} ${unitLabel}`;
       kpiEl.innerHTML = `
         <div class="res-kpi-card">
@@ -858,11 +858,11 @@ export function createMenuController({
       if (resLvlEl) resLvlEl.textContent = `LV.${prof.level}`;
       if (resTitleEl) {
         resTitleEl.textContent = prof.nextTitle
-          ? `${prof.title} · Next: ${prof.nextTitle} (${prof.nextMinPoints} FP)`
+          ? `${prof.title} · Next: ${prof.nextTitle} (${prof.nextMinPoints} CP)`
           : `${prof.title} (MAX RANK)`;
       }
       if (resXpFillEl) resXpFillEl.style.width = `${prof.progressPct}%`;
-      if (resFpEl) resFpEl.textContent = `${prof.festivalPoints} FP`;
+      if (resFpEl) resFpEl.textContent = `${prof.cupPoints} CP`;
     }
 
     if (fpBreakEl) {
@@ -890,7 +890,7 @@ export function createMenuController({
       if (cupSummary?.cupStandings?.length > 0) {
         cupBoardEl.classList.remove('hidden');
         cupBoardEl.innerHTML = `
-          <div class="cup-board-title">HORIZON CUP CHAMPIONSHIP STANDINGS (ROUND ${cupSummary.round}/${cupSummary.totalRounds})</div>
+          <div class="cup-board-title">KESTREL CUP CHAMPIONSHIP STANDINGS (ROUND ${cupSummary.round}/${cupSummary.totalRounds})</div>
           <div class="cup-board-pills">
             ${cupSummary.cupStandings
               .map(
@@ -915,9 +915,9 @@ export function createMenuController({
     if (unlockEl) {
       const msgs = [];
       if (isCupFinale && cupSummary.playerCupRank === 1) {
-        msgs.push('CHAMPIONSHIP CUP WON (+300 BONUS FP)');
+        msgs.push('CHAMPIONSHIP CUP WON (+300 BONUS CP)');
       } else if (isCupFinale && cupSummary.playerCupRank <= 3) {
-        msgs.push(`CUP PODIUM #${cupSummary.playerCupRank} (+150 BONUS FP)`);
+        msgs.push(`CUP PODIUM #${cupSummary.playerCupRank} (+150 BONUS CP)`);
       }
       if (progressionOutcome?.isNewBest) {
         const savedDelta =
@@ -933,7 +933,7 @@ export function createMenuController({
         msgs.push(`${summary.nearMisses} HIGH-SPEED CLOSE PASS${summary.nearMisses === 1 ? '' : 'ES'}`);
       }
       if ((summary.cleanSectors || 0) >= 2) {
-        msgs.push(`${summary.cleanSectors} CLEAN SECTORS (+${summary.cleanSectors * 12} FP)`);
+        msgs.push(`${summary.cleanSectors} CLEAN SECTORS (+${summary.cleanSectors * 12} CP)`);
       }
       if (progressionOutcome?.leveledUp && progressionOutcome.driverProfile) {
         msgs.push(`RANK UP: LV.${progressionOutcome.driverProfile.level} ${progressionOutcome.driverProfile.title.toUpperCase()}`);

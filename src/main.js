@@ -23,7 +23,7 @@ import { TRACK_DEFINITIONS, TRACK_LIST } from './track/TrackDefinitions.js';
 import { CAR_CATALOG, PAINT_BY_ID } from './vehicle/CarCatalog.js';
 
 // ============================================================================
-// HORIZON — Clean Modular Bootstrap & State Machine Orchestrator
+// Kestrel Run — Clean Modular Bootstrap & State Machine Orchestrator
 // ============================================================================
 
 const appEl = document.getElementById('app');
@@ -59,7 +59,7 @@ let postFx = null;
 let initError = null;
 
 const scene = new THREE.Scene();
-scene.name = 'HorizonMainScene';
+scene.name = 'KestrelMainScene';
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 2200);
 
 try {
@@ -94,7 +94,7 @@ let showcaseCarId = null;
 let showcasePaintId = null;
 let showcaseRevTimer = 0;
 
-// 3-Event Horizon Cup Championship Session State
+// 3-Event Kestrel Cup Championship Session State
 const CUP_POINTS_TABLE = [25, 18, 15, 12, 10, 8];
 let cupSession = null; // { roundIndex, trackIds, totalsById, snapshotBeforeRound, finaleRecorded }
 
@@ -337,7 +337,7 @@ function buildPauseContext() {
     sst.mode === 'time-attack'
       ? 'Time Attack'
       : cupSession
-        ? `Horizon Cup Rd ${cupSession.roundIndex + 1}/${cupSession.trackIds.length}`
+        ? `Kestrel Cup Rd ${cupSession.roundIndex + 1}/${cupSession.trackIds.length}`
         : `${(saveSystem.data.selectedDifficulty || 'pro').toUpperCase()} AI`;
   const progStr = sst.isLoop
     ? `Lap ${pr.lap}/${sst.totalLaps}`
@@ -445,7 +445,7 @@ function launchRace(trackId, { mode = 'race' } = {}) {
   envController.applyTheme(trackDef.theme);
 
   const savedRec = saveSystem.data.tracks?.[trackDef.id];
-  // In Horizon Cup Rounds 2 & 3, derive starting grid from Cup standings (reverse championship order -> thrilling overtakes!)
+  // In Kestrel Cup Rounds 2 & 3, derive starting grid from Cup standings (reverse championship order -> thrilling overtakes!)
   let cupGridSlots = null;
   if (cupSession && cupSession.roundIndex > 0) {
     const ids = ['player', 'rival-1', 'rival-2', 'rival-3', 'rival-4', 'rival-5'];
@@ -674,7 +674,7 @@ if (import.meta.env.DEV) {
     debugEl.style.cssText =
       'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:999;background:rgba(8,12,22,0.92);border:1px solid #38bdf8;color:#e2e8f0;padding:4px 10px;font:11px/1.35 Consolas,monospace;min-width:340px;max-width:62vw;text-align:center;pointer-events:auto;border-radius:4px;';
     debugEl.innerHTML = `
-      <div style="color:#38bdf8;font-weight:700;margin-bottom:3px;">HORIZON DEV ?debug</div>
+      <div style="color:#38bdf8;font-weight:700;margin-bottom:3px;">KESTREL RUN DEV ?debug</div>
       <div id="dbg-stats">Loading...</div>
       <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
         <button id="dbg-unlock" style="padding:2px 6px;background:#0284c7;color:#fff;border:0;cursor:pointer;font-size:10.5px;">Unlock All</button>
@@ -994,7 +994,7 @@ async function boot() {
     }, 1600);
   } catch (err) {
     if (import.meta.env.DEV) {
-      console.error('[HORIZON] Boot failure:', err);
+      console.error('[Kestrel Run] Boot failure:', err);
     }
     menuController.showLoadingError(
       'Failed to Start Game',
@@ -1007,7 +1007,7 @@ boot();
 
 // Clean runtime debug handle in DEV only
 if (import.meta.env.DEV) {
-  window.__HORIZON__ = {
+  window.__KESTREL__ = {
     stateMachine,
     saveSystem,
     inputManager,

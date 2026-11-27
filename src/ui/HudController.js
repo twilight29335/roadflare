@@ -471,7 +471,7 @@ export function createHudController({
     const cupPrefix = isTimeAttack
       ? 'TIME ATTACK  ·  '
       : cupMeta
-        ? `HORIZON CUP ROUND ${cupMeta.round}/${cupMeta.totalRounds}  ·  `
+        ? `KESTREL CUP ROUND ${cupMeta.round}/${cupMeta.totalRounds}  ·  `
         : '';
     activeTrackMeta = {
       name: sampledTrack.name.toUpperCase(),

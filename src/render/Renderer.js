@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * Unified Low-End-Friendly WebGLRenderer with resolution scale support and bounded 60 Hz loop.
  */
 export const RENDER_PROFILE = Object.freeze({
-  profileName: 'HORIZON_Stylized_Daytime_v2',
+  profileName: 'KESTREL_Stylized_Daytime_v2',
   maxPixelRatio: 1.5,
   targetDrawCalls: 250,
   hardCapDrawCalls: 300,

@@ -19,7 +19,7 @@ function createBackWallSignTexture() {
     ctx.fillRect(x, 0, 8, 256);
   }
 
-  // Horizon dual accent bars
+  // Dual accent bars
   ctx.fillStyle = '#ff5a1f';
   ctx.fillRect(110, 38, 804, 6);
   ctx.fillStyle = '#00e5ff';
@@ -29,11 +29,11 @@ function createBackWallSignTexture() {
   ctx.font = '900 92px "Russo One", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('HORIZON', 512, 110);
+  ctx.fillText('KESTREL RUN', 512, 110);
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '700 25px "Barlow Condensed", sans-serif';
-  ctx.fillText('FESTIVAL MOTORSPORT PAVILION  ·  PERFORMANCE ATELIER', 512, 176);
+  ctx.fillText('COUNTY ROAD RACING  ·  GARAGE & SHOWROOM', 512, 176);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -127,7 +127,7 @@ function createTelemetryBoardTexture(sideLabel) {
 }
 
 /**
- * Architectural Horizon Motorsport Showroom Pavilion for Main Menu & Garage:
+ * Architectural Showroom Pavilion for Main Menu & Garage:
  * - High-gloss wet-epoxy dark architectural floor blended seamlessly into studio fog
  * - Carbon-weave precision degree compass turntable collar with dual amber/cyan LED underglow
  * - Sweeping steel portal ribs, overhead studio light arches & subtle volumetric spotlight cones

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>HORIZON — Daytime Arcade Motorsport</title>
+    <title>Kestrel Run — Daytime Arcade Racing</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -16,7 +16,7 @@
       <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#090d16;color:#f8fafc;font-family:sans-serif;padding:24px;text-align:center;">
         <div>
           <h1 style="margin-bottom:10px;">JavaScript Required</h1>
-          <p>HORIZON requires JavaScript and a WebGL-capable browser to run.</p>
+          <p>Kestrel Run requires JavaScript and a WebGL-capable browser to run.</p>
         </div>
       </div>
     </noscript>
@@ -36,8 +36,8 @@
 
       <!-- LOADING SCREEN -->
       <div class="loading-screen" id="screen-loading">
-        <div class="loading-emblem">FESTIVAL CIRCUIT SERIES</div>
-        <div class="brand-logo">HORIZ<span>O</span>N</div>
+        <div class="loading-emblem">KESTREL RUN</div>
+        <div class="brand-logo">KESTREL <span>RUN</span></div>
         <div class="brand-tag">DAYTIME ARCADE MOTORSPORT</div>
         <div class="loading-bar-wrap" id="loading-bar-wrap">
           <div class="loading-bar-track">
@@ -66,8 +66,8 @@
       <div class="screen-layer hidden" id="screen-main-menu">
         <aside class="menu-left-rail" aria-label="Main Menu">
           <div class="menu-header">
-            <div class="menu-kicker">MOTORSPORT FESTIVAL</div>
-            <div class="brand-logo">HORIZ<span>O</span>N</div>
+            <div class="menu-kicker">COUNTY ROAD RACING</div>
+            <div class="brand-logo">KESTREL <span>RUN</span></div>
             <div class="brand-tag">DAYTIME ARCADE RACING</div>
           </div>
 
@@ -80,7 +80,7 @@
               <span class="btn-arrow">→</span>
             </button>
             <button type="button" class="race-btn" id="btn-menu-play">
-              <span class="btn-label">Events &amp; Horizon Cup</span>
+              <span class="btn-label">Events &amp; Kestrel Cup</span>
               <span class="btn-arrow">→</span>
             </button>
             <button type="button" class="race-btn" id="btn-menu-garage">
@@ -105,7 +105,7 @@
             <div class="driver-rank-strip">
               <span class="driver-lvl-pill" id="menu-driver-lvl">LV.1</span>
               <span class="driver-rank-title" id="menu-driver-title">Rookie Contender</span>
-              <span class="driver-fp-val" id="menu-driver-fp">0 FP</span>
+              <span class="driver-fp-val" id="menu-driver-fp">0 CP</span>
             </div>
             <div class="driver-xp-track">
               <div class="driver-xp-fill" id="menu-driver-xp-fill"></div>
@@ -207,7 +207,7 @@
               <div class="diff-selector">
                 <div class="diff-info-col">
                   <div class="diff-title">Rival AI Pace &amp; Event Rewards</div>
-                  <div class="diff-sub" id="diff-desc-text">Balanced 6-car pack battles &amp; slipstream drafting · 1.2× Festival Points</div>
+                  <div class="diff-sub" id="diff-desc-text">Balanced 6-car pack battles &amp; slipstream drafting · 1.2× Cup Points</div>
                 </div>
                 <div class="diff-pills" id="diff-pills" role="group" aria-label="AI Difficulty">
                   <button type="button" class="diff-pill" data-diff="rookie"><span>Rookie</span></button>
@@ -227,8 +227,8 @@
                 <button type="button" class="race-btn compact time-attack-btn" id="btn-track-timeattack" title="Solo Hotlap vs 3D Gold-Pace Ghost &amp; Speed Trap">
                   <span>Time Attack</span>
                 </button>
-                <button type="button" class="race-btn compact cup-btn" id="btn-track-cup" title="3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 FP Cup Bonus">
-                  <span>3-Event Horizon Cup</span>
+                <button type="button" class="race-btn compact cup-btn" id="btn-track-cup" title="3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 CP Cup Bonus">
+                  <span>3-Event Kestrel Cup</span>
                 </button>
                 <button type="button" class="race-btn primary compact" id="btn-track-start"><span>Start Single Event →</span></button>
               </div>
@@ -265,7 +265,7 @@
                   <input type="range" id="set-ui-vol" min="0" max="100" step="5" value="85" />
                 </div>
                 <div class="setting-row">
-                  <label for="set-music-vol">Festival Music (<span id="val-music-vol">45%</span>)</label>
+                  <label for="set-music-vol">Music (<span id="val-music-vol">45%</span>)</label>
                   <input type="range" id="set-music-vol" min="0" max="100" step="5" value="45" />
                 </div>
               </div>
@@ -340,7 +340,7 @@
                 <button type="button" class="race-btn compact" id="btn-settings-defaults" title="Restore default audio, display, and key settings without losing race progress">
                   <span>Default Settings</span>
                 </button>
-                <button type="button" class="race-btn compact danger-btn" id="btn-settings-reset" title="Clear in-session medals, records, and Festival Points">
+                <button type="button" class="race-btn compact danger-btn" id="btn-settings-reset" title="Clear in-session medals, records, and Cup Points">
                   <span>Reset Session</span>
                 </button>
               </div>
@@ -396,7 +396,7 @@
                 <span class="driver-lvl-pill" id="res-driver-lvl">LV.1</span>
                 <span class="driver-rank-title" id="res-driver-title">Rookie Contender</span>
                 <div class="driver-xp-track res-xp-track"><div class="driver-xp-fill" id="res-driver-xp-fill"></div></div>
-                <span class="driver-fp-val" id="res-driver-fp">0 FP</span>
+                <span class="driver-fp-val" id="res-driver-fp">0 CP</span>
               </div>
               <div class="results-fp-breakdown hidden" id="results-fp-breakdown"></div>
               <div class="results-cup-standings hidden" id="results-cup-standings"></div>
@@ -449,7 +449,7 @@
               <div class="howto-section">
                 <div class="howto-card">
                   <div class="howto-title">Race Modes &amp; Objective</div>
-                  <p>Compete against a 6-car rival grid across <strong>Circuit Laps</strong> (Greenvale, Redrock Canyon) and a <strong>Point-to-Point Sprint</strong> (Harbor Town). Win <strong>Single Events</strong>, chase solo ghosts in <strong>Time Attack</strong>, or conquer the 3-Round <strong>Horizon Cup</strong>. All 8 cars are unlocked from the start in <strong>Garage &amp; Paint</strong>.</p>
+                  <p>Compete against a 6-car rival grid across <strong>Circuit Laps</strong> (Greenvale, Redrock Canyon) and a <strong>Point-to-Point Sprint</strong> (Harbor Town). Win <strong>Single Events</strong>, chase solo ghosts in <strong>Time Attack</strong>, or conquer the 3-Round <strong>Kestrel Cup</strong>. All 8 cars are unlocked from the start in <strong>Garage &amp; Paint</strong>.</p>
                 </div>
 
                 <div class="howto-card">
@@ -489,7 +489,7 @@
           <div class="modal-frame narrow" role="dialog" aria-modal="true" aria-labelledby="title-credits">
             <div class="screen-title-row">
               <div>
-                <div class="panel-kicker">HORIZON v1.0.0 · OPEN-LICENSE ATTRIBUTION</div>
+                <div class="panel-kicker">KESTREL RUN v1.0.0 · OPEN-LICENSE ATTRIBUTION</div>
                 <h2 class="screen-title" id="title-credits">Credits &amp; Licenses</h2>
               </div>
               <button type="button" class="race-btn compact" id="btn-credits-top-close"><span>Close <kbd>Esc</kbd></span></button>
@@ -504,7 +504,7 @@
                 <div><strong>Studio &amp; Pure Sky HDRIs + PBR Surface Textures:</strong> Poly Haven (polyhaven.com) &amp; ambientCG — CC0 1.0 Public Domain</div>
                 <div><strong>3D Engine, Water Map &amp; Post-Processing:</strong> Three.js &amp; pmndrs/postprocessing — MIT / Zlib</div>
                 <div><strong>Typography:</strong> Russo One &amp; Barlow Condensed — SIL Open Font License 1.1</div>
-                <div class="privacy-notice-box"><strong>Privacy &amp; Session Notice:</strong> HORIZON runs 100% locally in your browser as a single-player, session-based game. No accounts, analytics, tracking, or external servers are used, and gameplay progress is kept in memory only for your current play session. Only your audio, display, and control preferences are saved locally in browser storage.</div>
+                <div class="privacy-notice-box"><strong>Privacy &amp; Session Notice:</strong> Kestrel Run runs 100% locally in your browser as a single-player, session-based game. No accounts, analytics, tracking, or external servers are used, and gameplay progress is kept in memory only for your current play session. Only your audio, display, and control preferences are saved locally in browser storage.</div>
               </div>
             </div>
 
@@ -573,7 +573,7 @@
         <!-- Center Countdown Start Lights, Intro Telemetry & Alerts -->
         <div class="hud-center-alerts">
           <div class="hud-intro-banner hidden" id="hud-intro-banner">
-            <div class="intro-kicker" id="hud-intro-kicker">FESTIVAL CHAMPIONSHIP EVENT</div>
+            <div class="intro-kicker" id="hud-intro-kicker">KESTREL CUP EVENT</div>
             <div class="intro-title" id="hud-intro-title">GREENVALE CIRCUIT</div>
           </div>
           <div class="start-lights-pod hidden" id="hud-start-lights">

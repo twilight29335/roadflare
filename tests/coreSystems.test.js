@@ -67,7 +67,7 @@ describe('SaveSystem session isolation & settings persistence', () => {
       bestLapSec: 36.2
     });
     expect(save.data.tracks['greenvale-circuit'].bestTimeSec).toBeCloseTo(112.4, 2);
-    expect(save.data.career.festivalPoints).toBeGreaterThan(0);
+    expect(save.data.career.cupPoints).toBeGreaterThan(0);
 
     // Reload from fakeStore: settings persist, but gameplay progress resets cleanly for a fresh session
     const save2 = createSaveSystem(fakeStore);
@@ -75,7 +75,7 @@ describe('SaveSystem session isolation & settings persistence', () => {
     expect(save2.data.settings.steeringSensitivity).toBeCloseTo(1.25, 2);
     expect(save2.data.settings.speedLinesEnabled).toBe(false);
     expect(save2.data.tracks['greenvale-circuit'].bestTimeSec).toBeNull();
-    expect(save2.data.career.festivalPoints).toBe(0);
+    expect(save2.data.career.cupPoints).toBe(0);
     expect(save2.data.selectedCarId).toBe('apex-v12');
   });
 });

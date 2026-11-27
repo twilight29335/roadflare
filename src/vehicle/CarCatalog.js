@@ -11,7 +11,7 @@ export const PAINT_SWATCHES = Object.freeze([
   { id: 'miami', name: 'Riviera Cyan', hex: 0x00a8cc, css: '#06b6d4' },
   { id: 'pearl', name: 'Pearl White', hex: 0xeef2f7, css: '#f1f5f9' },
   { id: 'violet', name: 'Hyper Violet', hex: 0x7642eb, css: '#8b5cf6' },
-  { id: 'magenta', name: 'Horizon Rose', hex: 0xd61f69, css: '#ec4899' },
+  { id: 'magenta', name: 'Kestrel Rose', hex: 0xd61f69, css: '#ec4899' },
   { id: 'verde', name: 'Manthey Lime', hex: 0x65c914, css: '#84cc16' },
   { id: 'titanium', name: 'Liquid Silver', hex: 0x9aa6b8, css: '#cbd5e1' },
   { id: 'stealth', name: 'Stealth Carbon', hex: 0x1e2634, css: '#263040' },
@@ -24,8 +24,8 @@ export const PAINT_SWATCHES = Object.freeze([
     unlockReq: { minLevel: 2, hint: 'Reach Driver LV.2 (Club Racer)' }
   },
   {
-    id: 'horizon-copper',
-    name: 'Festival Copper',
+    id: 'kestrel-copper',
+    name: 'Fairground Copper',
     hex: 0xc2491d,
     css: 'linear-gradient(135deg, #fb923c, #7c2d12)',
     prestige: true,
@@ -45,7 +45,7 @@ export const PAINT_SWATCHES = Object.freeze([
     hex: 0x111827,
     css: 'linear-gradient(135deg, #475569, #090d16)',
     prestige: true,
-    unlockReq: { cupWin: 1, hint: 'Win the 3-Event Horizon Cup' }
+    unlockReq: { cupWin: 1, hint: 'Win the 3-Event Kestrel Cup' }
   }
 ]);
 

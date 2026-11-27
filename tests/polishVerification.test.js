@@ -67,7 +67,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
       const backdrop = buildHorizonBackdrop(sampled, def, null);
       expect(backdrop.group.getObjectByName('HorizonValleySkirt')).toBeTruthy();
-      expect(backdrop.group.getObjectByName('FestivalBalloonEnvelopes')).toBeTruthy();
+      expect(backdrop.group.getObjectByName('FairBalloonEnvelopes')).toBeTruthy();
       expect(backdrop.group.getObjectByName('SoaringBirdFlock')).toBeTruthy();
       backdrop.update(0.16);
 
@@ -217,7 +217,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     expect(buggyDeltaV).toBeGreaterThan(truckDeltaV * 2.0);
   });
 
-  it('awards Event Medals, Festival Driver Rank XP, and Championship Cup completions in SaveSystem', () => {
+  it('awards Event Medals, Driver Rank XP, and Championship Cup completions in SaveSystem', () => {
     const mem = new Map();
     const save = createSaveSystem({
       getItem: (k) => mem.get(k) ?? null,
@@ -251,10 +251,10 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
     const afterCup = save.recordCupCompletion(1);
     expect(save.data.career.cupWins).toBe(1);
-    expect(getDriverProfile(afterCup.festivalPoints).festivalPoints).toBeGreaterThan(650);
+    expect(getDriverProfile(afterCup.cupPoints).cupPoints).toBeGreaterThan(650);
   });
 
-  it('awards High-Speed Close Pass (+5% N2O & +10 FP), smooths terrain past 86m, and honors Camera Shake toggle', () => {
+  it('awards High-Speed Close Pass (+5% N2O & +10 CP), smooths terrain past 86m, and honors Camera Shake toggle', () => {
     const track = buildSampledTrack(TRACK_DEFINITIONS['redrock-canyon-gp'], { spacingMeters: 4.0 });
     const terrain = buildCarvedTerrain(track, TRACK_DEFINITIONS['redrock-canyon-gp'], null);
 
@@ -504,7 +504,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     ctrl.updateFixed(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false });
     expect(ctrl.state.driftExitBoostTimer).toBeGreaterThan(0.4);
 
-    // 3. Clean Race / Drift Master / Perfect Launch bonus FP
+    // 3. Clean Race / Drift Master / Perfect Launch bonus CP
     const mem = new Map();
     const save = createSaveSystem({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) });
     const res = save.recordRaceResult({

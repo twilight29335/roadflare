@@ -1,9 +1,9 @@
 {
-  "name": "horizon-racing-game",
+  "name": "kestrel-run",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "HORIZON — Daytime 3D Arcade Racing Game (Three.js + Vanilla JS ES Modules + Vite)",
+  "description": "Kestrel Run — Daytime 3D Arcade Racing Game (Three.js + Vanilla JS ES Modules + Vite)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

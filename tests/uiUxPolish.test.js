@@ -41,22 +41,22 @@ describe('UI/UX Accessibility, Remappable Controls & Cup Progression Polish', ()
     expect(reloaded.data.settings.keyBindings.handbrake).toBe('KeyJ');
     expect(reloaded.data.settings.keyBindings.reset).toBe('KeyR');
 
-    // Resetting settings to defaults preserves in-session race records & festival points
+    // Resetting settings to defaults preserves in-session race records & cup points
     reloaded.recordRaceResult({
       trackId: 'greenvale-circuit',
       rank: 1,
       totalTimeSec: 105.0
     });
-    const fpBefore = reloaded.data.career.festivalPoints;
+    const fpBefore = reloaded.data.career.cupPoints;
     expect(fpBefore).toBeGreaterThan(200);
 
     reloaded.resetSettingsToDefaults();
     expect(reloaded.data.settings.speedUnit).toBe('kmh');
     expect(reloaded.data.settings.keyBindings).toEqual(DEFAULT_KEY_BINDINGS);
-    expect(reloaded.data.career.festivalPoints).toBe(fpBefore);
+    expect(reloaded.data.career.cupPoints).toBe(fpBefore);
   });
 
-  it('returns accurate Cup Finale bonus FP and rank-up flag from recordCupCompletion', () => {
+  it('returns accurate Cup Finale bonus CP and rank-up flag from recordCupCompletion', () => {
     const save = createSaveSystem({ getItem: () => null, setItem: () => {} });
     const raceOut = save.recordRaceResult({
       trackId: 'redrock-canyon-gp',
@@ -66,7 +66,7 @@ describe('UI/UX Accessibility, Remappable Controls & Cup Progression Polish', ()
     });
     expect(raceOut.driverProfile.level).toBe(1);
 
-    // Winning the Cup (+300 FP) pushes total above 300 FP (LV.2 Club Racer)
+    // Winning the Cup (+300 CP) pushes total above 300 CP (LV.2 Club Racer)
     const cupOut = save.recordCupCompletion(1);
     expect(cupOut.cupBonusFp).toBe(300);
     expect(cupOut.level).toBeGreaterThanOrEqual(2);

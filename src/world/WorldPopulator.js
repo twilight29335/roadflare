@@ -442,7 +442,7 @@ function addInstancedBatch(
 /**
  * Populates each track with cohesive, district-authentic Quaternius & Kenney CC0 scenery:
  * - Greenvale Circuit: Lush oak/birch/pine woodlands, berry hedgerows, wildflowers, post-and-rail fences,
- *   farm cottages with tractors & hay bales, grandstands, and Horizon Festival Ferris wheel.
+ *   farm cottages with tractors & hay bales, grandstands, and county fair Ferris wheel.
  * - Harbor Town Sprint: Multi-story coastal European shops, apartments & colonnaded townhouses facing
  *   level granite/cobblestone plazas, palm-lined marina seawall, sailboats & tall ship, headland lighthouse,
  *   and grand Civic Hall & fountain square at the Finish Gate.
@@ -542,7 +542,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   };
 
   // =========================================================================
-  // 1. UNIFIED HORIZON MOTORSPORT PADDOCK CANOPIES & FLAGS
+  // 1. UNIFIED PADDOCK CANOPIES & FLAGS
   // =========================================================================
   const townNorthRuralGroup = new THREE.Group();
   townNorthRuralGroup.name = 'HarborNorthRuralGroup';
@@ -1126,7 +1126,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   // 3. SIGNATURE BIOME LANDMARKS
   // =========================================================================
 
-  // 3A. GREENVALE CIRCUIT: Festival Ferris Wheel + Paddock Village + Red Timber Barns, Grain Silos & Animated Windmills!
+  // 3A. GREENVALE CIRCUIT: Fair Ferris Wheel + Paddock Village + Red Timber Barns, Grain Silos & Animated Windmills!
   let ferrisLightWheel = null;
   if (theme === 'countryside') {
     const ferrisGltf = assetManager?.getModel('ferris-wheel');
@@ -1140,10 +1140,10 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           group,
           ferrisGltf,
           [{ x: fx, y: fy, z: fz, rotY: 0.65, sx: 13.5 }],
-          { castShadow: true, receiveShadow: true, name: 'Inst_FestivalFerrisWheel' }
+          { castShadow: true, receiveShadow: true, name: 'Inst_FairFerrisWheel' }
         );
 
-        // Rotating illuminated Festival LED Rim & Gondola Lights around the Ferris wheel hub!
+        // Rotating illuminated fair LED Rim & Gondola Lights around the Ferris wheel hub!
         ferrisLightWheel = new THREE.Group();
         ferrisLightWheel.position.set(fx, fy + 16.2, fz);
         ferrisLightWheel.rotation.y = 0.65;
@@ -1174,7 +1174,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         mergeStaticGroupMeshes(ferrisLightWheel);
         group.add(ferrisLightWheel);
 
-        // Festival Village Gazebo & Market Stalls beside the Ferris Wheel
+        // Fair Village Gazebo & Market Stalls beside the Ferris Wheel
         buckets['q-gazebo'].push({ x: fx - 12.5, y: terrain.getHeightAt(fx - 12.5, fz + 8), z: fz + 8, rotY: -0.6, sx: 3.5 });
         buckets['q-market-1'].push({ x: fx - 15.0, y: terrain.getHeightAt(fx - 15.0, fz - 4), z: fz - 4, rotY: -0.8, sx: 2.8 });
         buckets['q-market-2'].push({ x: fx - 11.0, y: terrain.getHeightAt(fx - 11.0, fz - 9), z: fz - 9, rotY: -0.4, sx: 2.8 });
@@ -1380,7 +1380,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       );
     }
 
-    // Overhead Festival Bunting across narrow Town Boulevards
+    // Overhead fair bunting across narrow Town Boulevards
     if (buntingSpans.length > 0) {
       const cableGeo = new THREE.BoxGeometry(1.0, 0.035, 0.035);
       const cableMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
@@ -1723,7 +1723,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       });
     }
 
-    // Architectural Sunset Festival Lantern Totems flanking each Canyon Arch entrance!
+    // Architectural Sunset lantern Totems flanking each Canyon Arch entrance!
     const brazierGroup = new THREE.Group();
     const brazierIronMat = new THREE.MeshStandardMaterial({ color: 0x182232, metalness: 0.68, roughness: 0.36 });
     const brazierFlameMat = new THREE.MeshStandardMaterial({
@@ -1818,7 +1818,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         tier.receiveShadow = true;
         stand.add(tier);
 
-        // Populate grandstand tier with cheering festival spectators (authentic human seated scale!)
+        // Populate grandstand tier with cheering spectators (authentic human seated scale!)
         for (let zSeat = -9.4; zSeat <= 9.4; zSeat += 1.05) {
           if (rng() < 0.18) continue;
           const wx = gx + localX * cosS + zSeat * sinS;
