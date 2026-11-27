@@ -1665,7 +1665,9 @@ kbd {
   }
 }
 
-@media (max-width: 1180px) {
+/* Below ~1500px a long sector toast is wider than the gap between the top-left timing plate
+   and the standings board, so the center messages drop below them. */
+@media (max-width: 1500px) {
   .hud-center-alerts {
     top: 80px;
   }
