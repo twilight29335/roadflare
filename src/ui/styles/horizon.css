@@ -111,13 +111,13 @@ canvas {
 
 @keyframes pulseRank {
   0% {
-    transform: skewX(-10deg) scale(1);
+    transform: scale(1);
   }
   40% {
-    transform: skewX(-10deg) scale(1.12);
+    transform: scale(1.12);
   }
   100% {
-    transform: skewX(-10deg) scale(1);
+    transform: scale(1);
   }
 }
 
@@ -4155,4 +4155,103 @@ body.hud-minimal #hud-shift-leds {
 
 .race-btn:disabled {
   transform: none;
+}
+
+/* ==========================================================================
+   Race HUD: fewer labels, upright plates, numbers that keep their width
+   ========================================================================== */
+/* Speed dial: the arc already shows RPM, so drop the needle, tick numerals and caption */
+#hud-tach-needle,
+#hud-tach-ticks,
+.tach-rpm-sub {
+  display: none;
+}
+
+.tach-speed {
+  min-width: 3ch;
+  text-align: center;
+  font-size: 54px;
+}
+
+.tach-unit {
+  letter-spacing: 0.1em;
+}
+
+/* Gear: neutral, and red only at the redline */
+.tach-gear {
+  transform: none;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Position and timing plates: upright, like the menus */
+.hud-pos-plate,
+.hud-pos-plate > *,
+.hud-timing-plate,
+.hud-timing-plate > * {
+  transform: none;
+}
+
+.hud-pos-plate,
+.hud-timing-plate {
+  border-radius: 2px;
+}
+
+/* Timers keep a fixed width so the layout doesn't twitch as digits change */
+#hud-timer-val,
+#hud-cur-lap-val,
+#hud-best-val {
+  min-width: 7.6ch;
+}
+
+/* Standings and minimap: drop header labels the content already makes obvious */
+#hud-standings-board .hud-standings-header,
+.minimap-header {
+  display: none;
+}
+
+#hud-standings-board {
+  background: rgba(8, 12, 22, 0.62);
+}
+
+/* Shortcut chips under the minimap: quieter, still clickable */
+.hud-key-hints {
+  opacity: 0.72;
+}
+
+.hud-pause-chip {
+  background: rgba(8, 12, 22, 0.5);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Main menu on short (landscape phone) screens: primary on top, links three across */
+@media (max-height: 460px) {
+  #screen-main-menu .menu-left-rail {
+    gap: 12px;
+    padding: 14px 22px;
+  }
+  #screen-main-menu .menu-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #screen-main-menu .menu-primary {
+    padding: 9px 16px;
+  }
+  #screen-main-menu #menu-quick-race-label {
+    font-size: 18px;
+  }
+  .menu-links {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: 0 18px;
+  }
+  .menu-link {
+    font-size: 18px;
+    padding: 4px 0 4px 12px;
+  }
+  .menu-driver {
+    gap: 3px;
+  }
 }
