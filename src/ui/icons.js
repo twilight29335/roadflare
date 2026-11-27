@@ -1,6 +1,6 @@
 /**
  * Unified Sunlit Graphic Motorsport inline vector icon set (24x24, 2px sharp stroke).
- * Uses `currentColor` so badges, buttons, and HUD alerts share crisp consistent geometry
+ * Uses `currentColor` so badges, buttons, and HUD alerts share consistent geometry
  * across desktop, laptop, and mobile without OS emoji font variance.
  */
 const svg = (paths, extraClass = '') =>

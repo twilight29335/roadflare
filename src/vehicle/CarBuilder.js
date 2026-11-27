@@ -60,7 +60,7 @@ function getExhaustPlumeTexture() {
 
 function createCrossedPlumeGeometry(width, length) {
   // PlaneGeometry UVs have v=1 at +Y and v=0 at -Y; flipY=true puts canvas y=0 (nozzle) at +Y.
-  // Translate -length/2 so +Y nozzle sits at y=0 and tip at y=-length, then rotateX(-PI/2) -> nozzle at z=0, tip at +Z!
+  // Translate -length/2 so +Y nozzle sits at y=0 and tip at y=-length, then rotateX(-PI/2) -> nozzle at z=0, tip at +Z
   const pA = new THREE.PlaneGeometry(width, length);
   pA.translate(0, -length * 0.5, 0);
   pA.rotateX(-Math.PI * 0.5);
@@ -97,7 +97,7 @@ const _atlasSourceCache = new Map();
  * - `paintMask` (Float32Array 0..1) for painted body panels
  * - `lum` (Float32Array 0..1) neutral shading/AO luminance for painted panels
  * - `emissiveTex` (optional CanvasTexture) isolating ruby-red taillights & white LED headlights
- *   so textured-atlas supercars (`Apex V12`) have real glowing headlights & dynamic brake lights!
+ * so textured-atlas supercars (`Apex V12`) have real glowing headlights & dynamic brake lights
  */
 function getOrBuildAtlasSource(origMap, mode = 'orange-hue') {
   if (!origMap?.image || typeof document === 'undefined') return null;
@@ -174,7 +174,7 @@ function getOrBuildAtlasSource(origMap, mode = 'orange-hue') {
         }
       }
     } else {
-      // SUV 8x8 palette atlas: Row 0 (`py < h / 8`) & low-saturation cells are grayscale grilles/bumpers/chrome!
+      // SUV 8x8 palette atlas: Row 0 (`py < h / 8`) & low-saturation cells are grayscale grilles/bumpers/chrome
       const inGrayRow = py < h * 0.13;
       const isTaillightRed = sat > 0.50 && (hue < 14 || hue > 342);
       if (!inGrayRow && !isTaillightRed && sat > 0.14 && maxC > 0.22) {
@@ -218,14 +218,14 @@ function getOrBuildAtlasSource(origMap, mode = 'orange-hue') {
 
 /**
  * Bakes `(origMap, mode, paintHex)` into a 100% opaque (`alpha = 255`) CanvasTexture.
- * Keeping `alpha === 255` avoids HTML5 Canvas premultiplied-alpha RGB zeroing completely!
+ * Keeping `alpha === 255` avoids HTML5 Canvas premultiplied-alpha RGB zeroing completely
  */
 function getBakedPaintTexture(atlasSrc, paintHex) {
   if (!atlasSrc) return null;
   if (atlasSrc.bakedByHex.has(paintHex)) return atlasSrc.bakedByHex.get(paintHex);
 
   _paintCol.setHex(paintHex);
-  // Convert linear Three.js Color to sRGB 0..255 so texture colorSpace=SRGBColorSpace matches solid paint!
+  // Convert linear Three.js Color to sRGB 0..255 so texture colorSpace=SRGBColorSpace matches solid paint
   const pr = Math.round(Math.pow(_paintCol.r, 1 / 2.2) * 255);
   const pg = Math.round(Math.pow(_paintCol.g, 1 / 2.2) * 255);
   const pb = Math.round(Math.pow(_paintCol.b, 1 / 2.2) * 255);
@@ -270,7 +270,7 @@ function getBakedPaintTexture(atlasSrc, paintHex) {
 /**
  * Computes smooth creased normals (`creaseDeg = 34°`) so split-vertex low/mid-poly car bodies
  * (`Veloce Strada`, `Spectre Vanta`, `Titan V8`, `Atlas 4x4`) get sleek curved hoods & roofs
- * while preserving crisp feature lines!
+ * while preserving feature lines
  */
 function computeCreasedNormals(geo, creaseDeg = 34) {
   const pos = geo.getAttribute('position');
@@ -470,7 +470,7 @@ function mergeStaticMeshesByMaterial(normHolder) {
 /**
  * Builds a normalized vehicle hierarchy (`CarPhysicsRoot -> CarVisualRoot -> GLTF/GLB`)
  * with:
- * - Rich saturated automotive clearcoat paint across ALL 8 vehicles (zero premultiplied-alpha corruption!)
+ * - Rich saturated automotive clearcoat paint across ALL 8 vehicles (zero premultiplied-alpha corruption)
  * - Double-sided smoked reflective glass + glowing headlights & ruby dynamic brake lights
  * - Smooth creased body normals + twin dual-core nitro plasma flames + gear-shift backfire pop cones
  * - Rigged front-steering & spinning wheels + proportionally fitted contact shadow
@@ -513,7 +513,7 @@ export function buildCarEntity({
   contactShadowMesh.renderOrder = 1;
   carPhysicsRoot.add(contactShadowMesh);
 
-  // Soft Radial Asphalt Ground Light Pools (zero hard star edges!)
+  // Soft Radial Asphalt Ground Light Pools (zero hard star edges)
   const glowTex = getSoftRadialGlowTexture() || blobTex;
   const brakeGroundMat = new THREE.MeshBasicMaterial({
     map: glowTex,
@@ -707,7 +707,7 @@ export function buildCarEntity({
 
     const materialCache = new Map();
     // Shared vertex-colored materials for untextured trim & wheels so 15+ sub-materials per car
-    // collapse into minimal draw calls across the 6-car grid!
+    // collapse into minimal draw calls across the 6-car grid
     const sharedSatinTrimMat = new THREE.MeshStandardMaterial({
       name: 'CarMergedSatinTrim',
       vertexColors: true,
@@ -770,7 +770,7 @@ export function buildCarEntity({
       const meshName = (child.name || '').toLowerCase();
       const matName = (child.material?.name || '').toLowerCase();
 
-      // Hide remaining cartoon bull skull & horns (`mesh2069554521*`) and strip rear pipe shards on Dune Raid buggy!
+      // Hide remaining cartoon bull skull & horns (`mesh2069554521*`) and strip rear pipe shards on Dune Raid buggy
       if (modelKey === 'vehicle-buggy') {
         if (meshName.startsWith('mesh2069554521')) {
           child.visible = false;
@@ -952,7 +952,7 @@ export function buildCarEntity({
           }
           assignedMat = glossy;
         } else {
-          // Authentic automotive basecoat + clearcoat: low metalness preserves deep, rich red saturation!
+          // automotive basecoat + clearcoat: low metalness preserves deep, rich red saturation
           const glossy = new THREE.MeshPhysicalMaterial({
             name: origMat?.name || 'CarPaint',
             color: paintHex,
@@ -1019,7 +1019,7 @@ export function buildCarEntity({
           roughness: 0.24
         });
       } else if (!isBrakeLight && !isHeadLight && !origMat?.map) {
-        // Untextured wheel/rim/caliper/chassis/grille sub-mesh -> bake into shared vertex-color material!
+        // Untextured wheel/rim/caliper/chassis/grille sub-mesh -> bake into shared vertex-color material
         const isMetallicPart =
           matName.includes('rim') ||
           matName.includes('metal') ||
@@ -1056,7 +1056,7 @@ export function buildCarEntity({
       } else {
         const cloned = origMat ? origMat.clone() : new THREE.MeshStandardMaterial({ color: 0x334155 });
         if (isBrakeLight) {
-          // Deep ruby red lens (zero green/blue shift so ACES Filmic never turns taillights peach/yellow!)
+          // Deep ruby red lens (zero green/blue shift so ACES Filmic never turns taillights peach/yellow)
           cloned.color.setHex(0x5c020a);
           cloned.emissive = new THREE.Color(0xd90416);
           cloned.emissiveIntensity = 0.85;

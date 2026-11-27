@@ -82,7 +82,7 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
   hemiLight.name = 'DaytimeHemisphereLight';
   scene.add(hemiLight);
 
-  // Single Directional Sun with crisp shadow frustum tracking the player
+  // Single Directional Sun with shadow frustum tracking the player
   const sunLight = new THREE.DirectionalLight(0xfff3d6, 2.2);
   sunLight.name = 'DaytimeSunLight';
   sunLight.castShadow = true;

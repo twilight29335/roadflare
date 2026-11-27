@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * Single Unified Low-End-Compatible Graphics Profile (`AGENT_RULES.md` §9, `PROJECT_BRIEF.md` §9).
  * No multi-tier (LOW / MEDIUM / HIGH / AUTO) preset menu is used; all engineering budget is
- * invested in one vibrant daytime visual profile optimized for integrated GPUs and standard PCs.
+ * invested in one daytime visual profile optimized for integrated GPUs and standard PCs.
  */
 export const UNIFIED_GRAPHICS_PROFILE = Object.freeze({
   profileName: 'KESTREL_Unified_Daytime_LowEndCompatible_v1',

@@ -88,7 +88,7 @@ function getSoftSmokeTexture() {
  * - High-speed / Slipstream rear wingtip aero vapor streaks
  * - Expanding Nitro / Perfect-Launch sonic shockwave ring
  * - Podium finish celebration confetti burst
- * - Camera-wrapped 3D ambient biome air motes (sunlit pollen / desert dust / coastal mist — 1 draw call!)
+ * - Camera-wrapped 3D ambient biome air motes (sunlit pollen / desert dust / coastal mist — 1 draw call)
  * - Asphalt drift skid marks (pooled ring-buffer quads)
  */
 export function createVfxManager({ scene, assetManager }) {
@@ -225,7 +225,7 @@ export function createVfxManager({ scene, assetManager }) {
   let shockAge = 99;
   const shockLife = 0.32;
 
-  // 5. CAMERA-WRAPPED AMBIENT BIOME AIR MOTES (1 GPU Points draw call, zero CPU per-particle updates!)
+  // 5. CAMERA-WRAPPED AMBIENT BIOME AIR MOTES (1 GPU Points draw call, zero CPU per-particle updates)
   const MOTE_COUNT = 120;
   const motePositions = new Float32Array(MOTE_COUNT * 3);
   for (let i = 0; i < MOTE_COUNT; i++) {

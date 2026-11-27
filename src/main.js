@@ -445,7 +445,7 @@ function launchRace(trackId, { mode = 'race' } = {}) {
   envController.applyTheme(trackDef.theme);
 
   const savedRec = saveSystem.data.tracks?.[trackDef.id];
-  // In Kestrel Cup Rounds 2 & 3, derive starting grid from Cup standings (reverse championship order -> thrilling overtakes!)
+  // In Kestrel Cup Rounds 2 & 3, derive starting grid from Cup standings (reverse championship order -> overtakes)
   let cupGridSlots = null;
   if (cupSession && cupSession.roundIndex > 0) {
     const ids = ['player', 'rival-1', 'rival-2', 'rival-3', 'rival-4', 'rival-5'];
@@ -653,7 +653,7 @@ function onResize() {
 }
 window.addEventListener('resize', onResize);
 
-// 8. Dev-Only `?debug` Telemetry & Checkpoint Teleport Overlay (`import.meta.env.DEV` stripped in production!)
+// 8. Dev-Only `?debug` Telemetry & Checkpoint Teleport Overlay (`import.meta.env.DEV` stripped in production)
 let debugEl = null;
 let debugFpsAccum = 0;
 let debugFpsFrames = 0;

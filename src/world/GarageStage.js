@@ -128,7 +128,7 @@ function createTelemetryBoardTexture(sideLabel) {
 
 /**
  * Architectural Showroom Pavilion for Main Menu & Garage:
- * - High-gloss wet-epoxy dark architectural floor blended seamlessly into studio fog
+ * - High-gloss wet-epoxy dark architectural floor blended into studio fog
  * - Carbon-weave precision degree compass turntable collar with dual amber/cyan LED underglow
  * - Sweeping steel portal ribs, overhead studio light arches & subtle volumetric spotlight cones
  * - Backlit slatted pavilion feature wall + pit telemetry monitors, tire stacks & tool cabinets
@@ -389,7 +389,7 @@ export function createGarageStage({ assetManager } = {}) {
   turntableMount.name = 'GarageTurntableMount';
 
   // Consolidate static showroom architecture (12 portal ribs, rings, cabinets & tire stacks) by material
-  // while preserving dynamic animated `plinth`, `innerRing`, and `turntableMount`!
+  // while preserving dynamic animated `plinth`, `innerRing`, and `turntableMount`.
   {
     group.updateMatrixWorld(true);
     const keepSeparate = new Set([floor, plinth, innerRing, outerRing, mainSpotCone]);
@@ -454,7 +454,7 @@ export function createGarageStage({ assetManager } = {}) {
   group.add(turntableMount);
 
   // Keep the tire pad stationary so wheels never slide over a spinning floor;
-  // gently animate the outer neon compass ring & glowing accents instead!
+  // gently animate the outer neon compass ring & glowing accents instead
   let stageClock = 0;
   function update(dt) {
     stageClock += dt;

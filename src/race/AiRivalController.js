@@ -90,7 +90,7 @@ export function createAiRivalController({
       aiState.stuckTimer = Math.max(0, aiState.stuckTimer - dt * 2);
     }
 
-    // 2. Multi-lane clearance evaluation so AI threads open gaps cleanly (zero start-grid pileups!)
+    // 2. Multi-lane clearance evaluation so AI threads open gaps cleanly (zero start-grid pileups)
     let avoidShift = null;
     let urgentAvoid = false;
     const myPos = carWrapper.carPhysicsRoot.position;
@@ -132,7 +132,7 @@ export function createAiRivalController({
       if (aiState.laneHoldTimer > 0 && aiState.committedAvoidLane !== null) {
         avoidShift = THREE.MathUtils.clamp(aiState.committedAvoidLane, -maxSafeLat, maxSafeLat);
       } else {
-        // Score 5 candidate track lanes across the asphalt width and pick the clearest corridor!
+        // Score 5 candidate track lanes across the asphalt width and pick the clearest corridor
         const rawCandidates = [0.0, -3.4, 3.4, -5.6, 5.6];
         let bestCand = 0.0;
         let bestScore = -1e9;
@@ -236,7 +236,7 @@ export function createAiRivalController({
         rubberBand = 1.0 - diff.rubberBandDown * aheadFrac;
       }
 
-      // Match AI pace bracket smoothly to player's vehicle class (so Trucks/SUVs/Buggies & Hypercars all race fairly!)
+      // Match AI pace bracket smoothly to player's vehicle class (so Trucks/SUVs/Buggies & Hypercars all race fairly)
       const pBase = playerRacer.controller?.getBaseMaxSpeedMps?.() || 65.0;
       const myBase = vehicleController.getBaseMaxSpeedMps?.() || 65.0;
       classMatch = THREE.MathUtils.clamp(THREE.MathUtils.lerp(1.0, pBase / Math.max(40, myBase), 0.55), 0.86, 1.05);
@@ -262,7 +262,7 @@ export function createAiRivalController({
     } else {
       input.throttle = closestOverlapDist < 10.5 ? THREE.MathUtils.clamp((targetSpeed - vst.speedMps) * 0.35 + 0.32, 0.15, 1.0) : 1.0;
       input.brake = 0;
-      // Use nitro competitively on straightaways with hysteresis latch (eliminates rapid ON/OFF flickering!)
+      // Use nitro competitively on straightaways with hysteresis latch (eliminates rapid ON/OFF flickering)
       const isStraight = Math.abs(curSample.curvature) < 0.0045 && Math.abs(yawErr) < 0.14;
       const competitiveBoost =
         rubberBand > 1.0 || aiState.behaviorState === 'OVERTAKING' || Math.abs(gapMeters) < 52;

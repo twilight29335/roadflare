@@ -8,7 +8,7 @@ const _tintCol = new THREE.Color();
 
 /**
  * Merges static child Mesh nodes inside `container` that share the exact same Material reference
- * into one single Mesh per Material, cutting multi-part landmark draw calls by 80–90%!
+ * into one single Mesh per Material, cutting multi-part landmark draw calls by 80–90%
  */
 function mergeStaticGroupMeshes(container) {
   container.updateMatrixWorld(true);
@@ -92,9 +92,9 @@ function seededRng(seed) {
 
 /**
  * Extracts all Mesh parts from a GLTF/GLB scene, shifts base so `minY === 0`,
- * and automatically bakes untextured palette materials (`!mat.map`) into vertex colors!
+ * and automatically bakes untextured palette materials (`!mat.map`) into vertex colors
  * This collapses 9-material architectural buildings into 2 InstancedMeshes (1 Matte + 1 Reflective Glass)
- * and multi-material trees/ships/cars into 1–2 InstancedMeshes, keeping total draw calls ~120!
+ * and multi-material trees/ships/cars into 1–2 InstancedMeshes, keeping total draw calls ~120
  */
 function extractInstancedParts(
   gltf,
@@ -152,7 +152,7 @@ function extractInstancedParts(
     const hasMap = Boolean(srcMat?.map);
 
     if (!hasMap) {
-      // Bake material baseColor into vertex colors and classify into Matte vs Glossy Glass!
+      // Bake material baseColor into vertex colors and classify into Matte vs Glossy Glass
       const posAttr = geo.getAttribute('position');
       const existingCol = geo.getAttribute('color');
       const vCount = posAttr.count;
@@ -324,7 +324,7 @@ function addInstancedBatch(
   const parts = extractInstancedParts(gltf, { stripBelowY, wallTintHex, wallTintStrength, unifyStreetlightMetal });
   const created = [];
   // Spatial Chunking for large batches:
-  // Enables Three.js frustum culling on behind-camera quarters while keeping draw calls tightly bounded!
+  // Enables Three.js frustum culling on behind-camera quarters while keeping draw calls tightly bounded
   let transformChunks = [transforms];
   if (transforms.length >= 160) {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -440,14 +440,14 @@ function addInstancedBatch(
 }
 
 /**
- * Populates each track with cohesive, district-authentic Quaternius & Kenney CC0 scenery:
- * - Greenvale Circuit: Lush oak/birch/pine woodlands, berry hedgerows, wildflowers, post-and-rail fences,
- *   farm cottages with tractors & hay bales, grandstands, and county fair Ferris wheel.
+ * Populates each track with cohesive, district-Quaternius & Kenney CC0 scenery:
+ * - Greenvale Circuit: oak/birch/pine woodlands, berry hedgerows, wildflowers, post-and-rail fences,
+ * farm cottages with tractors & hay bales, grandstands, and county fair Ferris wheel.
  * - Harbor Town Sprint: Multi-story coastal European shops, apartments & colonnaded townhouses facing
- *   level granite/cobblestone plazas, palm-lined marina seawall, sailboats & tall ship, headland lighthouse,
- *   and grand Civic Hall & fountain square at the Finish Gate.
+ * level granite/cobblestone plazas, palm-lined marina seawall, sailboats & tall ship, headland lighthouse,
+ * and grand Civic Hall & fountain square at the Finish Gate.
  * - Redrock Canyon GP: Terracotta & ochre sandstone spires, natural rock-formation arches, multi-species
- *   saguaro/prickly-pear cacti & agave scrub, and desert motorsport pit canopies.
+ * saguaro/prickly-pear cacti & agave scrub, and desert motorsport pit canopies.
  */
 export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, assetManager }) {
   const group = new THREE.Group();
@@ -688,14 +688,14 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       const onWaterfrontEast =
         trackDef.hasHarborWater && s.position.x > 165 && s.position.z < -1035 && s.position.z > -1370;
 
-      // Cohesive Multi-Story Coastal European Architecture facing the street (`+Z` front facade!)
+      // Cohesive Multi-Story Coastal European Architecture facing the street (`+Z` front facade)
       if (i % 7 === 0) {
         for (const side of [-1, 1]) {
           if (onWaterfrontEast && side === 1) continue;
 
           const bSpec = townBuildingSpecs[Math.floor(rng() * townBuildingSpecs.length)];
           const sc = bSpec.scale * (0.94 + rng() * 0.14);
-          // Front wall sits flush at outer edge of the 4.2m granite sidewalk (`halfW + 4.35 + halfD`)!
+          // Front wall sits flush at outer edge of the 4.2m granite sidewalk (`halfW + 4.35 + halfD`)
           const lat = s.widthMeters * 0.5 + 4.45 + bSpec.halfD * (sc / bSpec.scale);
           const x = s.position.x + s.flatRight.x * side * lat;
           const z = s.position.z + s.flatRight.z * side * lat;
@@ -744,7 +744,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         }
       }
 
-      // Coastal Quaternius Palm Trees along Waterfront Promenade + Lush Oak Street Planters in Town
+      // Coastal Quaternius Palm Trees along Waterfront Promenade + Oak Street Planters in Town
       if (onWaterfrontEast && i % 10 === 5) {
         const lat = s.widthMeters * 0.5 + 2.85;
         const px = s.position.x + s.flatRight.x * lat;
@@ -843,7 +843,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         }
       }
 
-      // Lush backdrop oaks & pines rising behind town rooflines
+      // backdrop oaks & pines rising behind town rooflines
       if (i % 9 === 3) {
         const side = onWaterfrontEast ? -1 : rng() > 0.5 ? 1 : -1;
         const lat = s.widthMeters * 0.5 + 19.5 + rng() * 16;
@@ -860,7 +860,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         }
       }
     } else if (s.zone === 'desert') {
-      // Redrock Canyon GP: Sedona boulders, sandstone spires, and real 3D Quaternius saguaro/prickly-pear cacti & agave!
+      // Redrock Canyon GP: Sedona boulders, sandstone spires, and real 3D Quaternius saguaro/prickly-pear cacti & agave
       if (i % 3 === 0) {
         for (const side of [-1, 1]) {
           const lat = s.widthMeters * 0.5 + 8.5 + rng() * 52;
@@ -915,7 +915,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         }
       }
 
-      // Dry desert bunchgrass tufts along canyon shoulders (wind-animated!)
+      // Dry desert bunchgrass tufts along canyon shoulders (wind-animated)
       if (i % 3 === 2) {
         for (const side of [-1, 1]) {
           const lat = s.widthMeters * 0.5 + s.shoulderWidthMeters + 2.4 + rng() * 7.5;
@@ -972,7 +972,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         }
       }
 
-      // Wind-Swaying 3D Countryside Verge Grass Tufts (`q-grass-1`, `q-grass-2`) — eliminates bare shoulder triangles!
+      // Wind-Swaying 3D Countryside Verge Grass Tufts (`q-grass-1`, `q-grass-2`) — eliminates bare shoulder triangles
       if (i % 5 === 0) {
         for (const side of [-1, 1]) {
           const lat = s.widthMeters * 0.5 + s.shoulderWidthMeters + 1.95 + rng() * 8.0;
@@ -1004,7 +1004,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         }
       }
 
-      // Lush 3D Quaternius Hedgerow Bushes, Berry Shrubs & Wildflowers
+      // 3D Quaternius Hedgerow Bushes, Berry Shrubs & Wildflowers
       if (i % 6 === 2) {
         for (const side of [-1, 1]) {
           const lat = s.widthMeters * 0.5 + s.shoulderWidthMeters + 3.8 + rng() * 10.5;
@@ -1033,7 +1033,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         }
       }
 
-      // Countryside Wooden Post-and-Rail Fences ONLY on open sides WITHOUT steel guardrails!
+      // Countryside Wooden Post-and-Rail Fences ONLY on open sides WITHOUT steel guardrails
       if (i % 3 === 0) {
         for (const side of [-1, 1]) {
           const hasSteel = side < 0 ? hasGuardrailLeft?.[i] : hasGuardrailRight?.[i];
@@ -1099,7 +1099,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
               });
             }
           }
-          // Golden wind-swaying wheat field patch beside each farmstead!
+          // Golden wind-swaying wheat field patch beside each farmstead
           for (let wr = 0; wr < 4; wr++) {
             for (let wc = 0; wc < 4; wc++) {
               const wx = x + (side > 0 ? 11.5 : -11.5) + (wc - 1.5) * 2.1 + (rng() - 0.5) * 0.6;
@@ -1126,7 +1126,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   // 3. SIGNATURE BIOME LANDMARKS
   // =========================================================================
 
-  // 3A. GREENVALE CIRCUIT: Fair Ferris Wheel + Paddock Village + Red Timber Barns, Grain Silos & Animated Windmills!
+  // 3A. GREENVALE CIRCUIT: Fair Ferris Wheel + Paddock Village + Red Timber Barns, Grain Silos & Animated Windmills
   let ferrisLightWheel = null;
   if (theme === 'countryside') {
     const ferrisGltf = assetManager?.getModel('ferris-wheel');
@@ -1143,7 +1143,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           { castShadow: true, receiveShadow: true, name: 'Inst_FairFerrisWheel' }
         );
 
-        // Rotating illuminated fair LED Rim & Gondola Lights around the Ferris wheel hub!
+        // Rotating illuminated fair LED Rim & Gondola Lights around the Ferris wheel hub
         ferrisLightWheel = new THREE.Group();
         ferrisLightWheel.position.set(fx, fy + 16.2, fz);
         ferrisLightWheel.rotation.y = 0.65;
@@ -1181,7 +1181,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       }
     }
 
-    // Authentic Stylized Quaternius Barns & Grain Silos on Countryside Ridges
+    // Stylized Quaternius Barns & Grain Silos on Countryside Ridges
     for (const dFrac of [0.17, 0.64]) {
       const bs = sampledTrack.getSampleAtDistance(sampledTrack.totalLengthMeters * dFrac);
       const side = dFrac < 0.4 ? -1 : 1;
@@ -1257,7 +1257,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     }
   }
 
-  // 3B. HARBOR TOWN SPRINT: Grand Civic Hall (front entrance facing player!) & Fountain Plaza + Marina Fleet + Lighthouse
+  // 3B. HARBOR TOWN SPRINT: Grand Civic Hall (front entrance facing player) & Fountain Plaza + Marina Fleet + Lighthouse
   const townNearDetailGroup = new THREE.Group();
   townNearDetailGroup.name = 'HarborTownNearDetails';
   const townMidDetailGroup = new THREE.Group();
@@ -1288,7 +1288,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         { castShadow: false, receiveShadow: true, name: 'Inst_fountain', stripBelowY: 0.055 }
       );
 
-      // Shimmering turquoise basin disk + animated rising water spray plumes inside the Finish Plaza Fountain!
+      // Shimmering turquoise basin disk + animated rising water spray plumes inside the Finish Plaza Fountain
       const basinWater = new THREE.Mesh(
         new THREE.CircleGeometry(3.45, 24),
         new THREE.MeshStandardMaterial({
@@ -1351,7 +1351,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       }
     }
 
-    // Grand Civic Hall Landmark (`library-large`) with its front entrance facing approaching racers (`rotY: yawFin`)!
+    // Grand Civic Hall Landmark (`library-large`) with its front entrance facing approaching racers (`rotY: yawFin`)
     const libGltf = assetManager?.getModel('library-large');
     if (libGltf) {
       const endS = sampledTrack.samples[sampledTrack.samples.length - 1];
@@ -1465,7 +1465,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
 
     mergeStaticGroupMeshes(marinaGroup);
 
-    // Multi-Material Quaternius Tall Ship (`q-tallship`), Coastal Cruiser (`q-cruiseship`), and Marina Sailboats (`q-sailboat`)!
+    // Multi-Material Quaternius Tall Ship (`q-tallship`), Coastal Cruiser (`q-cruiseship`), and Marina Sailboats (`q-sailboat`)
     const tallShipGltf = assetManager?.getModel('q-tallship');
     if (tallShipGltf) {
       const tallShipTransforms = [{ x: 322, y: -1.22, z: -1195, rotY: -0.45, sx: 3.5 }];
@@ -1723,7 +1723,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       });
     }
 
-    // Architectural Sunset lantern Totems flanking each Canyon Arch entrance!
+    // Architectural Sunset lantern Totems flanking each Canyon Arch entrance
     const brazierGroup = new THREE.Group();
     const brazierIronMat = new THREE.MeshStandardMaterial({ color: 0x182232, metalness: 0.68, roughness: 0.36 });
     const brazierFlameMat = new THREE.MeshStandardMaterial({
@@ -1760,7 +1760,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   }
 
   // =========================================================================
-  // 4. MULTI-TIERED MOTORSPORT GRANDSTANDS (Grounded on Flattened Terraces!)
+  // 4. MULTI-TIERED MOTORSPORT GRANDSTANDS (Grounded on Flattened Terraces)
   // =========================================================================
   {
     const standMat = new THREE.MeshStandardMaterial({ color: 0x243044, roughness: 0.62, metalness: 0.22 });
@@ -1818,7 +1818,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         tier.receiveShadow = true;
         stand.add(tier);
 
-        // Populate grandstand tier with cheering spectators (authentic human seated scale!)
+        // Populate grandstand tier with cheering spectators (human seated scale)
         for (let zSeat = -9.4; zSeat <= 9.4; zSeat += 1.05) {
           if (rng() < 0.18) continue;
           const wx = gx + localX * cosS + zSeat * sinS;
@@ -1853,7 +1853,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     mergeStaticGroupMeshes(allGrandstandsGroup);
     (theme === 'town' ? townNearDetailGroup : group).add(allGrandstandsGroup);
 
-    // 1-Draw-Call Vertex-Animated Cheering Grandstand Crowd!
+    // 1-Draw-Call Vertex-Animated Cheering Grandstand Crowd
     if (spectatorTransforms.length > 0) {
       const fanGeo = new THREE.CapsuleGeometry(0.135, 0.26, 4, 6);
       const fanMat = new THREE.MeshStandardMaterial({
@@ -2068,7 +2068,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   }
 
   // =========================================================================
-  // 8. FLUSH ALL INSTANCED GLB/GLTF BATCHES (Vertex-Color Merged!)
+  // 8. FLUSH ALL INSTANCED GLB/GLTF BATCHES (Vertex-Color Merged)
   // =========================================================================
   const modelKeyRemap = {
     'q-rock-1-ochre': 'q-rock-1',
@@ -2085,7 +2085,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     'q-bush-berries': 0.028
   };
 
-  // Warm Mediterranean & European coastal stucco tints applied ONLY to `Main` building wall material!
+  // Warm Mediterranean & European coastal stucco tints applied ONLY to `Main` building wall material
   const buildingWallTints = {
     'q-bldg-balcony2': 0xd8bc9b,
     'q-bldg-columns2': 0xc6d0dc,
@@ -2109,7 +2109,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     if (!gltf) continue;
 
     // Disable shadow-map pass on large multi-hundred-meter foliage/building batches to keep WebGL triangle counts lean
-    // while preserving crisp ground shadows on hero landmarks, cars, gantries, and grandstands.
+    // while preserving ground shadows on hero landmarks, cars, gantries, and grandstands.
     const cast =
       !modelKey.startsWith('q-rock-') &&
       !modelKey.startsWith('car-') &&
@@ -2270,7 +2270,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
 
     if (theme === 'town' && camera) {
       // Distance LOD chunking (`AGENT_RULES.md` §9.2.3): cull street-level micro-props & secondary facades
-      // north on the ridge overlook, and cull distant northern rural forest behind downtown skyline at the Harbor!
+      // north on the ridge overlook, and cull distant northern rural forest behind downtown skyline at the Harbor
       townNearDetailGroup.visible = camera.position.z < -260;
       townMidDetailGroup.visible = camera.position.z < -160;
       townNorthRuralGroup.visible = camera.position.z > -760;

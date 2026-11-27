@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /**
  * Deterministic 2D value-noise FBM for sculpting rolling hills, farmland meadows,
  * coastal bays, and terraced sandstone canyon mesas strictly OUTSIDE the track corridor
- * so terrain NEVER clips through the road or shoulders!
+ * so terrain NEVER clips through the road or shoulders
  */
 function hash2(ix, iz) {
   let n = (ix * 374761393 + iz * 668265263) | 0;
@@ -48,7 +48,7 @@ function smoothstep(edge0, edge1, x) {
 
 /**
  * Builds a spline-carved heightfield terrain mesh with rich natural biome vertex coloring
- * and seamless PBR grass/sandstone/rock textures, plus exact O(1) bilinear `getHeightAt(x, z)`.
+ * and PBR grass/sandstone/rock textures, plus exact O(1) bilinear `getHeightAt(x, z)`.
  */
 export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
   const tCfg = trackDef.terrainConfig || {};
@@ -94,7 +94,7 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
       const n2 = fbm2D(x * noiseScale * 2.3 + 41.7, z * noiseScale * 2.3 - 19.2, 2);
       let hillHeight = (n1 - 0.40) * hillAmp * 2.0 + (n2 - 0.5) * hillAmp * 0.34;
 
-      // In desert canyon biome, sculpt smooth stratified sandstone mesas outside the corridor (gentle transitions so zero grid sawteeth!)
+      // In desert canyon biome, sculpt smooth stratified sandstone mesas outside the corridor (gentle transitions so zero grid sawteeth)
       if (isDesert && hillHeight > 5.0) {
         const terraceStep = 10.5;
         const stepped =
@@ -109,7 +109,7 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
       let isTownPad = 0;
 
       if (nearest) {
-        // Refine with exact continuous segment projection up to 64m so zero discrete step sawteeth occur!
+        // Refine with exact continuous segment projection up to 64m so zero discrete step sawteeth occur
         let dist = nearest.distance;
         let roadY = nearest.roadY;
         let halfW = nearest.halfWidth;
@@ -130,7 +130,7 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
         }
 
         const inTown = zone === 'town';
-        // Flatten wide paddock & grandstand terraces near start/finish so tents & grandstands NEVER sink into cliffs!
+        // Flatten wide paddock & grandstand terraces near start/finish so tents & grandstands NEVER sink into cliffs
         const nearPaddock = sampledTrack.isLoop
           ? sDist < 85 || sDist > totalLen - 85 || Math.abs(sDist - 55) < 50
           : sDist < 105 || sDist > totalLen - 110;
@@ -143,11 +143,11 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
         const blendSpan = inTown ? 42.0 : nearPaddock ? 38.0 : 34.0;
 
         // Keep carved corridor 0.34m BELOW roadSurfaceY so the 2-stage shoulder shelf (+0.04m..-0.02m)
-        // and outer tuck skirt (-0.68m) meet flat ground cleanly with ZERO sawtooth intersections!
+        // and outer tuck skirt (-0.68m) meet flat ground cleanly with ZERO sawtooth intersections
         const targetFlatY = inTown ? nearest.sample.position.y - 0.30 : roadY - 0.34;
 
         // Smoothly transition outer hill reference from local roadY to global avgTrackY BEFORE the 148m search cutoff
-        // so there is ZERO cliff/sawtooth jump at the query boundary!
+        // so there is ZERO cliff/sawtooth jump at the query boundary
         const farRefBlend = smoothstep(flatRadius + 16.0, 138.0, dist);
         const outerBaseY = THREE.MathUtils.lerp(roadY, avgTrackY, farRefBlend);
 
@@ -228,7 +228,7 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
   geo.computeVertexNormals();
 
-  // Pass 2: Natural, cohesive sunlit biome vertex colors (multiplies cleanly with Grass004 & sandstone_cracks!)
+  // Pass 2: Natural, cohesive sunlit biome vertex colors (multiplies cleanly with Grass004 & sandstone_cracks)
   const normAttr = geo.getAttribute('normal');
   const colGrassA = new THREE.Color(isDesert ? 0xd98752 : 0x629d44);
   const colGrassB = isDesert ? new THREE.Color(0xebb27e) : new THREE.Color(0x82bd58);
@@ -356,7 +356,7 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
             float macroMix = smoothstep(-0.35, 0.45, sin(vTerrainWorldPos.x * 0.031) * cos(vTerrainWorldPos.z * 0.029));
             vec4 sampledDiffuseColor = mix(texA, texB, 0.38 + macroMix * 0.24);
 
-            // World-space tri-planar cliff rock blend on steep canyon & hillside slopes (zero vertical UV stretch!)
+            // World-space tri-planar cliff rock blend on steep canyon & hillside slopes (zero vertical UV stretch)
             if (uHasRockMap > 0.5) {
               float slopeSteep = smoothstep(0.86, 0.58, abs(vTerrainObjNormal.y));
               if (slopeSteep > 0.01) {

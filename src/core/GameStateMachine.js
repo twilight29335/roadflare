@@ -1,7 +1,7 @@
 /**
  * Game State Machine controlling screen & simulation lifecycle.
  * States: BOOT -> LOADING -> MAIN_MENU <-> GARAGE / TRACK_SELECT / SETTINGS / CREDITS
- *         TRACK_SELECT -> RACE <-> PAUSED -> RESULTS -> TRACK_SELECT / MAIN_MENU / RACE
+ * TRACK_SELECT -> RACE <-> PAUSED -> RESULTS -> TRACK_SELECT / MAIN_MENU / RACE
  */
 export const GAME_STATES = Object.freeze({
   BOOT: 'BOOT',

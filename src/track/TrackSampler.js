@@ -61,7 +61,7 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     const bankRad = sampleCpAttribute(u, (c) => c.bank ?? 0, 0);
 
     // Apply banking rotation around -tangent (driver's +Z roll axis) so bank < 0 banks right-side-down
-    // into right turns and bank > 0 banks left-side-down into left turns, matching roadSurfaceY & car roll!
+    // into right turns and bank > 0 banks left-side-down into left turns, matching roadSurfaceY & car roll
     _quat.setFromAxisAngle(tangent, -bankRad);
     const right = flatRight.clone().applyQuaternion(_quat).normalize();
     const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
@@ -131,7 +131,7 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     }
   }
 
-  // Derive smooth, zero-off-camber motorsport banking from wide-window curvature outside town & start grid!
+  // Derive smooth, zero-off-camber motorsport banking from wide-window curvature outside town & start grid
   const camberCurv = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     let sum = 0;
@@ -192,7 +192,7 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     if (s.position.z > maxZ) maxZ = s.position.z;
   }
 
-  // Build 2D Spatial Hash Grid for ultra-fast nearest-sample lookup (O(1) per query!)
+  // Build 2D Spatial Hash Grid for fast nearest-sample lookup (O(1) per query)
   const cellSize = 18;
   const grid = new Map();
   function cellKey(cx, cz) {
@@ -261,7 +261,7 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
 
   /**
    * Projects a 2D/3D world position onto the track centerline.
-   * If `hintIndex` is provided, searches a local window first (handles overlapping/nearby track sections accurately!).
+   * If `hintIndex` is provided, searches a local window first (handles overlapping/nearby track sections accurately).
    */
   function projectWorldPosition(x, z, hintIndex = -1) {
     let bestIdx = -1;
@@ -468,7 +468,7 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
       });
     }
   } else {
-    // Point-to-point sprint: start at 56m (leaving ample paved staging run-up behind the 6-car grid!), finish at totalLength - 45m
+    // Point-to-point sprint: start at 56m (leaving ample paved staging run-up behind the 6-car grid), finish at totalLength - 45m
     const startDist = 56;
     const endDist = Math.max(startDist + 100, totalLengthMeters - 45);
     for (let i = 0; i < sectorCount; i++) {

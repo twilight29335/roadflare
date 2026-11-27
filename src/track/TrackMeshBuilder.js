@@ -377,7 +377,7 @@ function getCheckerTexture() {
 }
 
 /**
- * Builds the complete PBR road ribbon (`asphalt_track`), 2-stage shoulders (zero terrain sawteeth!),
+ * Builds the complete PBR road ribbon (`asphalt_track`), 2-stage shoulders (zero terrain sawteeth),
  * level European cobblestone town plazas, raised granite sidewalks, 3D beveled FIA apex curbs,
  * selective satin-steel W-beam guardrails on curves/embankments, and motorsport gantries.
  */
@@ -401,7 +401,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
   }
 
   // Precompute per-side steel W-beam guardrails:
-  // Placed on the OUTSIDE of bends (leaving inside FIA kerb apexes wide open!) & on high desert canyon ledges!
+  // Placed on the OUTSIDE of bends (leaving inside FIA kerb apexes wide open) & on high desert canyon ledges
   const hasGuardrailLeft = new Uint8Array(N);
   const hasGuardrailRight = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
@@ -474,7 +474,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
   const laneFracs = [-1.0, -0.48, 0.0, 0.48, 1.0];
   const laneCrownLift = [0.0, 0.014, 0.022, 0.014, 0.0];
 
-  // Precompute heavy braking zones before sharp corners so asphalt shows authentic rubber tire braking streaks!
+  // Precompute heavy braking zones before sharp corners so asphalt shows rubber tire braking streaks
   const brakeZoneStrength = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     const absC = Math.abs(samples[i].curvature);
@@ -525,7 +525,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     const ry = p.y + r.y * halfW + u.y * roadLift;
     const rz = p.z + r.z * halfW + u.z * roadLift;
 
-    // 2. Crisp Track-Limit White Edge Lines (non-blooming satin road paint)
+    // 2. Track-Limit White Edge Lines (non-blooming satin road paint)
     const eOff1 = halfW - 0.14;
     const eOff2 = halfW - 0.36;
     edgePos.push(
@@ -545,7 +545,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     edgeNorm.push(u.x, u.y, u.z, u.x, u.y, u.z, u.x, u.y, u.z, u.x, u.y, u.z);
 
     // 3. Two-Stage Countryside / Desert Shoulder (6 vertices per ring: outer tuck -> top shelf -> road edge)
-    // Guarantees the entire visible shoulder sits +32cm ABOVE the carved terrain corridor!
+    // Guarantees the entire visible shoulder sits +32cm ABOVE the carved terrain corridor
     const shShelf = halfW + shW;
     const shTuck = shShelf + 2.2;
     shoulderPos.push(
@@ -585,7 +585,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       1.0, dist / 5.0
     );
 
-    // 4. Town Raised Granite Sidewalks (100% horizontal `flatRight` so sidewalks NEVER tilt underground!)
+    // 4. Town Raised Granite Sidewalks (100% horizontal `flatRight` so sidewalks NEVER tilt underground)
     // 8 vertices per ring: left outer drop -> left outer top -> left inner top -> left road curb base -> right road curb base -> right inner top -> right outer top -> right outer drop
     const swOut = halfW + sidewalkWidth;
     sidewalkPos.push(
@@ -619,7 +619,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       1.55, dist / 3.2
     );
 
-    // 5. Town European Cobblestone Plaza Apron (level 22.5m stone plaza beneath buildings, benches & parked cars!)
+    // 5. Town European Cobblestone Plaza Apron (level 22.5m stone plaza beneath buildings, benches & parked cars)
     const apIn = swOut - 0.12;
     const apOut = halfW + apronWidth;
     const apH = 0.17;
@@ -777,7 +777,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     }
   }
 
-  // Asphalt Mesh (`asphalt_track` seamless fine-grain motorsport tarmac)
+  // Asphalt Mesh (`asphalt_track` fine-grain motorsport tarmac)
   const asphaltGeo = new THREE.BufferGeometry();
   asphaltGeo.setAttribute('position', new THREE.Float32BufferAttribute(asphaltPos, 3));
   asphaltGeo.setAttribute('normal', new THREE.Float32BufferAttribute(asphaltNorm, 3));
@@ -859,7 +859,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     group.add(swMesh);
   }
 
-  // Town European Cobblestone Plaza Apron (`brick_pavement_02` — crisp dark granite cobbles!)
+  // Town European Cobblestone Plaza Apron (`brick_pavement_02` — dark granite cobbles)
   if (apronIdx.length > 0) {
     const apGeo = new THREE.BufferGeometry();
     apGeo.setAttribute('position', new THREE.Float32BufferAttribute(apronPos, 3));
@@ -901,7 +901,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     group.add(curbMesh);
   }
 
-  // Satin Galvanized Steel Guardrails (non-blooming realistic steel + deep-grounded posts!)
+  // Satin Galvanized Steel Guardrails (non-blooming realistic steel + deep-grounded posts)
   if (railIdx.length > 0) {
     const railGeo = new THREE.BufferGeometry();
     railGeo.setAttribute('position', new THREE.Float32BufferAttribute(railPos, 3));
@@ -1044,7 +1044,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
   }
 
   // Highway / Street Centerline Dashes ONLY on open point-to-point public roads (`!isLoop`),
-  // keeping closed Grand Prix circuits (`Greenvale`, `Redrock`) authentic motorsport tarmac!
+  // keeping closed Grand Prix circuits (`Greenvale`, `Redrock`) motorsport tarmac
   if (!isLoop) {
     const dashStep = 5;
     const dashCount = Math.ceil(N / dashStep);
@@ -1098,7 +1098,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       _dummy.position.y = s.position.y + 1.45;
       setYawQuatFromTangent(_quat, s.flatTangent);
       _dummy.quaternion.copy(_quat);
-      // Flip vertically symmetric chevron 180 deg around Z for left turns (keeps +1 determinant so FrontSide never culls!)
+      // Flip vertically symmetric chevron 180 deg around Z for left turns (keeps +1 determinant so FrontSide never culls)
       if (s.curvature > 0) {
         _dummy.rotateZ(Math.PI);
       }
@@ -1179,7 +1179,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     group.add(bPostInst);
   }
 
-  // Painted 6-Car Starting Grid Boxes (matches RaceSessionController 10.5m × ±3.1m slots!)
+  // Painted 6-Car Starting Grid Boxes (matches RaceSessionController 10.5m × ±3.1m slots)
   {
     const startLineDist = isLoop ? 0 : sampledTrack.checkpoints[0].distanceMeters;
     const gridTex = getGridBoxTexture();
@@ -1222,7 +1222,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
   portalStructuresGroup.name = 'TrackPortalStructures';
   group.add(portalStructuresGroup);
 
-  // Harbor Town Gateway Arch (offset +16 samples into Town so it stands clear of Sector 2 arch!)
+  // Harbor Town Gateway Arch (offset +16 samples into Town so it stands clear of Sector 2 arch)
   for (let i = 1; i < N - 20; i++) {
     if (samples[i - 1].zone !== 'town' && samples[i].zone === 'town') {
       const s = samples[Math.min(N - 5, i + 16)];
@@ -1352,7 +1352,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       archHolder.add(crownBeam);
 
       if (cp.isStart) {
-        // 5 Live Synchronized Start Gantry Signal Pods facing the starting grid (+Z in local gantry space!)
+        // 5 Live Synchronized Start Gantry Signal Pods facing the starting grid (+Z in local gantry space)
         const podBox = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.62, 0.34), trussMat);
         podBox.position.set(0, gantryH - 1.56, 0.42);
         archHolder.add(podBox);

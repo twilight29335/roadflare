@@ -6,9 +6,9 @@ import { PAINT_BY_ID } from '../vehicle/CarCatalog.js';
  *
  * Design rules:
  * - Gameplay progress (driver rank, CP, medals, lap/race records, selections, unlocks)
- *   lives strictly in memory for the active play session and resets on every fresh launch.
+ * lives strictly in memory for the active play session and resets on every fresh launch.
  * - Only basic user configuration preferences (audio, graphics, camera, sensitivity, touch UI)
- *   are persisted locally under `KESTREL_SETTINGS_V1`.
+ * are persisted locally under `KESTREL_SETTINGS_V1`.
  */
 const SETTINGS_STORAGE_KEY = 'KESTREL_SETTINGS_V1';
 const LEGACY_SETTINGS_STORAGE_KEY = 'HORIZON_SETTINGS_V1';

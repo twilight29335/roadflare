@@ -10,7 +10,7 @@ export const CAMERA_MODES = Object.freeze(['chase-near', 'chase-far', 'hood']);
 /**
  * Dynamic Arcade Racing Camera Controller:
  * - 3 driving views (Chase Near, Chase Far, Hood) + Look-back (B / Q)
- * - Cinematic Pre-Race Grid Intro Sweep during the 3-2-1 Countdown -> locks smoothly behind car before GO!
+ * - Pre-Race Grid Intro Sweep during the 3-2-1 Countdown -> locks smoothly behind car before GO
  * - Speed & Nitro FOV expansion (60° -> 79°), drift lateral swing, road banking roll, upshift kick & impact shake
  * - Screen-space-offset Showroom turntable orbit
  */
@@ -101,7 +101,7 @@ export function createChaseCameraController({ camera }) {
     const speedNorm = THREE.MathUtils.clamp(st.speedMps / 65.0, 0, 1.2);
     const boostAdd = st.isBoosting ? 1.0 : 0.0;
 
-    // Cinematic Pre-Race Grid Sweep during 3..2..1 Countdown (sweeps from ¾ side grid angle into behind-car view)
+    // Pre-Race Grid Sweep during 3..2..1 Countdown (sweeps from ¾ side grid angle into behind-car view)
     if (raceState === 'COUNTDOWN' && countdownSeconds > 0.01 && !lookBack) {
       const u = THREE.MathUtils.clamp(countdownSeconds / 3.0, 0, 1); // 1.0 at start -> 0.0 at GO!
       const sweepEase = u * u * (3 - 2 * u);

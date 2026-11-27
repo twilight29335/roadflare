@@ -200,7 +200,7 @@ function createWheelSpinGroup({
  * Canonical Metric Contract (`AGENT_RULES.md` §5, `PROJECT_BRIEF.md` §7):
  * - 1 world unit = 1 meter, World Up = +Y, Vehicle Forward = -Z
  * - Exact outer dimensions: 4.50 m Length × 1.90 m Width × 1.38 m Height, minY = 0.00 m
- * - Batched by material inside `ChassisBody` & `WheelSpin` so each vehicle uses only 16 draw calls!
+ * - Batched by material inside `ChassisBody` & `WheelSpin` so each vehicle uses only 16 draw calls
  */
 export function createProceduralCar(options = {}) {
   const livery = options.livery || CAR_LIVERIES.player;

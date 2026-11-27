@@ -92,7 +92,7 @@ export function createHudController({
   let lastLapLabelLoop = null;
   let lastDriftLabelKey = '';
 
-  // Contextual coaching memory for the current play session (never nags once used!)
+  // Contextual coaching memory for the current play session (never nags once used)
   let hasUsedDriftInSession = false;
   let hasUsedNitroInSession = false;
   let nitroHintTimerSec = 0;
@@ -998,7 +998,7 @@ export function createHudController({
       }
     }
 
-    // Lightweight Contextual First-Time Coaching Prompts (dismissed immediately upon use!)
+    // Lightweight Contextual First-Time Coaching Prompts (dismissed immediately upon use)
     if (elCoachingPill) {
       let coachText = '';
       if (

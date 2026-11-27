@@ -360,7 +360,7 @@ export function createArcadeVehicleController({
       );
     }
 
-    // 3. Longitudinal forces (smooth overspeed coasting + gentle off-road rolling resistance!)
+    // 3. Longitudinal forces (smooth overspeed coasting + gentle off-road rolling resistance)
     const draftMult = state.slingshotTimer > 0 ? 1.11 : state.isDrafting ? 1.07 : 1.0;
     const offroadRet = state.isOffRoad ? (cfg.offroadRetention ?? 0.82) : 1.0;
     const targetTopSpeed = (state.isBoosting ? cfg.maxNitroSpeedMps : cfg.maxForwardSpeedMps) * speedScale * draftMult * offroadRet;
@@ -472,7 +472,7 @@ export function createArcadeVehicleController({
     _fwd.set(-sinY2, 0, -cosY2);
     _right.set(cosY2, 0, -sinY2);
 
-    // Carry world velocity into rotated car frame (creates natural drift slip!)
+    // Carry world velocity into rotated car frame (creates natural drift slip)
     const prevWorldVx = state.velocityX;
     const prevWorldVz = state.velocityZ;
     const carriedLat = prevWorldVx * _right.x + prevWorldVz * _right.z;
@@ -501,7 +501,7 @@ export function createArcadeVehicleController({
     }
     state.wasHandbraking = handbrake;
 
-    // Trigger Drift Exit Boost when releasing a charged drift (with a 0.36s grace window if throttle resumes right after apex!)
+    // Trigger Drift Exit Boost when releasing a charged drift (with a 0.36s grace window if throttle resumes right after apex)
     if (state.driftChargeTier > 0 && (releasedHandbrake || (wasDrifting && !state.isDrifting))) {
       state.pendingDriftBoostTier = state.driftChargeTier;
       state.pendingDriftBoostTimer = 0.36;
@@ -562,7 +562,7 @@ export function createArcadeVehicleController({
       state.zone = proj.zone;
 
       // Check if tires are riding over red-and-white apex racing curbs or off-road grass/sand shoulders
-      // Ensure legal FIA apex curbs (up to halfW + 1.05m) reward N2O trickle instead of triggering off-road drag!
+      // Ensure legal FIA apex curbs (up to halfW + 1.05m) reward N2O trickle instead of triggering off-road drag
       const halfW = proj.widthMeters * 0.5;
       const absLat = Math.abs(proj.lateralOffsetMeters);
       if (proj.zone !== 'town' && proj.sample.curbSide !== 0 && absLat > halfW - 1.35 && absLat < halfW + 1.05) {

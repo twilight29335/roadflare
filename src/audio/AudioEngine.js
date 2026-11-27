@@ -7,8 +7,8 @@ import * as THREE from 'three';
  * - Nitro ignition punch (`nitro-burst.ogg`) + Slipstream aero wind whoosh + Overtake chime
  * - Apex curb rumble loop (`curb-rumble.ogg`) + real tire squeal (`skid.ogg`)
  * - Sample-accurate `AudioContext.currentTime` lookahead soundtrack synthesizer:
- *     * Race Mode (126 BPM Electro-Drive: Kick, Snare, 16th Hats, 4-Chord Bass & Stereo Arp)
- *     * Menu Mode (94 BPM Showroom Chill-Synth: Warm Maj7/m9 Pads, Sub-Pulse & Shimmer Bells)
+ * * Race Mode (126 BPM Electro-Drive: Kick, Snare, 16th Hats, 4-Chord Bass & Stereo Arp)
+ * * Menu Mode (94 BPM Showroom Chill-Synth: Warm Maj7/m9 Pads, Sub-Pulse & Shimmer Bells)
  */
 export function createAudioEngine({ assetManager }) {
   let ctx = null;
@@ -342,7 +342,7 @@ export function createAudioEngine({ assetManager }) {
     });
     if (direction > 0) {
       playTone(640, 0.075, 'sine', 0.06, sfxGain, 1700);
-      // Crisp twin-turbo wastegate flutter on upshift for boosted drivetrains
+      // twin-turbo wastegate flutter on upshift for boosted drivetrains
       if (engineProfile === 'formula' || engineProfile === 'rally' || engineProfile === 'hyper') {
         const now = ctx.currentTime;
         scheduleSynthVoice({ when: now + 0.02, freq: 1850, dur: 0.045, type: 'sine', gainVal: 0.032, dest: sfxGain, filterHz: 3400 });
@@ -741,7 +741,7 @@ export function createAudioEngine({ assetManager }) {
         scheduleKick(when, 0.12);
       }
 
-      // Crisp snare on beats 2 & 4 (steps 4, 12) + subtle 8-bar turnaround fill on bar 7 step 14-15
+      // snare on beats 2 & 4 (steps 4, 12) + subtle 8-bar turnaround fill on bar 7 step 14-15
       if (posInBar === 4 || posInBar === 12 || (bar === 7 && (posInBar === 14 || posInBar === 15))) {
         scheduleNoisePerc(when, { dur: 0.11, hpHz: 1650, gainVal: 0.085 });
       }

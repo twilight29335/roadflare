@@ -40,7 +40,7 @@ function ridgedFbm(x, z) {
 
 /**
  *Builds a sculpted teardrop Hot-Air Balloon envelope geometry with 8 vertical gore stripes
- * baked into vertex colors so 7 balloons render in ONE single InstancedMesh draw call!
+ * baked into vertex colors so 7 balloons render in ONE single InstancedMesh draw call
  */
 function createBalloonEnvelopeGeometry() {
   const lathePts = [
@@ -76,7 +76,7 @@ function createBalloonEnvelopeGeometry() {
       colors[i * 3 + 1] = 1.0;
       colors[i * 3 + 2] = 1.0;
     } else {
-      // Secondary dark navy/cream contrast stripe multiplied by per-instance balloon color!
+      // Secondary dark navy/cream contrast stripe multiplied by per-instance balloon color
       colors[i * 3 + 0] = 0.24;
       colors[i * 3 + 1] = 0.28;
       colors[i * 3 + 2] = 0.38;
@@ -87,7 +87,7 @@ function createBalloonEnvelopeGeometry() {
 }
 
 function createBirdWingGeometry() {
-  // Crisp V-wing soaring bird silhouette (wingspan 2.1m)
+  // V-wing soaring bird silhouette (wingspan 2.1m)
   const positions = new Float32Array([
     0.0, 0.0, -0.35,   -1.05, 0.18, 0.22,   0.0, 0.02, 0.28,
     0.0, 0.0, -0.35,    0.0, 0.02, 0.28,    1.05, 0.18, 0.22
@@ -100,7 +100,7 @@ function createBirdWingGeometry() {
 
 /**
  * Layered 3D PBR Horizon Backdrop & Living Skyscape:
- * - Aspect-fitted elliptical valley skirt + 2-tier 3D mountain massifs & desert mesas (ZERO terrain-to-backdrop gaps!)
+ * - Aspect-fitted elliptical valley skirt + 2-tier 3D mountain massifs & desert mesas (ZERO terrain-to-backdrop gaps)
  * - Dual-wave animated Coastal Harbor Bay ocean shader (`water_nor.jpg`) with shallow turquoise shore gradient & surf foam
  * - Drifting 3D sky cumulus clouds (`cloud.glb`)
  * - 7 Striped Hot-Air Balloons gently bobbing & drifting across the horizon
@@ -114,7 +114,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
   const cz = (sampledTrack.bounds.minZ + sampledTrack.bounds.maxZ) * 0.5;
   const margin = trackDef.terrainConfig?.marginMeters ?? 175;
 
-  // Match actual X and Z terrain extents elliptically so oblong tracks (like Harbor Town Sprint) NEVER have side voids!
+  // Match actual X and Z terrain extents elliptically so oblong tracks (like Harbor Town Sprint) NEVER have side voids
   const halfTerrainX = (sampledTrack.bounds.maxX - sampledTrack.bounds.minX) * 0.5 + margin;
   const halfTerrainZ = (sampledTrack.bounds.maxZ - sampledTrack.bounds.minZ) * 0.5 + margin;
   const baseRx = Math.max(410, halfTerrainX);
@@ -133,7 +133,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     return t;
   };
 
-  // 1. Seamless Extended Outer Horizon Valley Floor Apron (bridges smoothly from beneath CarvedTerrainMesh out to distant peaks!)
+  // 1. Extended Outer Horizon Valley Floor Apron (bridges smoothly from beneath CarvedTerrainMesh out to distant peaks)
   {
     const skirtSegU = 128;
     const skirtPos = [];
@@ -254,7 +254,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
           }
         }
 
-        // Open eastern ocean horizon in Harbor Town so sea & sky meet cleanly!
+        // Open eastern ocean horizon in Harbor Town so sea & sky meet cleanly
         if (trackDef.hasHarborWater && ca > 0.14) {
           const seaOpen = THREE.MathUtils.clamp((ca - 0.14) / 0.44, 0, 1);
           h *= THREE.MathUtils.lerp(1.0, 0.02, seaOpen);
@@ -341,7 +341,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     return new THREE.Mesh(geo, mat);
   }
 
-  // Layer 1: Aspect-Fitted Sculpted Foothills / Inner Canyon Buttes (overlaps outer terrain edge cleanly!)
+  // Layer 1: Aspect-Fitted Sculpted Foothills / Inner Canyon Buttes (overlaps outer terrain edge cleanly)
   const foothillRing = buildSculptedMassifRing({
     rxStart: baseRx - 42,
     rzStart: baseRz - 42,
@@ -469,7 +469,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     }
 
     waterMesh = new THREE.Mesh(waterGeo, waterMat);
-    // Anchor west edge cleanly at x = 238.5 (tucked behind seawall) and north edge at z = -545 so ocean NEVER leaks beneath western highland hills!
+    // Anchor west edge cleanly at x = 238.5 (tucked behind seawall) and north edge at z = -545 so ocean NEVER leaks beneath western highland hills
     waterMesh.position.set(948.5, -1.24, -1565);
     waterMesh.receiveShadow = true;
     waterMesh.name = 'HarborWaterPlane';
@@ -477,12 +477,12 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
   }
 
   // Note: 2K Poly Haven Pure Sky HDRIs already provide photorealistic volumetric cumulus clouds;
-  // omitting the blocky rectangular platformer cloud cubes prevents sky clutter & arch clipping!
+  // omitting the blocky rectangular platformer cloud cubes prevents sky clutter & arch clipping
   const cloudInst = null;
   const cloudStates = [];
 
   // =========================================================================
-  // 4. COUNTY FAIR HOT-AIR BALLOONS (Striped 3D Envelopes + Gondola Baskets!)
+  // 4. COUNTY FAIR HOT-AIR BALLOONS (Striped 3D Envelopes + Gondola Baskets)
   // =========================================================================
   const balloonCount = 7;
   const envGeo = createBalloonEnvelopeGeometry();
@@ -624,7 +624,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     birdInst.instanceMatrix.needsUpdate = true;
   }
 
-  // Initialize first-frame transforms immediately so bounding spheres & initial frames are crisp
+  // Initialize first-frame transforms immediately so bounding spheres & initial frames are correct
   updateSkyObjects(0);
 
   return {

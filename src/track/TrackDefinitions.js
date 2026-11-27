@@ -69,7 +69,7 @@ export const TRACK_DEFINITIONS = Object.freeze({
       slopeRockColor: 0x7a766d,
       shoulderColor: 0x8f8a7d
     },
-    // Point-to-point from +26m countryside ridge into crisp urban blocks, harbor promenade & western plaza finish
+    // Point-to-point from +26m countryside ridge into urban blocks, harbor promenade & western plaza finish
     controlPoints: [
       { pos: [-160, 26, 80], width: 14.2, bank: 0.0, zone: 'countryside' },
       { pos: [-120, 22, -80], width: 14.2, bank: 0.0, zone: 'countryside' },

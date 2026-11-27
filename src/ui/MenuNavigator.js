@@ -7,7 +7,7 @@ const FOCUSABLE_SELECTOR =
  * Spatial & Linear Keyboard + Gamepad Menu Navigation Controller.
  * - Sets sensible initial focus on every non-race screen entry
  * - Supports Arrow keys, Home/End, Enter/Space, Tab focus-trapping, and USB/Bluetooth Gamepads
- *   (D-Pad / Left Stick navigation, A button confirm, B button back/close)
+ * (D-Pad / Left Stick navigation, A button confirm, B button back/close)
  * - Allows ArrowLeft / ArrowRight / D-Pad Left-Right to adjust range sliders smoothly
  */
 export function createMenuNavigator({ stateMachine, audioEngine, inputManager, onBackRequest }) {
@@ -160,7 +160,7 @@ export function createMenuNavigator({ stateMachine, audioEngine, inputManager, o
       next.focus({ preventScroll: false });
       next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       audioEngine?.playUiHover?.();
-      // When navigating track cards with keyboard/gamepad, select the focused track immediately!
+      // When navigating track cards with keyboard/gamepad, select the focused track immediately
       if (next.classList.contains('track-card') && !next.classList.contains('selected')) {
         next.click();
         // Re-acquire the newly rendered selected track card so focus stays anchored

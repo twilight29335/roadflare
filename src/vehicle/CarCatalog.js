@@ -1,6 +1,6 @@
 /**
  * Full Vehicle Catalog: Supercars, Street Tuners, Muscle GT, 4x4 Pickup, Performance SUV, and Off-Road Buggy.
- * Normalized to authentic athletic motorsport proportions (~4.45–4.80 m length, ~1.85–2.15 m width).
+ * Normalized to athletic motorsport proportions (~4.45–4.80 m length, ~1.85–2.15 m width).
  */
 export const PAINT_SWATCHES = Object.freeze([
   { id: 'crimson', name: 'Signal Red', hex: 0xd91424, css: '#e62937' },

@@ -188,7 +188,7 @@ export function createRaceSessionController({
     sessionState.toastTimer = 0;
     nearMissCooldownById.clear();
 
-    // Place AI in slots 0, 1, 2, 4, 5 and Player in slot 3 (P4 — or P1 pole in Time Attack / custom Cup grid order!)
+    // Place AI in slots 0, 1, 2, 4, 5 and Player in slot 3 (P4 — or P1 pole in Time Attack / custom Cup grid order)
     const slotOrder =
       racers.length === 1
         ? [0]
@@ -295,7 +295,7 @@ export function createRaceSessionController({
 
       if (track.isLoop) {
         if (r.nextCheckpointIndex === 0) {
-          // Completed a full lap!
+          // Completed a full lap
           const lapTime = sessionState.elapsedRaceSeconds - r.lapStartTimeSec;
           const prevBest = r.bestLapSec;
           r.lastLapSec = lapTime;
@@ -495,7 +495,7 @@ export function createRaceSessionController({
     const pTime = Math.max(1, player.finishTimeSec ?? sessionState.elapsedRaceSeconds);
     const avgSpeedKmh = Math.round((totalTargetMeters / pTime) * 3.6);
 
-    // Compute monotonically ordered finish times so estimated AI times always respect final rank order!
+    // Compute monotonically ordered finish times so estimated AI times always respect final rank order
     let prevTimeSec = 0;
     const rows = sorted.map((r, idx) => {
       let estTime = r.finishTimeSec;
@@ -591,7 +591,7 @@ export function createRaceSessionController({
     const cps = track.checkpoints;
     const startLineDist = track.isLoop ? 0 : cps[0].distanceMeters;
 
-    // Prevent start-line teleport exploit: if still in sector 0 on Lap 1 and near/behind start line, reset to initial grid slot!
+    // Prevent start-line teleport exploit: if still in sector 0 on Lap 1 and near/behind start line, reset to initial grid slot
     if (p.lap === 1 && p.passedCheckpointsInLap === 0 && p.totalProgressMeters < startLineDist + 8.0) {
       p.controller.placeAtTrackDistance(p.initialGridDist, p.initialGridLat);
       p.lastSampleDist = p.initialGridDist;
@@ -657,7 +657,7 @@ export function createRaceSessionController({
         if (onCountdownTick) onCountdownTick(ceilInt);
       }
 
-      // Live engine revving during 3-2-1 countdown so player & grid rivals feel alive!
+      // Live engine revving during 3-2-1 countdown so player & grid rivals feel alive
       if (playerController.updateCountdownRev) {
         playerController.updateCountdownRev(dt, playerInput);
       }
@@ -811,7 +811,7 @@ export function createRaceSessionController({
       }
     }
 
-    // Check high-speed close passes (near-miss precision bonus!)
+    // Check high-speed close passes (near-miss precision bonus)
     if (
       sessionState.elapsedRaceSeconds > 2.2 &&
       sessionState.elapsedRaceSeconds - sessionState.lastPlayerCollisionSec > 1.0 &&
