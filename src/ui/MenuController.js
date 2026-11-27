@@ -605,7 +605,10 @@ export function createMenuController({
       const goldTarget = td.targetTimesSec?.gold ? formatRaceTime(td.targetTimesSec.gold) : null;
       const silverTarget = td.targetTimesSec?.silver ? formatRaceTime(td.targetTimesSec.silver) : null;
       const trapBest = rec?.bestTrapKmh ? ` · TRAP ${formatSpeedValue(rec.bestTrapKmh, speedUnit)}` : '';
-      const bestLabel = rec?.bestTimeSec
+      const prevTrackName = TRACK_LIST[TRACK_LIST.findIndex((t) => t.id === td.id) - 1]?.name;
+      const bestLabel = !unlocked && prevTrackName
+        ? `Finish top 3 at ${prevTrackName} to unlock`
+        : rec?.bestTimeSec
         ? `Best ${formatRaceTime(rec.bestTimeSec)}${trapBest}`
         : goldTarget
           ? `GOLD ${goldTarget}${silverTarget ? ` · SILVER ${silverTarget}` : ''}`
@@ -650,6 +653,17 @@ export function createMenuController({
         </button>
       `;
     }).join('');
+
+    const cupBtn = document.getElementById('btn-track-cup');
+    if (cupBtn) {
+      const cupOpen = saveSystem.isCupUnlocked();
+      cupBtn.disabled = !cupOpen;
+      cupBtn.classList.toggle('locked', !cupOpen);
+      cupBtn.title = cupOpen
+        ? '3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 CP Cup Bonus'
+        : 'Unlock all three events to enter the Kestrel Cup';
+      cupBtn.querySelector('span').innerHTML = cupOpen ? '3-Event Kestrel Cup' : `${ICO.lock} Kestrel Cup`;
+    }
 
     grid.querySelectorAll('.track-card').forEach((card) => {
       card.addEventListener('mouseenter', () => audioEngine.playUiHover());
@@ -735,6 +749,7 @@ export function createMenuController({
     setChk('set-cam-shake', s.cameraShake !== false);
     setChk('set-speed-lines', s.speedLinesEnabled !== false);
     setChk('set-driving-hints', s.drivingHints !== false);
+    setChk('set-quickplay-unlock', saveSystem.data.quickPlayUnlockAll);
     setChk('set-reduced-motion', Boolean(s.reducedMotion));
 
     const speedUnitSel = document.getElementById('set-speed-unit');
@@ -914,6 +929,13 @@ export function createMenuController({
 
     if (unlockEl) {
       const msgs = [];
+      const unlockedTrack = TRACK_DEFINITIONS[progressionOutcome?.newlyUnlockedTrackId];
+      if (unlockedTrack) {
+        msgs.push(`NEW EVENT UNLOCKED: ${unlockedTrack.name.toUpperCase()}`);
+      }
+      if (progressionOutcome?.cupNewlyUnlocked) {
+        msgs.push('KESTREL CUP UNLOCKED');
+      }
       if (isCupFinale && cupSummary.playerCupRank === 1) {
         msgs.push('CHAMPIONSHIP CUP WON (+300 BONUS CP)');
       } else if (isCupFinale && cupSummary.playerCupRank <= 3) {
@@ -1233,6 +1255,7 @@ export function createMenuController({
       if (onStartTimeAttack) onStartTimeAttack(saveSystem.data.selectedTrackId);
     });
     document.getElementById('btn-track-cup')?.addEventListener('click', () => {
+      if (!saveSystem.isCupUnlocked()) return;
       unlockAudio();
       audioEngine.playUiConfirm();
       if (onStartCup) onStartCup();
@@ -1273,6 +1296,10 @@ export function createMenuController({
     wireCheckbox('set-cam-shake', 'cameraShake');
     wireCheckbox('set-speed-lines', 'speedLinesEnabled');
     wireCheckbox('set-driving-hints', 'drivingHints');
+    document.getElementById('set-quickplay-unlock')?.addEventListener('change', (e) => {
+      audioEngine.playUiClick();
+      saveSystem.setQuickPlayUnlockAll(e.target.checked);
+    });
     wireCheckbox('set-reduced-motion', 'reducedMotion');
 
     document.getElementById('set-speed-unit')?.addEventListener('change', (e) => {

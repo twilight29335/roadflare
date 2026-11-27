@@ -20,6 +20,9 @@ export const DEFAULT_TRACK_ORDER = Object.freeze([
   'redrock-canyon-gp'
 ]);
 
+// Finishing in the top 3 of a race unlocks the next track in DEFAULT_TRACK_ORDER.
+export const PODIUM_RANK = 3;
+
 export const ALL_CAR_IDS = Object.freeze([
   'apex-v12',
   'veloce-f40',
@@ -151,7 +154,9 @@ export function createDefaultSaveData() {
     selectedTrackId: 'greenvale-circuit',
     selectedDifficulty: 'pro',
     unlockedCars: [...ALL_CAR_IDS],
-    unlockedTracks: [...DEFAULT_TRACK_ORDER],
+    // Tracks open in order: a podium finish on one unlocks the next (session only).
+    unlockedTracks: [DEFAULT_TRACK_ORDER[0]],
+    quickPlayUnlockAll: false,
     career: {
       cupPoints: 0,
       totalRaces: 0,
@@ -321,6 +326,15 @@ export function createSaveSystem(storage = null) {
     const driverProfile = getDriverProfile(data.career.cupPoints);
     const leveledUp = driverProfile.level > prevProfile.level;
 
+    let newlyUnlockedTrackId = null;
+    if (mode !== 'time-attack' && rank <= PODIUM_RANK) {
+      const nextTrackId = DEFAULT_TRACK_ORDER[DEFAULT_TRACK_ORDER.indexOf(trackId) + 1];
+      if (nextTrackId && !data.unlockedTracks.includes(nextTrackId)) {
+        data.unlockedTracks.push(nextTrackId);
+        newlyUnlockedTrackId = nextTrackId;
+      }
+    }
+
     return {
       isNewBest,
       prevBestTimeSec,
@@ -342,9 +356,18 @@ export function createSaveSystem(storage = null) {
       },
       leveledUp,
       driverProfile,
-      newlyUnlockedTrackId: null,
+      newlyUnlockedTrackId,
+      cupNewlyUnlocked: Boolean(newlyUnlockedTrackId) && isCupUnlocked(),
       newlyUnlockedCarId: null
     };
+  }
+
+  function isTrackUnlocked(trackId) {
+    return data.quickPlayUnlockAll || data.unlockedTracks.includes(trackId);
+  }
+
+  function isCupUnlocked() {
+    return DEFAULT_TRACK_ORDER.every(isTrackUnlocked);
   }
 
   function recordCupCompletion(finalCupRank) {
@@ -391,8 +414,10 @@ export function createSaveSystem(storage = null) {
 
   function resetSession() {
     const currentSettings = { ...data.settings };
+    const quickPlayUnlockAll = data.quickPlayUnlockAll;
     data = createDefaultSaveData();
     data.settings = currentSettings;
+    data.quickPlayUnlockAll = quickPlayUnlockAll;
   }
 
   function resetAll() {
@@ -418,7 +443,11 @@ export function createSaveSystem(storage = null) {
     get data() {
       return data;
     },
-    isTrackUnlocked: (id) => data.unlockedTracks.includes(id),
+    isTrackUnlocked,
+    isCupUnlocked,
+    setQuickPlayUnlockAll(enabled) {
+      data.quickPlayUnlockAll = Boolean(enabled);
+    },
     isCarUnlocked: (id) => data.unlockedCars.includes(id),
     isPaintUnlocked,
     selectCar(carId) {
@@ -432,7 +461,7 @@ export function createSaveSystem(storage = null) {
       return true;
     },
     selectTrack(trackId) {
-      if (!data.unlockedTracks.includes(trackId)) return false;
+      if (!isTrackUnlocked(trackId)) return false;
       data.selectedTrackId = trackId;
       return true;
     },

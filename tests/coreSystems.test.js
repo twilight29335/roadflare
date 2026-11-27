@@ -45,7 +45,7 @@ describe('CollisionSystem car-to-car response', () => {
 });
 
 describe('SaveSystem session isolation & settings persistence', () => {
-  it('keeps all tracks and cars unlocked, keeps progress in-memory only, and persists only settings', () => {
+  it('starts with only the first track open, keeps all cars unlocked, keeps progress in-memory only, and persists only settings', () => {
     const mem = new Map();
     const fakeStore = {
       getItem: (k) => mem.get(k) ?? null,
@@ -54,8 +54,8 @@ describe('SaveSystem session isolation & settings persistence', () => {
 
     const save = createSaveSystem(fakeStore);
     expect(save.isTrackUnlocked('greenvale-circuit')).toBe(true);
-    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
-    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(true);
+    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(false);
+    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(false);
     expect(save.isCarUnlocked('atlas-4x4')).toBe(true);
 
     save.updateSettings({ masterVolume: 0.6, steeringSensitivity: 1.25, speedLinesEnabled: false });
@@ -136,5 +136,56 @@ describe('WorldDisposal texture safety & WheelRig canonical rigging', () => {
       expect(rig.allSpinPivots.length).toBe(4);
       expect(rig.frontSteerPivots.length).toBe(2);
     }
+  });
+});
+
+describe('Session track progression', () => {
+  const race = (save, trackId, rank, mode = 'race') =>
+    save.recordRaceResult({ trackId, rank, totalTimeSec: 120, bestLapSec: 40, mode });
+
+  it('unlocks the next track after a podium finish and reports it once', () => {
+    const save = createSaveSystem(null);
+    const outcome = race(save, 'greenvale-circuit', 3);
+    expect(outcome.newlyUnlockedTrackId).toBe('harbor-town-sprint');
+    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
+    expect(race(save, 'greenvale-circuit', 1).newlyUnlockedTrackId).toBeNull();
+  });
+
+  it('does not unlock anything for 4th place or a time attack run', () => {
+    const save = createSaveSystem(null);
+    expect(race(save, 'greenvale-circuit', 4).newlyUnlockedTrackId).toBeNull();
+    expect(race(save, 'greenvale-circuit', 1, 'time-attack').newlyUnlockedTrackId).toBeNull();
+    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(false);
+    expect(save.selectTrack('harbor-town-sprint')).toBe(false);
+  });
+
+  it('opens the Kestrel Cup only once all three tracks are unlocked', () => {
+    const save = createSaveSystem(null);
+    expect(save.isCupUnlocked()).toBe(false);
+    race(save, 'greenvale-circuit', 2);
+    const last = race(save, 'harbor-town-sprint', 1);
+    expect(last.newlyUnlockedTrackId).toBe('redrock-canyon-gp');
+    expect(last.cupNewlyUnlocked).toBe(true);
+    expect(save.isCupUnlocked()).toBe(true);
+  });
+
+  it('quick play opens every event for the session and survives a session reset', () => {
+    const save = createSaveSystem(null);
+    save.setQuickPlayUnlockAll(true);
+    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(true);
+    expect(save.isCupUnlocked()).toBe(true);
+    save.resetSession();
+    expect(save.isCupUnlocked()).toBe(true);
+    save.setQuickPlayUnlockAll(false);
+    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(false);
+  });
+
+  it('starts locked again on a fresh launch', () => {
+    const mem = new Map();
+    const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+    const save = createSaveSystem(store);
+    race(save, 'greenvale-circuit', 1);
+    save.save();
+    expect(createSaveSystem(store).isTrackUnlocked('harbor-town-sprint')).toBe(false);
   });
 });
