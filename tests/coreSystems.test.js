@@ -56,10 +56,10 @@ describe('SaveSystem session isolation & settings persistence', () => {
     expect(save.isTrackUnlocked('greenvale-circuit')).toBe(true);
     expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
     expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(true);
-    expect(save.isCarUnlocked('bramble-4x4')).toBe(true);
+    expect(save.isCarUnlocked('atlas-4x4')).toBe(true);
 
     save.updateSettings({ masterVolume: 0.6, steeringSensitivity: 1.25, speedLinesEnabled: false });
-    save.selectCar('grenadine-rs');
+    save.selectCar('spectre-gtr');
     save.recordRaceResult({
       trackId: 'greenvale-circuit',
       rank: 1,
@@ -76,7 +76,7 @@ describe('SaveSystem session isolation & settings persistence', () => {
     expect(save2.data.settings.speedLinesEnabled).toBe(false);
     expect(save2.data.tracks['greenvale-circuit'].bestTimeSec).toBeNull();
     expect(save2.data.career.cupPoints).toBe(0);
-    expect(save2.data.selectedCarId).toBe('vantor-x');
+    expect(save2.data.selectedCarId).toBe('apex-v12');
   });
 });
 
@@ -98,7 +98,7 @@ describe('WorldDisposal texture safety & WheelRig canonical rigging', () => {
     expect(texSpy).not.toHaveBeenCalled();
   });
 
-  it('rigs Wheel.001..004, Circle* (with or without dot), Tire* (skipping Spare Tire), Mesh3..7 (space or underscore), and explicit Kenney wheel-* nodes', () => {
+  it('rigs Wheel.001..004, Circle* (with or without dot), Tire* (skipping Spare Tire), Mesh3..7 (space or underscore), and explicit buggy wheels', () => {
     const cases = [
       { names: ['Wheel.001', 'Wheel.002', 'Wheel.003', 'Wheel.004'] },
       { names: ['Circle', 'Circle.001', 'Circle.002', 'Circle.003'] },
@@ -106,7 +106,7 @@ describe('WorldDisposal texture safety & WheelRig canonical rigging', () => {
       { names: ['Spare Tire', 'Tire1', 'Tire2', 'Tire3', 'Tire4'] },
       { names: ['Mesh3 Model', 'Mesh5 Model', 'Mesh6 Model', 'Mesh7 Model'] },
       { names: ['Mesh3_Model', 'Mesh5_Model', 'Mesh6_Model', 'Mesh7_Model'] },
-      { names: CAR_CATALOG['moraine-sport'].wheelNodeNames, explicit: true }
+      { names: CAR_CATALOG['dune-buggy'].wheelNodeNames, explicit: true }
     ];
 
     for (const c of cases) {

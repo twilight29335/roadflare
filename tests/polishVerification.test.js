@@ -97,7 +97,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
   it('guarantees strictly monotonic finish times and includes carName, avgSpeedKmh & dotColor in Results standings', () => {
     const track = buildSampledTrack(TRACK_DEFINITIONS['greenvale-circuit'], { spacingMeters: 4.0 });
-    const playerCar = buildCarEntity({ carId: 'vantor-x' });
+    const playerCar = buildCarEntity({ carId: 'apex-v12' });
     const playerCtrl = createArcadeVehicleController({ carWrapper: playerCar, sampledTrack: track });
 
     const aiRivals = AI_RIVAL_ROSTER.map((profile) => {
@@ -158,7 +158,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
   it('coasts boost overspeed smoothly, awards 2-tier drift boost, and weights collisions by vehicle mass', () => {
     // Use Redrock Canyon GP's 500m flat start straight so straight-line nitro reaches full top speed
     const track = buildSampledTrack(TRACK_DEFINITIONS['redrock-canyon-gp'], { spacingMeters: 2.0 });
-    const pCar = buildCarEntity({ carId: 'vantor-x' });
+    const pCar = buildCarEntity({ carId: 'apex-v12' });
     const ctrl = createArcadeVehicleController({
       carWrapper: pCar,
       sampledTrack: track,
@@ -185,7 +185,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
     // Hold a realistic sweeping drift (> 0.90s) then release with throttle to trigger Tier-2 Super Drift Boost
     const openCtrl = createArcadeVehicleController({
-      carWrapper: buildCarEntity({ carId: 'kiwi-turbo' }),
+      carWrapper: buildCarEntity({ carId: 'kuro-rx' }),
       sampledTrack: null,
       config: PLAYABLE_CAR_LIST[3].physics
     });
@@ -202,19 +202,19 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     expect(openCtrl.state.driftExitBoostTimer).toBeGreaterThan(0.8);
     expect(openCtrl.state.nitroAmount).toBeGreaterThan(nitroBeforeRelease + 8);
 
-    // Mass-weighted collision: a 2120 kg pickup vs an 890 kg lightweight
+    // Mass-weighted collision: Atlas 4x4 (2120 kg) vs Dune Raid (890 kg)
     const heavyTruck = {
       carWrapper: { spec: { weightKg: 2120 }, carPhysicsRoot: { position: { x: 0, y: 0, z: 0 } } },
       state: { velocityX: 10, velocityZ: 0 }
     };
-    const lightCar = {
+    const lightBuggy = {
       carWrapper: { spec: { weightKg: 890 }, carPhysicsRoot: { position: { x: 2.0, y: 0, z: 0 } } },
       state: { velocityX: -10, velocityZ: 0 }
     };
-    resolveCarCollisions([heavyTruck, lightCar]);
+    resolveCarCollisions([heavyTruck, lightBuggy]);
     const truckDeltaV = Math.abs(heavyTruck.state.velocityX - 10);
-    const lightDeltaV = Math.abs(lightCar.state.velocityX - -10);
-    expect(lightDeltaV).toBeGreaterThan(truckDeltaV * 2.0);
+    const buggyDeltaV = Math.abs(lightBuggy.state.velocityX - -10);
+    expect(buggyDeltaV).toBeGreaterThan(truckDeltaV * 2.0);
   });
 
   it('awards Event Medals, Driver Rank XP, and Championship Cup completions in SaveSystem', () => {
@@ -270,7 +270,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     expect(maxStep).toBeLessThan(4.8);
 
     // Verify High-Speed Close Pass / Near-Miss detection
-    const playerCar = buildCarEntity({ carId: 'vantor-x' });
+    const playerCar = buildCarEntity({ carId: 'apex-v12' });
     const playerCtrl = createArcadeVehicleController({ carWrapper: playerCar, sampledTrack: track });
     const aiRivals = AI_RIVAL_ROSTER.map((profile) => {
       const rCar = buildCarEntity({ carId: profile.carId, overrideColorHex: profile.paintHex });
@@ -342,7 +342,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
   it('detects off-road shoulders, triggers upcoming turn pace-notes, unlocks prestige paints by rank, and keeps Harbor ocean east of seawall', () => {
     const greenvale = buildSampledTrack(TRACK_DEFINITIONS['greenvale-circuit'], { spacingMeters: 2.0 });
-    const superCar = buildCarEntity({ carId: 'vantor-x' });
+    const superCar = buildCarEntity({ carId: 'apex-v12' });
     const superCtrl = createArcadeVehicleController({
       carWrapper: superCar,
       sampledTrack: greenvale,
@@ -419,7 +419,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     });
 
     // 2. Deterministic countdown rev climbs above 0.88 at full throttle (no RNG oscillation trap)
-    const pCar = buildCarEntity({ carId: 'vantor-x' });
+    const pCar = buildCarEntity({ carId: 'apex-v12' });
     const pCtrl = createArcadeVehicleController({
       carWrapper: pCar,
       sampledTrack: greenvale,
@@ -493,7 +493,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
     // 2. Drift-exit grace window: release handbrake without throttle, then apply throttle 0.15s later -> still triggers boost!
     const ctrl = createArcadeVehicleController({
-      carWrapper: buildCarEntity({ carId: 'kiwi-turbo' }),
+      carWrapper: buildCarEntity({ carId: 'kuro-rx' }),
       sampledTrack: null,
       config: PLAYABLE_CAR_LIST[3].physics
     });
@@ -527,7 +527,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     expect(track.speedTrap).toBeTruthy();
     expect(track.speedTrap.targetKmh).toBeGreaterThanOrEqual(220);
 
-    const pCar = buildCarEntity({ carId: 'grenadine-rs' });
+    const pCar = buildCarEntity({ carId: 'spectre-gtr' });
     const pCtrl = createArcadeVehicleController({
       carWrapper: pCar,
       sampledTrack: track,
@@ -569,12 +569,12 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
   it('honors steeringSensitivity, prevents Harbor Town sprint grid reset exploit after launch, and advances Time Attack gold ghost', () => {
     const lowSensCtrl = createArcadeVehicleController({
-      carWrapper: buildCarEntity({ carId: 'vantor-x' }),
+      carWrapper: buildCarEntity({ carId: 'apex-v12' }),
       sampledTrack: null,
       config: PLAYABLE_CAR_LIST[0].physics
     });
     const highSensCtrl = createArcadeVehicleController({
-      carWrapper: buildCarEntity({ carId: 'vantor-x' }),
+      carWrapper: buildCarEntity({ carId: 'apex-v12' }),
       sampledTrack: null,
       config: PLAYABLE_CAR_LIST[0].physics
     });
@@ -585,7 +585,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     expect(Math.abs(highSensCtrl.state.headingYawRad)).toBeGreaterThan(Math.abs(lowSensCtrl.state.headingYawRad) * 1.4);
 
     const harbor = buildSampledTrack(TRACK_DEFINITIONS['harbor-town-sprint'], { spacingMeters: 2.0 });
-    const hCar = buildCarEntity({ carId: 'vantor-x' });
+    const hCar = buildCarEntity({ carId: 'apex-v12' });
     const hCtrl = createArcadeVehicleController({ carWrapper: hCar, sampledTrack: harbor });
     const session = createRaceSessionController({
       sampledTrack: harbor,
@@ -604,7 +604,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
     // Verify manual nitro flag stays false during drift-exit boost (prevents double audio trigger)
     const driftCtrl = createArcadeVehicleController({
-      carWrapper: buildCarEntity({ carId: 'kiwi-turbo' }),
+      carWrapper: buildCarEntity({ carId: 'kuro-rx' }),
       sampledTrack: null,
       config: PLAYABLE_CAR_LIST[3].physics
     });

@@ -9,13 +9,15 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
  */
 export const ASSET_MANIFEST = Object.freeze({
   models: {
-    // Playable & AI cars (Kenney Car Kit 3.1, CC0)
-    'kenney-race-future': '/assets/models/vehicles/race-future.glb',
-    'kenney-race': '/assets/models/vehicles/race.glb',
-    'kenney-sedan-sports': '/assets/models/vehicles/sedan-sports.glb',
-    'kenney-hatchback-sports': '/assets/models/vehicles/hatchback-sports.glb',
-    'kenney-truck': '/assets/models/vehicles/truck.glb',
-    'kenney-suv': '/assets/models/vehicles/suv.glb',
+    // Playable & AI Supercars / Coupes / Pickup / SUV / Buggy (Poly Pizza CC0 & CC-BY)
+    'supercar-v12': '/assets/models/supercars/supercar-v12.glb',
+    'supercar-wedge': '/assets/models/supercars/supercar-wedge.glb',
+    'supercar-rx': '/assets/models/supercars/supercar-rx.glb',
+    'supercar-gtr': '/assets/models/supercars/supercar-gtr.glb',
+    'supercar-muscle': '/assets/models/supercars/supercar-muscle.glb',
+    'vehicle-pickup': '/assets/models/supercars/vehicle-pickup.glb',
+    'vehicle-suv': '/assets/models/supercars/vehicle-suv.glb',
+    'vehicle-buggy': '/assets/models/supercars/vehicle-buggy.glb',
 
     // Parked Town Cars (Kenney Car Kit CC0)
     'car-sedan': '/assets/models/cars/sedan.gltf',

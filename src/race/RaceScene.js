@@ -6,7 +6,7 @@ import { buildCarvedTerrain } from '../world/TerrainBuilder.js';
 import { buildHorizonBackdrop } from '../world/Backdrop.js';
 import { populateTrackEnvironment } from '../world/WorldPopulator.js';
 import { disposeHierarchy } from '../world/WorldDisposal.js';
-import { CAR_CATALOG, PLAYABLE_CAR_LIST } from '../vehicle/CarCatalog.js';
+import { CAR_CATALOG } from '../vehicle/CarCatalog.js';
 import { buildCarEntity } from '../vehicle/CarBuilder.js';
 import { createArcadeVehicleController } from '../vehicle/ArcadeVehicleController.js';
 import { AI_RIVAL_ROSTER } from './AiPersonalities.js';
@@ -115,7 +115,7 @@ export function createRaceScene({
     root.add(populatorBundle.group);
 
     // 5. Player Car + Physics Controller
-    const carSpec = CAR_CATALOG[carId] || PLAYABLE_CAR_LIST[0];
+    const carSpec = CAR_CATALOG[carId] || CAR_CATALOG['apex-v12'];
     playerCar = buildCarEntity({
       carId: carSpec.id,
       paintId,
@@ -140,11 +140,13 @@ export function createRaceScene({
       mode === 'time-attack'
         ? []
         : AI_RIVAL_ROSTER.map((profile) => {
-            const rSpec = CAR_CATALOG[profile.carId] || PLAYABLE_CAR_LIST[0];
+            const rSpec = CAR_CATALOG[profile.carId] || CAR_CATALOG['apex-v12'];
             const rCar = buildCarEntity({
               carId: rSpec.id,
               overrideColorHex: profile.paintHex,
-              assetManager
+              overrideModelKey: profile.modelKey,
+              assetManager,
+              isPlayer: false
             });
             root.add(rCar.carPhysicsRoot);
 
@@ -268,7 +270,8 @@ export function createRaceScene({
       ghostCar = buildCarEntity({
         carId: carSpec.id,
         overrideColorHex: 0xfde047,
-        assetManager
+        assetManager,
+        isPlayer: false
       });
       ghostHoloMat = new THREE.MeshStandardMaterial({
         name: 'GoldPaceGhostHologram',
