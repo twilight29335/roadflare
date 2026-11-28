@@ -754,6 +754,7 @@ export function createMenuController({
     setChk('set-cam-shake', s.cameraShake !== false);
     setChk('set-speed-lines', s.speedLinesEnabled !== false);
     setChk('set-driving-hints', s.drivingHints !== false);
+    setChk('set-fair-rivals', s.fairRivals !== false);
     setChk('set-quickplay-unlock', saveSystem.data.quickPlayUnlockAll);
     setChk('set-reduced-motion', Boolean(s.reducedMotion));
 
@@ -1304,6 +1305,7 @@ export function createMenuController({
     wireCheckbox('set-cam-shake', 'cameraShake');
     wireCheckbox('set-speed-lines', 'speedLinesEnabled');
     wireCheckbox('set-driving-hints', 'drivingHints');
+    wireCheckbox('set-fair-rivals', 'fairRivals');
     document.getElementById('set-quickplay-unlock')?.addEventListener('change', (e) => {
       audioEngine.playUiClick();
       saveSystem.setQuickPlayUnlockAll(e.target.checked);

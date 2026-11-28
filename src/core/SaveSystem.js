@@ -136,6 +136,7 @@ export function createDefaultSettings() {
     cameraShake: true,
     speedLinesEnabled: true,
     drivingHints: true,
+    fairRivals: true,
     reducedMotion: prefersReducedMotionDefault(),
     uiScale: 1.0,
     speedUnit: 'kmh',
@@ -196,6 +197,7 @@ function sanitizeSettings(raw) {
     speedLinesEnabled:
       typeof raw.speedLinesEnabled === 'boolean' ? raw.speedLinesEnabled : def.speedLinesEnabled,
     drivingHints: typeof raw.drivingHints === 'boolean' ? raw.drivingHints : def.drivingHints,
+    fairRivals: typeof raw.fairRivals === 'boolean' ? raw.fairRivals : def.fairRivals,
     reducedMotion: typeof raw.reducedMotion === 'boolean' ? raw.reducedMotion : def.reducedMotion,
     uiScale: clampFinite(raw.uiScale, 0.9, 1.15, def.uiScale),
     speedUnit: ['kmh', 'mph'].includes(raw.speedUnit) ? raw.speedUnit : def.speedUnit,

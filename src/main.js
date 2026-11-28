@@ -226,6 +226,7 @@ const raceScene = createRaceScene({
   chaseCamera,
   audioEngine,
   getSpeedUnit: () => saveSystem.data.settings.speedUnit || 'kmh',
+  getFairRivals: () => saveSystem.data.settings.fairRivals !== false,
   onRaceFinished: (summary) => {
     const outcome = saveSystem.recordRaceResult({
       trackId: summary.trackId,

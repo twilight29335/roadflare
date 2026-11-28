@@ -26,6 +26,7 @@ export function createRaceScene({
   chaseCamera,
   audioEngine,
   getSpeedUnit = () => 'kmh',
+  getFairRivals = () => true,
   onRaceFinished
 }) {
   const root = new THREE.Group();
@@ -175,6 +176,7 @@ export function createRaceScene({
       aiRivals,
       referenceBestTimeSec,
       referenceBestLapSec,
+      getFairRivals,
       onCountdownTick: (n) => {
         if (audioEngine) audioEngine.playCountdown(n);
       },
