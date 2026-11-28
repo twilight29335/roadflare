@@ -17,7 +17,7 @@ Open the `.html` files in a browser. The private page links work only for the ow
 ## State of the build (28 Nov 2026)
 
 - `npm run build` compiles.
-- `npm test`: 64 of 68 pass. The 4 failures are all in `tests/cameraShake.test.js`. That test arrived in commit `ebf7a28`, made by another session at the same time as this one, and wasn't investigated here. Check it first when resuming.
+- `npm test`: 64 pass and 4 are skipped. The skipped ones are in `tests/cameraShake.test.js`. They test a camera shake feature that isn't built yet (`computeShakeOffset` in `ChaseCameraController`), so another session marked them `describe.skip` in commit `f950ba6`. Remove the `.skip` once that feature exists.
 - Several Claude sessions worked in this folder at once, and some of them commit with everything staged. Commit `29de4eb` contains this session's scenery-shadow work and the research pages, even though another session made the commit.
 
 ## Research: what was found
@@ -76,7 +76,7 @@ The agreed plan was three rounds, with before/after screenshots and approval aft
 
 ## How to resume Round 1
 
-1. Fix or check the camera shake test failures: `npm test`.
+1. Run `npm test` and check that 64 pass and only the 4 camera shake tests are skipped.
 2. Apply the patch:
    ```powershell
    git apply docs/process/graphics-round1-lighting-road.patch
