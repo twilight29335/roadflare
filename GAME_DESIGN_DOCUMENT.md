@@ -40,11 +40,11 @@ Racing games can work with little story, so Roadflare uses a light frame rather 
 
 | Rival | Personality | Behavior |
 |---|---|---|
-| Elena Rossi | Apex Hunter | Takes tight inside lines |
-| Marcus Vance | Draft Tactician | Seeks slipstreams and attacks from behind |
-| Sofia Lind | Precision Pro | Consistent and clean |
-| Kenji Sato | Drift Specialist | Fastest in town corners |
-| Viktor Novak | Muscle Defender | Defends the inside line |
+| Bea Santos | Apex Hunter | Takes tight inside lines |
+| Miguel Valdez | Draft Tactician | Seeks slipstreams and attacks from behind |
+| Carmela Reyes | Precision Pro | Consistent and clean |
+| Paolo Lim | Drift Specialist | Fastest in town corners |
+| Rommel Bautista | Muscle Defender | Defends the inside line |
 
 ---
 
