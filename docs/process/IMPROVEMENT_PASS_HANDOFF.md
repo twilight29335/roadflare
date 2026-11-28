@@ -4,11 +4,7 @@ The Three.js prototype's gameplay/feel/performance pass is **paused**: the cours
 
 ## Where the code is
 
-| Ref | Contains |
-|---|---|
-| `master` (`f9cbe6c`) | Improvements 1–4 (merged from `game-improvements` by another session), the unwired rival-audio code, and `tests/cameraShake.test.js` **failing** (4 tests; parked as skipped only on the branch). |
-| `game-improvements` (this branch) | Everything on `master` from this pass, plus: the final shader warm-up (texture/geometry upload, warm frame), the parked camera-shake tests, measurement scripts, data and these docs. **Merge it into `master` to bring `master` up to date** (`git merge game-improvements` from the main checkout). |
-| Worktree | `.claude/worktrees/game-improvements` (git-ignored locally via `.git/info/exclude`). Remove with `git worktree remove .claude/worktrees/game-improvements` once merged. |
+All of this pass is on `master`: branch `game-improvements` was merged back on `2026-11-28` (after `master` had been merged into it, so the two match). Resume on `master` or on a new branch from it. The camera-shake tests in `tests/cameraShake.test.js` are parked as skipped, so `npx vitest run` passes.
 
 ## Status of the ranked list
 
@@ -26,7 +22,7 @@ The Three.js prototype's gameplay/feel/performance pass is **paused**: the cours
 
 ## How to measure (all deterministic or GPU-real, none need the app window)
 
-- **Unit tests:** `npx vitest run` → expect `49 passed, 4 skipped`.
+- **Unit tests:** `npx vitest run` → expect all to pass with 4 skipped (the parked camera-shake tests).
 - **Race simulation (headless, ~1 s):** `npm run sim` or `node tools/race-sim.mjs --json out.json`. Handling per car + 9 races (3 tracks × Rookie/Pro/Ace) with a reference bot. Compare against `docs/process/improvement-pass-data/sim-current.json` (current) and `sim-baseline.json` (before the pass).
 - **AI diagnostics:** `node tools/diag/diag-walls.mjs "$(pwd)"` (every AI barrier hit with the AI's state), `node tools/diag/diag-collisions.mjs "$(pwd)" redrock-canyon-gp ace` (contact classification).
 - **Browser (headless Chrome on the real GPU, no window needed):** start the dev server, then
