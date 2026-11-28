@@ -33,14 +33,52 @@ describe('CollisionSystem car-to-car response', () => {
       state: { velocityX: vx, velocityZ: 0 }
     });
     const a = makeMock(0, 0, 20);
-    const b = makeMock(1.8, 0, 5); // Overlapping (< 2.9m) and closing at 15 m/s
+    const b = makeMock(1.8, 0, 5); // Side by side (heading 0 faces -Z), overlapping the 2.1 m width, closing at 15 m/s
 
     const events = resolveCarCollisions([a, b]);
     expect(events.length).toBe(1);
     expect(events[0].involvesPlayer).toBe(true);
-    expect(b.carWrapper.carPhysicsRoot.position.x - a.carWrapper.carPhysicsRoot.position.x).toBeGreaterThan(2.8);
+    expect(b.carWrapper.carPhysicsRoot.position.x - a.carWrapper.carPhysicsRoot.position.x).toBeGreaterThanOrEqual(2.1);
     expect(a.state.velocityX).toBeLessThan(20);
     expect(b.state.velocityX).toBeGreaterThan(5);
+  });
+
+  // Cars are 2.1 m wide and 4.5 m long. Heading 0 faces -Z, so Z offsets are nose-to-tail.
+  const car = (x, z, yaw = 0) => ({
+    carWrapper: { carPhysicsRoot: { position: { x, y: 0, z } } },
+    state: { velocityX: 0, velocityZ: 0, headingYawRad: yaw }
+  });
+  const touches = (a, b) => {
+    const before = { ...b.carWrapper.carPhysicsRoot.position };
+    resolveCarCollisions([a, b]);
+    const after = b.carWrapper.carPhysicsRoot.position;
+    return before.x !== after.x || before.z !== after.z;
+  };
+
+  it('uses the car box shape: nose-to-tail contact at 4.5 m, side-by-side contact at 2.1 m', () => {
+    expect(touches(car(0, 0), car(0, 4.3))).toBe(true); // 0.2 m into the rear bumper
+    expect(touches(car(0, 0), car(0, 4.7))).toBe(false); // 0.2 m gap (circles collided up to 2.9 m)
+    expect(touches(car(0, 0), car(2.0, 0))).toBe(true);
+    expect(touches(car(0, 0), car(2.3, 0))).toBe(false); // circles collided here: the old phantom side gap
+  });
+
+  it('respects heading: a car turned 90 degrees presents its long side', () => {
+    // B turned sideways: ahead of A the contact distance is 2.25 + 1.05 = 3.3 m (A's nose to B's side),
+    // and beside A it is 1.05 + 2.25 = 3.3 m (A's side to B's nose).
+    expect(touches(car(0, 0), car(0, 3.2, Math.PI / 2))).toBe(true);
+    expect(touches(car(0, 0), car(0, 3.4, Math.PI / 2))).toBe(false);
+    expect(touches(car(0, 0), car(3.2, 0, Math.PI / 2))).toBe(true);
+    expect(touches(car(0, 0), car(3.4, 0, Math.PI / 2))).toBe(false);
+  });
+
+  it('pushes a rear-ended car forward along the road, not sideways', () => {
+    const a = car(0, 0);
+    const b = car(0.3, -4.2); // B is ahead (-Z) and slightly offset
+    a.state.velocityZ = -40; // A closing from behind at 40 m/s vs B at 30 m/s
+    b.state.velocityZ = -30;
+    resolveCarCollisions([a, b]);
+    expect(b.state.velocityZ).toBeLessThan(-30); // B gains forward speed
+    expect(Math.abs(b.state.velocityX)).toBeLessThan(0.01); // no sideways kick
   });
 });
 

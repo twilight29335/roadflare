@@ -231,6 +231,18 @@ export function createArcadeVehicleController({
     );
   }
 
+  /**
+   * Yaw rate this car reaches at full steering lock at a given speed (same model as updateFixed,
+   * without the lift-off turn-in bonus). AI drivers divide the yaw rate they need by this to get
+   * a steering input that matches the car.
+   */
+  function getMaxYawRateRadPerSec(speedMps) {
+    const v = Math.abs(speedMps);
+    const speedRatio = THREE.MathUtils.clamp(v / cfg.maxForwardSpeedMps, 0, 1);
+    const maxSteer = THREE.MathUtils.lerp(cfg.lowSpeedMaxSteerRad, cfg.highSpeedMaxSteerRad, Math.pow(speedRatio, 0.75));
+    return maxSteer * cfg.baseYawRateFactor * THREE.MathUtils.clamp(v / 7.5, 0, 1);
+  }
+
   function resetNitro(amount = 100) {
     state.nitroAmount = THREE.MathUtils.clamp(amount, 0, 100);
   }
@@ -752,6 +764,7 @@ export function createArcadeVehicleController({
     resetNitro,
     addNitro,
     getBaseMaxSpeedMps: () => cfg.maxForwardSpeedMps,
+    getMaxYawRateRadPerSec,
     updateCountdownRev,
     triggerLaunchBoost,
     triggerSlingshotBurst,

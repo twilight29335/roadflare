@@ -61,12 +61,17 @@ function runRace(trackDef, difficultyId, playerCarId = 'apex-v12') {
       botInput = { ...input };
     },
     placeAtTrackDistance: (...a) => playerController.placeAtTrackDistance(...a),
-    getBaseMaxSpeedMps: () => playerController.getBaseMaxSpeedMps()
+    getBaseMaxSpeedMps: () => playerController.getBaseMaxSpeedMps(),
+    getMaxYawRateRadPerSec: (v) => playerController.getMaxYawRateRadPerSec?.(v)
   };
   const bot = createAiRivalController({ profile: REF_PROFILE, carWrapper: playerCar, vehicleController: proxy });
 
+  // collisions = events reported to VFX/audio; contacts = distinct touches (same pair, < 0.6 s apart = one contact)
   let collisions = 0;
   let playerCollisions = 0;
+  let contacts = 0;
+  let playerContacts = 0;
+  const lastEventByPair = new Map();
   const session = createRaceSessionController({
     sampledTrack: track,
     playerCar,
@@ -75,6 +80,17 @@ function runRace(trackDef, difficultyId, playerCarId = 'apex-v12') {
     onCollision: (ev) => {
       collisions++;
       if (ev.involvesPlayer) playerCollisions++;
+      // Identify the pair as the two cars nearest the impact point (works for any resolver version)
+      const near = session.racers
+        .map((r, idx) => ({ idx, d: Math.hypot(r.carWrapper.carPhysicsRoot.position.x - ev.x, r.carWrapper.carPhysicsRoot.position.z - ev.z) }))
+        .sort((p, q) => p.d - q.d);
+      const key = [near[0].idx, near[1].idx].sort().join('/');
+      const t = session.sessionState.elapsedRaceSeconds;
+      if (t - (lastEventByPair.get(key) ?? -10) > 0.6) {
+        contacts++;
+        if (ev.involvesPlayer) playerContacts++;
+      }
+      lastEventByPair.set(key, t);
     }
   });
   session.resetRace({ difficulty: difficultyId });
@@ -142,6 +158,8 @@ function runRace(trackDef, difficultyId, playerCarId = 'apex-v12') {
     avgFieldSpreadM: Math.round(avgSpread),
     collisions,
     playerCollisions,
+    contacts,
+    playerContacts,
     refBotWallHits: st.wallHits,
     aiWallHits
   };

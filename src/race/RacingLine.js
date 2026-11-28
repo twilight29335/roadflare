@@ -2,9 +2,12 @@ import * as THREE from 'three';
 
 /**
  * Precomputes an apex-clipping racing line (lateral offset + target corner speed)
- * for every sample on a `sampledTrack`.
+ * for every sample on a `sampledTrack`. `gripMps2` is the lateral acceleration the corner
+ * speeds are planned for; AI drivers pass their own car's limit when it is lower.
  */
-export function buildRacingLine(sampledTrack) {
+export const DEFAULT_LINE_GRIP_MPS2 = 22.8;
+
+export function buildRacingLine(sampledTrack, { gripMps2 = DEFAULT_LINE_GRIP_MPS2 } = {}) {
   const samples = sampledTrack.samples;
   const N = samples.length;
   const isLoop = sampledTrack.isLoop;
@@ -42,7 +45,7 @@ export function buildRacingLine(sampledTrack) {
   for (let i = 0; i < N; i++) {
     const absCurv = Math.abs(samples[i].curvature);
     const bankBonus = Math.abs(samples[i].bankRad || 0) * 48.0;
-    const effectiveGrip = 22.8 + bankBonus;
+    const effectiveGrip = gripMps2 + bankBonus;
     const safeCorner = absCurv > 0.002 ? Math.sqrt(effectiveGrip / absCurv) : 92.0;
     targetSpeedsMps[i] = THREE.MathUtils.clamp(safeCorner, 24.0, 78.0);
   }

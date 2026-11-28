@@ -181,14 +181,25 @@ export function createAssetManager() {
     return tex;
   }
 
+  // One fetch per HDRI even when the background preload and a race launch ask at the same time.
+  const pendingHdris = new Map();
+
   async function loadHdri(key) {
     if (hdris.has(key)) return hdris.get(key);
+    if (pendingHdris.has(key)) return pendingHdris.get(key);
     const url = ASSET_MANIFEST.hdris[key];
     if (!url) throw new Error(`Unknown HDRI key: ${key}`);
-    const tex = await rgbeLoader.loadAsync(url);
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    hdris.set(key, tex);
-    return tex;
+    const pending = rgbeLoader.loadAsync(url).then((tex) => {
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      hdris.set(key, tex);
+      return tex;
+    });
+    pendingHdris.set(key, pending);
+    try {
+      return await pending;
+    } finally {
+      pendingHdris.delete(key);
+    }
   }
 
   async function loadAudioArrayBuffer(key) {

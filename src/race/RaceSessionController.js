@@ -33,6 +33,8 @@ export function createRaceSessionController({
   let refBestTime = referenceBestTimeSec;
   let refBestLap = referenceBestLapSec;
   const nearMissCooldownById = new Map();
+  const COLLISION_EVENT_REPEAT_SEC = 0.25;
+  const lastCollisionEventSecByPair = new Map();
 
   const sessionState = {
     raceState: 'COUNTDOWN', // 'COUNTDOWN' | 'RACING' | 'FINISHING' | 'FINISHED'
@@ -188,6 +190,7 @@ export function createRaceSessionController({
     sessionState.toastText = '';
     sessionState.toastTimer = 0;
     nearMissCooldownById.clear();
+    lastCollisionEventSecByPair.clear();
 
     // Place AI in slots 0, 1, 2, 4, 5 and Player in slot 3 (P4 — or P1 pole in Time Attack / custom Cup grid order)
     const slotOrder =
@@ -789,10 +792,15 @@ export function createRaceSessionController({
       allControllers[i].enforceTrackBoundary();
     }
     if (colEvents.length > 0) {
+      const now = sessionState.elapsedRaceSeconds;
       for (const ev of colEvents) {
         if (ev.involvesPlayer) {
-          sessionState.lastPlayerCollisionSec = sessionState.elapsedRaceSeconds;
+          sessionState.lastPlayerCollisionSec = now;
         }
+        // A sustained scrape re-collides every step; report it to sparks/audio/shake once per window.
+        const pairKey = ev.indexA * racers.length + ev.indexB;
+        if (now - (lastCollisionEventSecByPair.get(pairKey) ?? -10) < COLLISION_EVENT_REPEAT_SEC) continue;
+        lastCollisionEventSecByPair.set(pairKey, now);
         if (onCollision) onCollision(ev);
       }
     }

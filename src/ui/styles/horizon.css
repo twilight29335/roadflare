@@ -1841,6 +1841,13 @@ kbd {
   animation: curtainFlash 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Held opaque while a race compiles its shaders; also blocks clicks on the menu underneath. */
+.screen-transition-curtain.hold {
+  opacity: 1;
+  animation: none;
+  pointer-events: auto;
+}
+
 .global-mute-pill {
   position: absolute;
   top: 20px;

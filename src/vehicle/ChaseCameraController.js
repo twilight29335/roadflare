@@ -97,7 +97,7 @@ export function createChaseCameraController({ camera }) {
 
     const st = targetController.state;
     const pos = targetCar.carPhysicsRoot.position;
-    const yaw = st.headingYawRad;
+    const yaw = st.renderYawRad ?? st.headingYawRad;
     _fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
 
@@ -281,7 +281,7 @@ export function createChaseCameraController({ camera }) {
     if (!targetCar || !targetController) return;
     finishOrbitAngle += dt * 0.72;
     const pos = targetCar.carPhysicsRoot.position;
-    const yaw = targetController.state.headingYawRad + 0.55 + finishOrbitAngle;
+    const yaw = (targetController.state.renderYawRad ?? targetController.state.headingYawRad) + 0.55 + finishOrbitAngle;
     const radius = 6.2;
     _desiredPos.set(
       pos.x + Math.sin(yaw) * radius,
