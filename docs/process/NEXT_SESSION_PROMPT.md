@@ -1,11 +1,13 @@
 You are continuing work on **Roadflare**, my 3D arcade racing game in this folder (`D:\Game Development\Horizon - Racing Game`). Read this before doing anything.
 
+**The project was put on hold on 2026-11-28** (my professor approved a different game for the finals). Read [HANDOFF.md](../../HANDOFF.md) first: it has the current state, the recent work and the open items. Where this file and HANDOFF.md disagree, HANDOFF.md is newer. The "What's already done" and "Open items" sections below are from before the hold.
+
 ## The project
 - Finals project for STI IT2012 Game Development. The course officially requires **Unity**, but I'm keeping the game in **Three.js + JavaScript + Vite** for now as the working prototype. Favor changes that would carry over to a Unity port.
 - The game was renamed HORIZON → Kestrel Run → **Roadflare** (final). The championship is the **Roadflare Cup**, and points are **Cup Points (CP)**.
 - Content: 3 tracks (Greenvale Circuit, Harbor Town Sprint, Redrock Canyon GP), 8 cars, 5 AI rivals, single races, Time Attack, and the 3-round Roadflare Cup.
 - Tracks unlock in order (a top-3 finish opens the next; all three open the Cup). Progress resets every launch by design (quick play). Settings → Unlock All Events skips the locks.
-- Everything is committed on `master`. Tests: `npm test` (39 passing; Vitest only collects `tests/**/*.test.js`). Build: `npm run build`. Dev server: `npm run dev` (port 5173). Nothing is pushed to GitHub.
+- Everything is committed on `master`. Tests: `npm test` (64 of 68 passing; see HANDOFF.md for the 4 known failures; Vitest only collects `tests/**/*.test.js`). Build: `npm run build`. Dev server: `npm run dev` (port 5173). Nothing is pushed to GitHub.
 
 ## My rules (follow these)
 1. **Keep the current graphics.** HDRI photo skies, textured roads and terrain, and the existing glossy car models stay. I rejected a low-poly car swap and a flat-color art restyle. To make the game look less "AI-made", work on UI, HUD, wording and docs instead.

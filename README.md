@@ -2,6 +2,8 @@
 
 A single-player 3D arcade racing game that runs in the browser. You race five AI drivers across three daytime tracks, unlock them in order, and then enter a three-round cup.
 
+**On hold since 2026-11-28.** To pick it back up, read [HANDOFF.md](HANDOFF.md) first.
+
 It is built with Three.js, plain JavaScript modules and Vite. This build is the working prototype for the STI IT2012 Game Development finals project; the final submission is planned as a Unity port.
 
 ## Running it
