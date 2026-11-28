@@ -484,8 +484,12 @@ function launchRace(trackId, { mode = 'race' } = {}) {
       return;
     }
     raceScene.setVisible(true);
-    // One real frame from the grid while the curtain still covers the screen: builds the
-    // shadow-depth programs, which compileAsync does not cover, before the countdown is visible.
+    // Upload every texture the race uses (compileAsync builds programs but uploads nothing), then
+    // draw one real frame from the grid while the curtain still covers the screen: that builds the
+    // shadow-depth programs and the view-dependent work before the countdown is visible.
+    uploadSceneTextures(scene);
+    uploadSceneGeometry(scene);
+    chaseCamera.snapToTarget();
     const pCar = raceScene.getPlayerCar();
     if (pCar) envController.updateShadowTarget(pCar.carPhysicsRoot.position);
     if (!webglContextLost && postFx) postFx.render(0);
@@ -528,6 +532,43 @@ async function warmUpRaceShaders(themeName) {
     renderer.setRenderTarget(prevTarget);
     if (import.meta.env.DEV) console.warn('[Roadflare] Shader warm-up failed:', err);
   }
+}
+
+function uploadSceneTextures(root) {
+  const textures = new Set();
+  const collect = (value) => {
+    if (value?.isTexture && !value.isRenderTargetTexture) textures.add(value);
+  };
+  root.traverse((obj) => {
+    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+    for (const m of mats) {
+      for (const key in m) collect(m[key]);
+      if (m.uniforms) for (const key in m.uniforms) collect(m.uniforms[key]?.value);
+    }
+  });
+  for (const tex of textures) renderer.initTexture(tex);
+}
+
+// Vertex and instance buffers upload the first time an object is drawn, so scenery coming into
+// view mid-race stalls. One 1x1 draw with culling off uploads them all, and the shadow pass that
+// runs with it builds the depth programs for every shadow caster.
+function uploadSceneGeometry(root) {
+  if (!warmupTarget) return;
+  const unculled = [];
+  root.traverse((obj) => {
+    if (obj.frustumCulled && (obj.isMesh || obj.isPoints || obj.isLine)) {
+      obj.frustumCulled = false;
+      unculled.push(obj);
+    }
+  });
+  const prevTarget = renderer.getRenderTarget();
+  const prevShadowAuto = renderer.shadowMap.autoUpdate;
+  renderer.shadowMap.autoUpdate = true;
+  renderer.setRenderTarget(warmupTarget);
+  renderer.render(root, camera);
+  renderer.setRenderTarget(prevTarget);
+  renderer.shadowMap.autoUpdate = prevShadowAuto;
+  for (const obj of unculled) obj.frustumCulled = true;
 }
 
 // 5. Register Game States
