@@ -82,12 +82,15 @@ Stack: Three.js 0.170, `postprocessing` 6, Vite 6, Vitest 5. No other runtime de
 
 ## 4. State of the code when it was paused
 
-- **Branch:** `master`, last commit `f9cbe6c` (Merge branch 'game-improvements'). Nothing is pushed to any remote; the only copy is this folder.
-- **Other branches:** `game-improvements`, `screens-cleanup`, `ui-cleanup`. The `game-improvements` branch has a git worktree at `.claude/worktrees/game-improvements`.
-- **Not merged yet:** commit `86268a3` on `game-improvements` ("compile shaders and upload race assets behind the curtain before the countdown"). It fixes a 2.6–4 s freeze on a cold start. Merge it with:
+- **Branch:** `master` holds everything, including all of `game-improvements` (merged, with the cold-start freeze fix `86268a3`). Nothing is pushed to any remote; the only copy is this folder.
+- **Other branches:** `game-improvements`, `screens-cleanup` and `ui-cleanup` are fully merged and can be deleted. `game-improvements` still has a git worktree at `.claude/worktrees/game-improvements`. To clean up:
 
   ```powershell
-  git merge game-improvements
+  git worktree remove .claude/worktrees/game-improvements
+  ```
+
+  ```powershell
+  git branch -d game-improvements screens-cleanup ui-cleanup
   ```
 
 - **An unfinished graphics experiment** (lighting and road tweaks in `src/render/Environment.js` and `src/track/TrackMeshBuilder.js`) was taken out of the code and saved as `docs/process/graphics-round1-lighting-road.patch`. It was never approved. To try it, apply it on a branch, take before/after screenshots, and keep it only if it looks better:
@@ -95,7 +98,7 @@ Stack: Three.js 0.170, `postprocessing` 6, Vite 6, Vitest 5. No other runtime de
   ```powershell
   git apply docs/process/graphics-round1-lighting-road.patch
   ```
-- **Tests:** 64 of 68 pass. The 4 failures are all in `tests/cameraShake.test.js`, which was committed before the code it tests. It expects `computeShakeOffset` and `getShakeTrauma` in `src/vehicle/ChaseCameraController.js`, and neither exists yet. Either write that camera-shake rework or remove the test.
+- **Tests:** 64 pass and 4 are skipped. The skipped ones are in `tests/cameraShake.test.js`, which was written before the code it tests. It expects `computeShakeOffset` and `getShakeTrauma` in `src/vehicle/ChaseCameraController.js`, and neither exists yet. Either write that camera-shake rework and remove the `.skip`, or delete the test.
 - **Build:** `npm run build` succeeds.
 
 ---
@@ -148,7 +151,7 @@ These came from playtesting and feedback. Keep them unless you deliberately chan
 
 ## 8. What to do next, in order
 
-1. **Tidy the repo:** merge `game-improvements` (commit `86268a3`), and fix or remove `tests/cameraShake.test.js` so all tests pass. Optionally try the saved graphics patch (§4).
+1. **Tidy the repo:** delete the merged branches and worktree (§4), and either build the camera shake or remove `tests/cameraShake.test.js`. Optionally try the saved graphics patch (§4).
 2. **Update the GDD** for Fair Rivals, rival identity and the drift-boost payoff.
 3. **Blind handling playtest:** 5 people who haven't played race once each. Ask them for 3 words describing the handling, where they crashed or got confused, and whether they noticed the drift boost.
 4. **Cheap replay content:** reverse or mirrored versions of each track, and per-track medal challenges (no-wall run, drift score).
