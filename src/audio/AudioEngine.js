@@ -39,6 +39,16 @@ export function createAudioEngine({ assetManager }) {
   let ambGain = null;
   let ambFilter = null;
 
+  // Positional rival engines: a few looping voices assigned to the nearest AI cars each step.
+  const RIVAL_VOICE_COUNT = 3;
+  const RIVAL_AUDIBLE_METERS = 120;
+  const RIVAL_BASE_GAIN = 0.24;
+  const SPEED_OF_SOUND_MPS = 343;
+  const rivalVoices = [];
+  let rivalBus = null;
+  const _nearIdx = new Int32Array(RIVAL_VOICE_COUNT);
+  const _nearDistSq = new Float64Array(RIVAL_VOICE_COUNT);
+
   let prevBoosting = false;
   let prevThrottle = 0;
   let isTabHidden = false;
@@ -251,6 +261,138 @@ export function createAudioEngine({ assetManager }) {
       ambFilter.connect(ambGain);
       ambGain.connect(sfxGain);
       ambSrc.start();
+    }
+
+    setupRivalVoices();
+  }
+
+  function setupRivalVoices() {
+    const buf = buffers.get('engine');
+    if (!ctx || !buf || rivalVoices.length) return;
+    rivalBus = ctx.createGain();
+    rivalBus.gain.value = 1;
+    rivalBus.connect(sfxGain);
+    for (let i = 0; i < RIVAL_VOICE_COUNT; i++) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1400;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      const panner = ctx.createPanner();
+      panner.panningModel = 'equalpower';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = 7;
+      panner.rolloffFactor = 1.1;
+      panner.maxDistance = RIVAL_AUDIBLE_METERS;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(panner);
+      panner.connect(rivalBus);
+      // Each loop starts at a different offset so two nearby rivals never phase against each other.
+      src.start(0, (buf.duration * (i + 1)) / (RIVAL_VOICE_COUNT + 1));
+      rivalVoices.push({ src, filter, gain, panner, rivalIndex: -1 });
+    }
+  }
+
+  function setParam(param, value, now, tc) {
+    if (param) param.setTargetAtTime(value, now, tc);
+  }
+
+  /**
+   * Positions up to 3 rival engine voices on the nearest AI cars.
+   * listener: { x, y, z, fx, fy, fz, vx, vz } (camera position, forward, and the velocity it moves with)
+   * rivals: [{ x, y, z, vx, vz, rpmNorm, throttle, isBoosting, engineProfile }]
+   */
+  function updateRivalEngines({ active = false, listener = null, rivals = null } = {}) {
+    if (!ctx || ctx.state !== 'running' || !rivalVoices.length) return;
+    const now = ctx.currentTime;
+    if (!active || !listener || !rivals || rivals.length === 0) {
+      for (const v of rivalVoices) setParam(v.gain.gain, 0, now, 0.08);
+      return;
+    }
+
+    const lst = ctx.listener;
+    if (lst.positionX) {
+      setParam(lst.positionX, listener.x, now, 0.02);
+      setParam(lst.positionY, listener.y, now, 0.02);
+      setParam(lst.positionZ, listener.z, now, 0.02);
+      setParam(lst.forwardX, listener.fx, now, 0.02);
+      setParam(lst.forwardY, listener.fy, now, 0.02);
+      setParam(lst.forwardZ, listener.fz, now, 0.02);
+      lst.upX.value = 0;
+      lst.upY.value = 1;
+      lst.upZ.value = 0;
+    } else {
+      lst.setPosition(listener.x, listener.y, listener.z);
+      lst.setOrientation(listener.fx, listener.fy, listener.fz, 0, 1, 0);
+    }
+
+    // Nearest rivals within earshot, closest first (no allocation)
+    let found = 0;
+    const maxSq = RIVAL_AUDIBLE_METERS * RIVAL_AUDIBLE_METERS;
+    for (let i = 0; i < rivals.length; i++) {
+      const r = rivals[i];
+      const dx = r.x - listener.x;
+      const dz = r.z - listener.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq > maxSq) continue;
+      let slot = found < RIVAL_VOICE_COUNT ? found : -1;
+      for (let s = 0; s < Math.min(found, RIVAL_VOICE_COUNT); s++) {
+        if (dSq < _nearDistSq[s]) { slot = s; break; }
+      }
+      if (slot < 0) continue;
+      for (let s = Math.min(found, RIVAL_VOICE_COUNT - 1); s > slot; s--) {
+        _nearIdx[s] = _nearIdx[s - 1];
+        _nearDistSq[s] = _nearDistSq[s - 1];
+      }
+      _nearIdx[slot] = i;
+      _nearDistSq[slot] = dSq;
+      if (found < RIVAL_VOICE_COUNT) found++;
+    }
+
+    for (let v = 0; v < rivalVoices.length; v++) {
+      const voice = rivalVoices[v];
+      if (v >= found) {
+        voice.rivalIndex = -1;
+        setParam(voice.gain.gain, 0, now, 0.12);
+        continue;
+      }
+      const r = rivals[_nearIdx[v]];
+      // A voice that switches to a different car jumps there instead of sweeping across the stereo field.
+      const tcPos = voice.rivalIndex === _nearIdx[v] ? 0.03 : 0.0;
+      voice.rivalIndex = _nearIdx[v];
+      const p = voice.panner;
+      if (p.positionX) {
+        if (tcPos === 0) {
+          p.positionX.setValueAtTime(r.x, now);
+          p.positionY.setValueAtTime(r.y, now);
+          p.positionZ.setValueAtTime(r.z, now);
+        } else {
+          setParam(p.positionX, r.x, now, tcPos);
+          setParam(p.positionY, r.y, now, tcPos);
+          setParam(p.positionZ, r.z, now, tcPos);
+        }
+      } else {
+        p.setPosition(r.x, r.y, r.z);
+      }
+
+      // Doppler: closing speed along the line of sight raises pitch, moving away lowers it
+      const dist = Math.sqrt(_nearDistSq[v]) || 1;
+      const nx = (r.x - listener.x) / dist;
+      const nz = (r.z - listener.z) / dist;
+      const recede = (r.vx - (listener.vx || 0)) * nx + (r.vz - (listener.vz || 0)) * nz;
+      const doppler = THREE.MathUtils.clamp(SPEED_OF_SOUND_MPS / (SPEED_OF_SOUND_MPS + recede), 0.85, 1.18);
+
+      const prof = r.engineProfile || 'gt';
+      const pitchBias = prof === 'formula' ? 1.28 : prof === 'hyper' ? 1.16 : prof === 'rally' ? 1.08 : 0.94;
+      const rpm = THREE.MathUtils.clamp(r.rpmNorm || 0, 0, 1);
+      setParam(voice.src.playbackRate, (0.72 + rpm * 0.95 + (r.isBoosting ? 0.12 : 0)) * pitchBias * doppler, now, 0.05);
+      const load = 0.45 + (r.throttle || 0) * 0.55;
+      setParam(voice.gain.gain, RIVAL_BASE_GAIN * load, now, 0.06);
+      setParam(voice.filter.frequency, 900 + rpm * 1800 + (r.isBoosting ? 600 : 0), now, 0.06);
     }
   }
 
@@ -872,6 +1014,7 @@ export function createAudioEngine({ assetManager }) {
     setPaused,
     setTabHidden,
     updateEngine,
+    updateRivalEngines,
     playImpact,
     playOvertake,
     playNearMiss,

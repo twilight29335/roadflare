@@ -161,6 +161,23 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
     updateShadowTarget({ x: 0, y: 0, z: 0 });
   }
 
+  /**
+   * Resolves once the theme's HDRI is loaded and applied (environment map built). Shader warm-up
+   * waits for this: a map that arrives later changes every material's program and recompiles them.
+   */
+  function whenThemeReady(themeName = activeThemeName) {
+    const cfg = ENVIRONMENT_THEMES[themeName] || ENVIRONMENT_THEMES.countryside;
+    if (envMapCache.has(cfg.hdriKey) || !assetManager?.loadHdri) return Promise.resolve();
+    return assetManager
+      .loadHdri(cfg.hdriKey)
+      .then(() => {
+        if (activeThemeName !== themeName) return;
+        const loaded = getOrBuildPmrem(cfg.hdriKey);
+        if (loaded) applyHdriToScene(loaded, themeName, cfg);
+      })
+      .catch(() => {});
+  }
+
   function updateShadowTarget(pos) {
     const snap = 0.5;
     const tx = Math.round(pos.x / snap) * snap;
@@ -186,6 +203,7 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
     sunLight,
     hemiLight,
     applyTheme,
+    whenThemeReady,
     updateShadowTarget,
     dispose
   };

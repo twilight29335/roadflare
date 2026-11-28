@@ -470,7 +470,64 @@ function launchRace(trackId, { mode = 'race' } = {}) {
     : null;
   hudController.setupMinimap(loaded.sampledTrack, loaded.raceSession.racers, { cupMeta, mode });
   hudController.setCameraModeLabel(chaseCamera.getMode());
-  stateMachine.transition(GAME_STATES.RACE, { force: true });
+
+  // Compile every shader the race can use (track, scenery, cars, hidden VFX pools) before the
+  // countdown, so the first race frames and first-time effects don't stall on shader compiles.
+  // The race stays hidden behind the curtain until the GPU reports the programs are ready.
+  const token = ++raceLaunchToken;
+  raceScene.setVisible(false);
+  curtainEl?.classList.add('hold');
+  warmUpRaceShaders(trackDef.theme).then(() => {
+    // A newer launch, or leaving to a menu, replaced or unloaded this race while it compiled.
+    if (token !== raceLaunchToken || raceScene.getRaceSession() !== loaded.raceSession) {
+      if (token === raceLaunchToken) curtainEl?.classList.remove('hold');
+      return;
+    }
+    raceScene.setVisible(true);
+    // One real frame from the grid while the curtain still covers the screen: builds the
+    // shadow-depth programs, which compileAsync does not cover, before the countdown is visible.
+    const pCar = raceScene.getPlayerCar();
+    if (pCar) envController.updateShadowTarget(pCar.carPhysicsRoot.position);
+    if (!webglContextLost && postFx) postFx.render(0);
+    curtainEl?.classList.remove('hold');
+    stateMachine.transition(GAME_STATES.RACE, { force: true });
+  });
+}
+
+let raceLaunchToken = 0;
+// Upper bounds so a slow disk or driver can never hold the curtain forever.
+const ENV_READY_TIMEOUT_MS = 6000;
+const SHADER_WARMUP_TIMEOUT_MS = 4000;
+const waitAtMost = (promise, ms) => Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))]);
+
+// Shader variants depend on the bound render target: with PostFX on, the scene is drawn into a
+// half-float buffer (linear output, no tone mapping), so compile against a matching target.
+let warmupTarget = null;
+
+async function warmUpRaceShaders(themeName) {
+  if (!renderer?.compileAsync) return;
+  // The track's sky HDRI becomes every material's environment map; compiling before it arrives
+  // builds programs the race never uses and recompiles them all mid-race when it lands.
+  await waitAtMost(envController.whenThemeReady(themeName), ENV_READY_TIMEOUT_MS);
+  const prevTarget = renderer.getRenderTarget();
+  try {
+    if (postFx?.isEnabled()) {
+      warmupTarget ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+      renderer.setRenderTarget(warmupTarget);
+    } else {
+      renderer.setRenderTarget(null);
+    }
+    // compile() only counts lights on visible objects (models can carry their own lights), so the
+    // race is visible for this synchronous call; no frame can be drawn in between.
+    raceScene.setVisible(true);
+    const compiling = renderer.compileAsync(scene, camera);
+    raceScene.setVisible(false);
+    renderer.setRenderTarget(prevTarget);
+    await waitAtMost(compiling, SHADER_WARMUP_TIMEOUT_MS);
+  } catch (err) {
+    renderer.setRenderTarget(prevTarget);
+    if (import.meta.env.DEV) console.warn('[Roadflare] Shader warm-up failed:', err);
+  }
 }
 
 // 5. Register Game States

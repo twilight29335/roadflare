@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import { AI_DIFFICULTY_LEVELS } from './AiPersonalities.js';
+import { buildRacingLine, DEFAULT_LINE_GRIP_MPS2 } from './RacingLine.js';
+
+// >1 makes up for tyre slip: the car's path curves a little less than its heading does.
+const AI_STEER_GAIN = 1.15;
+// Cars whose cornering limit (at ~145 km/h, with this margin) is below the shared racing line's
+// plan get their own, slower corner speeds instead of sliding wide at their limit.
+const CORNER_REF_SPEED_MPS = 40;
+const AI_CORNER_GRIP_MARGIN = 0.85;
 
 const _lookSample = {
   position: new THREE.Vector3(),
@@ -41,6 +49,19 @@ export function createAiRivalController({
     handbrake: false,
     nitro: false
   };
+
+  let speedLine = null;
+  let speedLineTrack = null;
+
+  function getSpeedLine(sampledTrack, racingLine) {
+    if (speedLineTrack !== sampledTrack) {
+      speedLineTrack = sampledTrack;
+      const maxYaw = vehicleController.getMaxYawRateRadPerSec?.(CORNER_REF_SPEED_MPS) ?? 0;
+      const carGrip = maxYaw * CORNER_REF_SPEED_MPS * AI_CORNER_GRIP_MARGIN;
+      speedLine = carGrip > 0 && carGrip < DEFAULT_LINE_GRIP_MPS2 ? buildRacingLine(sampledTrack, { gripMps2: carGrip }) : racingLine;
+    }
+    return speedLine;
+  }
 
   function reset(difficultyId = 'pro') {
     const diff = AI_DIFFICULTY_LEVELS[difficultyId] || AI_DIFFICULTY_LEVELS.pro;
@@ -213,13 +234,24 @@ export function createAiRivalController({
     while (yawErr > Math.PI) yawErr -= Math.PI * 2;
     while (yawErr < -Math.PI) yawErr += Math.PI * 2;
 
-    // Remember: +steerInput = turn RIGHT (negative yaw), so invert sign
-    input.steer = THREE.MathUtils.clamp(-yawErr * 2.25, -1, 1);
+    // Pure pursuit: the yaw rate that arcs the car onto the look-ahead point is v * 2 sin(err) / distance.
+    // Dividing by what this car can yaw at full lock gives a steering input matched to the car, so it
+    // holds its line through long corners instead of only turning once it has slid metres wide.
+    // Remember: +steerInput = turn RIGHT (negative yaw), so invert sign.
+    const maxYawRate = vehicleController.getMaxYawRateRadPerSec?.(vst.speedMps) ?? 0;
+    if (maxYawRate > 0.05 && vst.speedMps > 3) {
+      const targetDist = Math.max(1, Math.hypot(toTargetX, toTargetZ));
+      const neededYawRate = (vst.speedMps * 2 * Math.sin(yawErr)) / targetDist;
+      input.steer = THREE.MathUtils.clamp((-neededYawRate / maxYawRate) * AI_STEER_GAIN, -1, 1);
+    } else {
+      input.steer = THREE.MathUtils.clamp(-yawErr * 2.25, -1, 1);
+    }
 
     // 4. Target speed from RacingLine + Difficulty + Fair Rubber-banding
     const idxA = vst.sampleIndex % N;
     const idxB = isLoop ? (idxA + 8) % N : Math.min(N - 1, idxA + 8);
-    const lineSpeed = Math.min(racingLine.targetSpeedsMps[idxA], racingLine.targetSpeedsMps[idxB]);
+    const carLine = getSpeedLine(sampledTrack, racingLine);
+    const lineSpeed = Math.min(carLine.targetSpeedsMps[idxA], carLine.targetSpeedsMps[idxB]);
 
     let rubberBand = 1.0;
     let gapMeters = 0;
@@ -247,8 +279,9 @@ export function createAiRivalController({
     const cornerAggression = 0.96 + (profile.aggression || 0.7) * 0.04;
     let targetSpeed = lineSpeed * paceScale * cornerAggression;
     if (closestOverlapDist < 12.0) {
-      // Smoothly lift while steering around a close/stationary car directly ahead until laterally clear
-      const safeApproachSpeed = closestOverlapSpeed + Math.max(2.2, (closestOverlapDist - 4.4) * 1.35);
+      // Smoothly lift while steering around a close/stationary car directly ahead until laterally clear.
+      // Cars are 4.5 m long (centre to centre), so close in only down to ~1 m behind the bumper ahead.
+      const safeApproachSpeed = closestOverlapSpeed + Math.max(-3.0, (closestOverlapDist - 5.5) * 1.35);
       targetSpeed = Math.min(targetSpeed, safeApproachSpeed);
     }
     aiState.targetSpeedMps = targetSpeed;

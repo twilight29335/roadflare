@@ -6,24 +6,24 @@ export const AI_DIFFICULTY_LEVELS = Object.freeze({
     id: 'rookie',
     label: 'Rookie',
     basePace: 0.85,
-    rubberBandUp: 0.045,
-    rubberBandDown: 0.11,
+    rubberBandUp: 0.03,
+    rubberBandDown: 0.12,
     reactionDelayMax: 0.36
   },
   pro: {
     id: 'pro',
     label: 'Pro',
-    basePace: 0.925,
-    rubberBandUp: 0.065,
-    rubberBandDown: 0.075,
+    basePace: 0.93,
+    rubberBandUp: 0.035,
+    rubberBandDown: 0.07,
     reactionDelayMax: 0.22
   },
   ace: {
     id: 'ace',
     label: 'Ace',
-    basePace: 0.975,
-    rubberBandUp: 0.075,
-    rubberBandDown: 0.045,
+    basePace: 1.0,
+    rubberBandUp: 0.04,
+    rubberBandDown: 0.03,
     reactionDelayMax: 0.12
   }
 });
