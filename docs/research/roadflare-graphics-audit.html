@@ -1,0 +1,190 @@
+<title>Roadflare Track Graphics Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a race-control photo log. Findings first, then one strip of shots per track with numbered callouts. */
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --ink: #17181c;
+  --muted: #5d606b;
+  --rule: #dcdad4;
+  --accent: #e4531b;
+  --tint: #fbe9e0;
+  --good: #1f7a4d;
+  --mid: #9a6a00;
+  --low: #6a6f7b;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121317; --surface: #1b1d22; --ink: #ecebe7; --muted: #a2a5ae; --rule: #2e3138;
+    --accent: #ff7a45; --tint: #3a2219; --good: #5cc98f; --mid: #e0b24a; --low: #9aa0ab;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121317; --surface: #1b1d22; --ink: #ecebe7; --muted: #a2a5ae; --rule: #2e3138;
+  --accent: #ff7a45; --tint: #3a2219; --good: #5cc98f; --mid: #e0b24a; --low: #9aa0ab;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.3rem, 6vw, 3.4rem); text-transform: uppercase; }
+h2 { font-size: 1.8rem; text-transform: uppercase; letter-spacing: .02em; }
+h3 { font-size: 1.25rem; }
+p { margin: 0; max-width: 70ch; }
+a { color: var(--accent); }
+code { font: .86em var(--mono); }
+.kicker { font: 500 .75rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+header { display: grid; gap: 14px; padding-bottom: 26px; border-bottom: 3px solid var(--ink); }
+header .stripe { height: 10px; width: 120px; background: repeating-linear-gradient(90deg, var(--ink) 0 10px, var(--bg) 10px 20px); }
+section { display: grid; gap: 18px; padding-top: 42px; }
+.sec-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
+.sec-head .num { font: 700 1.8rem/1 var(--display); color: var(--accent); }
+.note { background: var(--tint); border-left: 4px solid var(--accent); padding: 12px 16px; }
+.note p { max-width: none; }
+.findings { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: f; }
+.findings li { counter-increment: f; display: grid; grid-template-columns: 2.6rem 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--rule); padding: 16px 18px; }
+.findings li::before { content: counter(f); font: 700 1.9rem/1 var(--display); color: var(--accent); }
+.findings .body { display: grid; gap: 6px; min-width: 0; }
+.findings .meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 500 .72rem/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.lvl.h { color: var(--good); } .lvl.m { color: var(--mid); } .lvl.l { color: var(--low); }
+.seen { font: 500 .78rem/1.4 var(--mono); color: var(--muted); }
+.good { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.good div { background: var(--surface); border: 1px solid var(--rule); padding: 12px 14px; min-width: 0; }
+.good b { display: block; }
+.track { display: grid; gap: 14px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+figure { margin: 0; background: var(--surface); border: 1px solid var(--rule); display: grid; min-width: 0; }
+figure img { width: 100%; height: auto; display: block; aspect-ratio: 16 / 9; object-fit: cover; background: var(--rule); }
+figcaption { padding: 10px 12px; font-size: .88rem; display: grid; gap: 4px; }
+figcaption .id { font: 500 .7rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.refs { font: 500 .72rem/1.3 var(--mono); color: var(--accent); }
+ul.clean { margin: 0; padding-left: 1.1rem; display: grid; gap: 8px; max-width: 76ch; }
+footer { padding-top: 46px; color: var(--muted); font-size: .85rem; display: grid; gap: 6px; }
+@media (max-width: 560px) { .findings li { grid-template-columns: 1.8rem 1fr; padding: 14px; } }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="stripe" aria-hidden="true"></div>
+  <span class="kicker">Screenshot audit · local dev build · 1280×720 · 28 Nov 2026</span>
+  <h1>Roadflare Track Graphics Audit</h1>
+  <p>13 shots across Greenvale Circuit, Harbor Town Sprint and Redrock Canyon GP, taken from the chase camera at the start grid and at checkpoints around each track. The findings are ranked by how much they affect the look, and each one points to the shots that show it. Every fix keeps the current style: photo skies, textured road and terrain, and the glossy cars.</p>
+</header>
+
+<section>
+  <div class="sec-head"><span class="num">01</span><h2>Findings</h2></div>
+  <div class="note"><p>Shots were taken with the dev build's checkpoint jump (<code>?debug</code>), so the car is often standing still and the race HUD shows odd gaps. "Checked in the scene" means I inspected the running Three.js scene, not only the image.</p></div>
+  <ol class="findings">
+    <li><div class="body">
+      <h3>Trees, buildings and most scenery cast no shadows</h3>
+      <p>Only 22 of 233 meshes in the running scene cast shadows: the cars, the road structures, the grandstands and two sets of desert rocks. Trees, fences, lamps and town buildings don't. Because of that they look pasted onto the ground, and midday Greenvale and Harbor Town look flat and evenly lit. The sun's shadow box already follows the player (46 m each way, 1024 px map), so it's a matter of turning shadows on for nearby scenery and checking the frame rate.</p>
+      <div class="meta"><span>Impact <span class="lvl h">High</span></span><span>Effort <span class="lvl h">Low–Med</span></span><span>Perf cost: Med</span></div>
+      <span class="seen">Checked in the scene · see G2, G4, H2, H3</span>
+    </div></li>
+    <li><div class="body">
+      <h3>The road turns into a flat near-black band</h3>
+      <p>The asphalt has a texture, but past a few car lengths it reads as solid dark grey to black, with no surface variation. It's most obvious on Redrock, where black tarmac against bright sand looks like a hole in the ground. A lighter, slightly warmer tone per track, a lighter worn racing line, and patch variation would make the road read as a surface at speed.</p>
+      <div class="meta"><span>Impact <span class="lvl h">High</span></span><span>Effort <span class="lvl h">Low</span></span><span>Perf cost: none</span></div>
+      <span class="seen">Seen in G5, R3, R4, H4</span>
+    </div></li>
+    <li><div class="body">
+      <h3>Bare hills look like grey clay</h3>
+      <p>The big terrain slopes beside and behind the track are a plain dark grey-brown with no grass, rock or haze. They take up a third of the frame on Greenvale's back straight and form the dark wall behind the Harbor Town finish. Blending the existing grass and rock textures by slope, and fading distant hills toward the sky colour, would fix both.</p>
+      <div class="meta"><span>Impact <span class="lvl h">High</span></span><span>Effort <span class="lvl m">Med</span></span><span>Perf cost: Low</span></div>
+      <span class="seen">Seen in G3, G5, H4</span>
+    </div></li>
+    <li><div class="body">
+      <h3>Midday lighting is flat on Greenvale and Harbor Town</h3>
+      <p>Redrock's golden hour has direction, warmth and haze, and it's clearly the best-looking track. Greenvale and Harbor Town are lit almost evenly from every side: strong sky fill (hemisphere light at 0.72) against a 2.2 sun, and no colour grade. Less fill, a slightly lower sun and a small per-track colour shift would give them the same depth without changing the time of day.</p>
+      <div class="meta"><span>Impact <span class="lvl m">Med–High</span></span><span>Effort <span class="lvl h">Low</span></span><span>Perf cost: none</span></div>
+      <span class="seen">Compare G2, H2 with R2, R4</span>
+    </div></li>
+    <li><div class="body">
+      <h3>Every track opens on the same start area</h3>
+      <p>The same gantry, blue-and-orange grandstand blocks and white tents appear at the start of all three tracks. Harbor Town's grid sits in green countryside that looks just like Greenvale, so the first five seconds of every race look the same. Track-themed start dressing would fix this: harbor flags and bunting, desert scaffolding and dust.</p>
+      <div class="meta"><span>Impact <span class="lvl m">Med</span></span><span>Effort <span class="lvl m">Med</span></span><span>Perf cost: none</span></div>
+      <span class="seen">Compare G1, H1, R1</span>
+    </div></li>
+    <li><div class="body">
+      <h3>The Harbor Town finish has a weak backdrop</h3>
+      <p>The sprint ends facing a bare dark hillside and a red-and-white building that looks out of place. The finish of the one point-to-point race should be its best view, like the seafront at H3.</p>
+      <div class="meta"><span>Impact <span class="lvl m">Med</span></span><span>Effort <span class="lvl m">Low–Med</span></span><span>Perf cost: none</span></div>
+      <span class="seen">Seen in H4</span>
+    </div></li>
+    <li><div class="body">
+      <h3>Car paint washes out against the low sun</h3>
+      <p>On Redrock, the red Apex V12 turns pale pink in back light. Bloom and exposure are lifting the paint highlights too far. It's a minor tuning issue.</p>
+      <div class="meta"><span>Impact <span class="lvl l">Low</span></span><span>Effort <span class="lvl h">Low</span></span><span>Perf cost: none</span></div>
+      <span class="seen">Seen in R1, R2</span>
+    </div></li>
+  </ol>
+  <p>The mix of realistic cars and rounded, stylised trees is visible in most shots. You chose to keep it, so there's no fix here for that. Findings 1, 3 and 4 also make the mix less jarring, because shadows and haze tie objects to the ground and to each other.</p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">02</span><h2>What already works</h2></div>
+  <div class="good">
+    <div><b>Photo skies</b>The HDR skies and clouds are the strongest part of every shot.</div>
+    <div><b>Redrock's atmosphere</b>Warm low sun, mesas fading into haze. This is the target for the other two tracks.</div>
+    <div><b>Harbor seafront</b>Palms, sea, boats and lamp posts give the sprint a real sense of place (H3).</div>
+    <div><b>Track-side life</b>The fair with its Ferris wheel, wind turbines, a hot-air balloon and skid marks on corners (G1, G2, G4).</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">03</span><h2>Shots</h2></div>
+
+  <div class="track">
+    <h3>Greenvale Circuit · midday countryside</h3>
+    <div class="shots">
+      <figure><img src="graphics-audit/greenvale-1-grid.jpg" alt="Greenvale start grid with grandstands, gantry, fair tents and Ferris wheel" loading="lazy"><figcaption><span class="id">G1 · start grid</span>Fair and Ferris wheel give character. Start furniture is shared with every track.<span class="refs">Finding 5</span></figcaption></figure>
+      <figure><img src="graphics-audit/greenvale-2-turn1.jpg" alt="Greenvale turn one with skid marks and rounded trees" loading="lazy"><figcaption><span class="id">G2 · turn 1</span>Skid marks work well. Trees and fences cast no shadows, and the light is flat.<span class="refs">Findings 1, 4</span></figcaption></figure>
+      <figure><img src="graphics-audit/greenvale-3-valley.jpg" alt="Greenvale valley with bare grey hills behind the track" loading="lazy"><figcaption><span class="id">G3 · valley</span>Grey untextured hills fill the background.<span class="refs">Finding 3</span></figcaption></figure>
+      <figure><img src="graphics-audit/greenvale-4-hairpin.jpg" alt="Greenvale hairpin with wind turbines and a hot-air balloon" loading="lazy"><figcaption><span class="id">G4 · hairpin</span>Good landmarks. Scenery still looks like it's floating.<span class="refs">Finding 1</span></figcaption></figure>
+      <figure><img src="graphics-audit/greenvale-5-backstraight.jpg" alt="Greenvale back straight with a large dark hill on the left" loading="lazy"><figcaption><span class="id">G5 · back straight</span>A dark bare hill takes the left third of the frame. The road ahead goes flat black.<span class="refs">Findings 2, 3</span></figcaption></figure>
+    </div>
+  </div>
+
+  <div class="track">
+    <h3>Harbor Town Sprint · coastal afternoon</h3>
+    <div class="shots">
+      <figure><img src="graphics-audit/harbor-1-grid.jpg" alt="Harbor Town start grid in green countryside" loading="lazy"><figcaption><span class="id">H1 · start grid</span>Looks like Greenvale. Nothing says harbor yet.<span class="refs">Finding 5</span></figcaption></figure>
+      <figure><img src="graphics-audit/harbor-2-oldtown.jpg" alt="Harbor Town street lined with pale buildings and lamp posts" loading="lazy"><figcaption><span class="id">H2 · old town</span>Clean street, but the buildings cast no shadow onto the road.<span class="refs">Findings 1, 4</span></figcaption></figure>
+      <figure><img src="graphics-audit/harbor-3-seafront.jpg" alt="Harbor Town seafront with palms, sea and boats" loading="lazy"><figcaption><span class="id">H3 · seafront</span>The best moment on this track. Palm shadows would make it look finished.<span class="refs">Finding 1</span></figcaption></figure>
+      <figure><img src="graphics-audit/harbor-4-finish.jpg" alt="Harbor Town finish line facing a dark hillside and an odd building" loading="lazy"><figcaption><span class="id">H4 · finish</span>Bare dark hillside and an out-of-place building behind the line.<span class="refs">Findings 2, 3, 6</span></figcaption></figure>
+    </div>
+  </div>
+
+  <div class="track">
+    <h3>Redrock Canyon GP · golden hour</h3>
+    <div class="shots">
+      <figure><img src="graphics-audit/redrock-1-grid.jpg" alt="Redrock start grid in warm low sunlight" loading="lazy"><figcaption><span class="id">R1 · start grid</span>Warm light works. Same grandstands and tents as the other tracks, and the paint washes out.<span class="refs">Findings 5, 7</span></figcaption></figure>
+      <figure><img src="graphics-audit/redrock-2-straight.jpg" alt="Redrock straight with mesas fading into haze" loading="lazy"><figcaption><span class="id">R2 · nitro straight</span>The best-looking shot in the set: depth, haze and direction.<span class="refs">Reference for finding 4</span></figcaption></figure>
+      <figure><img src="graphics-audit/redrock-3-sweeper.jpg" alt="Redrock sweeping bend with very dark asphalt" loading="lazy"><figcaption><span class="id">R3 · sweeper</span>The black road against bright sand reads as a hole in the ground.<span class="refs">Finding 2</span></figcaption></figure>
+      <figure><img src="graphics-audit/redrock-4-canyon.jpg" alt="Redrock canyon section with rock walls and a dead tree" loading="lazy"><figcaption><span class="id">R4 · canyon</span>Strong scenery. The road surface is the weak part.<span class="refs">Finding 2</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">04</span><h2>Suggested first try</h2></div>
+  <ul class="clean">
+    <li><b>Findings 1, 2 and 4 together.</b> These are scenery shadows, road tone and midday lighting. They're mostly settings and material values, not new assets, and they're the cheapest way to see a big difference.</li>
+    <li>Take the same 13 shots before and after, side by side, and keep only what you like.</li>
+    <li>For the Unity port: the specific Three.js settings won't carry over, but the decisions will (which objects cast shadows, the road tone per track, the lighting mood per track), and so will the assets.</li>
+  </ul>
+</section>
+
+<footer>
+  <span>Captured in Claude's built-in browser from the local Vite dev server. Scene facts come from the live Three.js scene graph.</span>
+</footer>
+</div>

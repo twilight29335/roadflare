@@ -14,6 +14,9 @@ export const RENDER_PROFILE = Object.freeze({
   maxSubStepsPerFrame: 4
 });
 
+// Objects on this layer are drawn only by the sun's shadow camera, never by the main camera.
+export const SHADOW_PROXY_LAYER = 1;
+
 export function createRenderer(containerElement, { resolutionScale = 1.0 } = {}) {
   const renderer = new THREE.WebGLRenderer({
     antialias: false, // Handled by SMAAEffect in PostFX (or crisp DPR)

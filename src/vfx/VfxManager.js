@@ -725,6 +725,7 @@ export function createVfxManager({ scene, assetManager }) {
     spawnSmoke,
     spawnSparks,
     spawnShockwave,
+    spawnDriftTierSpark,
     spawnCelebrationBurst,
     emitForVehicle,
     update,
