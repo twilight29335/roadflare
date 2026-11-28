@@ -63,6 +63,7 @@ Stack: Three.js 0.170, `postprocessing` 6, Vite 6, Vitest 5. No other runtime de
 | `src/ui/` | Menus, HUD, styles (`styles/horizon.css`) |
 | `tests/` | 11 test files |
 | `tools/race-sim.mjs` | Headless simulation |
+| `tools/screenshots/` | Headless-Chrome screenshots of the dev build (autopilot race shots, phone check, before/after builder); usage in `docs/process/UI_REDESIGN_AND_EXPERIMENTS.md` |
 | `public/assets/` | Models, textures, HDRI skies, sounds, fonts (all credited) |
 | `GAME_DESIGN_DOCUMENT.md` | Design document (matches the built game, with two stale lines, see §6) |
 | `ASSET_CREDITS.md` | Source and license of every third-party asset |
@@ -72,6 +73,7 @@ Stack: Three.js 0.170, `postprocessing` 6, Vite 6, Vitest 5. No other runtime de
 | `docs/process/NEXT_SESSION_PROMPT.md` | Briefing for an AI coding session (rules and history) |
 | `docs/research/` | Three.js showcase scan and track graphics audit (open the `.html` files in a browser) |
 | `docs/process/RESEARCH_AND_GRAPHICS_HANDOFF.md` | The other AI session's handoff: its research, the graphics audit findings and the saved patch |
+| `docs/process/UI_REDESIGN_AND_EXPERIMENTS.md` | The UI style rules from the approved redesign, the rejected experiments (Kenney car swap, flat-color world), names that were checked, and how to run the screenshot tools |
 | `Kestrel_Run_Game_Development_Paper.*`, `paper_assets/` | The finals paper (out of date; written for the old name) |
 
 ---
