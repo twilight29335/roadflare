@@ -160,6 +160,8 @@ export function createDefaultSaveData() {
     // Tracks open in order: a podium finish on one unlocks the next (session only).
     unlockedTracks: [DEFAULT_TRACK_ORDER[0]],
     quickPlayUnlockAll: false,
+    // Rival id -> { theirWins, yourWins } for races this session (not saved).
+    headToHead: {},
     career: {
       cupPoints: 0,
       totalRaces: 0,
@@ -417,6 +419,20 @@ export function createSaveSystem(storage = null) {
     return data.settings;
   }
 
+  function recordHeadToHead(standings = []) {
+    const me = standings.find((r) => r.isPlayer);
+    if (!me) return data.headToHead;
+    if (!data.headToHead) data.headToHead = {};
+    for (const r of standings) {
+      if (r.isPlayer || !r.id) continue;
+      const rec = data.headToHead[r.id] || { theirWins: 0, yourWins: 0 };
+      if (r.rank < me.rank) rec.theirWins += 1;
+      else rec.yourWins += 1;
+      data.headToHead[r.id] = rec;
+    }
+    return data.headToHead;
+  }
+
   function resetSession() {
     const currentSettings = { ...data.settings };
     const quickPlayUnlockAll = data.quickPlayUnlockAll;
@@ -477,6 +493,7 @@ export function createSaveSystem(storage = null) {
     },
     recordRaceResult,
     recordCupCompletion,
+    recordHeadToHead,
     getDriverProfile: () => getDriverProfile(data.career?.cupPoints || 0),
     updateSettings,
     resetSettingsToDefaults,

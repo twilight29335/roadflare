@@ -993,6 +993,16 @@ export function createMenuController({
     if (cupThEl) {
       cupThEl.classList.toggle('hidden', !cupSummary);
     }
+    document.getElementById('results-h2h-th')?.classList.toggle('hidden', isTimeAttack);
+    const headToHead = saveSystem.data.headToHead || {};
+    const h2hText = (id) => {
+      const rec = headToHead[id];
+      if (!rec) return '';
+      const score = `${rec.yourWins}–${rec.theirWins}`;
+      if (rec.yourWins > rec.theirWins) return `<span style="color:#4ade80;">You lead ${score}</span>`;
+      if (rec.yourWins < rec.theirWins) return `<span style="color:#f87171;">They lead ${rec.theirWins}–${rec.yourWins}</span>`;
+      return `<span style="color:#94a3b8;">Level ${score}</span>`;
+    };
 
     if (bodyEl) {
       bodyEl.innerHTML = summary.standings
@@ -1014,6 +1024,7 @@ export function createMenuController({
               <td style="color:#94a3b8;">${r.carName || 'GT Racer'}</td>
               <td>${formatRaceTime(r.timeSec)}</td>
               <td style="color:${r.rank === 1 ? '#4ade80' : '#38bdf8'};">${r.rank === 1 ? 'WINNER' : `+${r.gapSec.toFixed(2)}s`}</td>
+              ${isTimeAttack ? '' : `<td>${r.isPlayer ? '' : h2hText(r.id)}</td>`}
               ${cupTd}
             </tr>
           `;
