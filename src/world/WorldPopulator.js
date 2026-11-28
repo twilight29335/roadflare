@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const _dummy = new THREE.Object3D();
 const _box = new THREE.Box3();
@@ -98,7 +99,7 @@ function seededRng(seed) {
  */
 function extractInstancedParts(
   gltf,
-  { stripBelowY = 0, wallTintHex = null, wallTintStrength = 0.0, unifyStreetlightMetal = false } = {}
+  { stripBelowY = 0, wallTintHex = null, wallTintStrength = 0.0, unifyStreetlightMetal = false, smoothNormals = false } = {}
 ) {
   if (!gltf?.scene) return [];
   gltf.scene.updateMatrixWorld(true);
@@ -114,7 +115,7 @@ function extractInstancedParts(
 
   gltf.scene.traverse((child) => {
     if (!child.isMesh || !child.geometry) return;
-    const geo = child.geometry.clone();
+    let geo = child.geometry.clone();
     if (!geo.attributes.normal) {
       geo.computeVertexNormals();
     }
@@ -145,6 +146,12 @@ function extractInstancedParts(
         return;
       }
       geo.setIndex(kept);
+    }
+    if (smoothNormals) {
+      // Weld the faceted low-poly shell so foliage and rocks shade softly, closer to the glossy cars
+      geo.deleteAttribute('normal');
+      geo = mergeVertices(geo, 1e-3);
+      geo.computeVertexNormals();
     }
 
     const srcMat = Array.isArray(child.material) ? child.material[0] : child.material;
@@ -317,11 +324,12 @@ function addInstancedBatch(
     overrideMap = null,
     overrideNormalMap = null,
     windSwayUniform = null,
-    windSwayStrength = 0.0
+    windSwayStrength = 0.0,
+    smoothNormals = false
   } = {}
 ) {
   if (!gltf || !transforms.length) return null;
-  const parts = extractInstancedParts(gltf, { stripBelowY, wallTintHex, wallTintStrength, unifyStreetlightMetal });
+  const parts = extractInstancedParts(gltf, { stripBelowY, wallTintHex, wallTintStrength, unifyStreetlightMetal, smoothNormals });
   const created = [];
   // Spatial Chunking for large batches:
   // Enables Three.js frustum culling on behind-camera quarters while keeping draw calls tightly bounded
@@ -2160,6 +2168,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     const wallTintStrength = wallTintHex !== null ? 0.58 : 0.0;
     const swayStrength = windSwayStrengthByKey[bucketKey] || 0.0;
     const unifyStreetlightMetal = modelKey === 'q-streetlight-double' || modelKey === 'q-streetlight-single';
+    const smoothNormals = /^q-(oak|birch|pine|willow|palm|bush|rock)/.test(modelKey);
 
     const isTownStreetDetail =
       theme === 'town' &&
@@ -2218,7 +2227,8 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           wallTintStrength,
           unifyStreetlightMetal,
           windSwayUniform: swayStrength > 0 ? windUniform : null,
-          windSwayStrength: swayStrength
+          windSwayStrength: swayStrength,
+          smoothNormals
         });
       }
       if (southList.length > 0) {
@@ -2233,7 +2243,8 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           wallTintStrength,
           unifyStreetlightMetal,
           windSwayUniform: swayStrength > 0 ? windUniform : null,
-          windSwayStrength: swayStrength
+          windSwayStrength: swayStrength,
+          smoothNormals
         });
       }
       continue;
@@ -2258,7 +2269,8 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       overrideMap: null,
       overrideNormalMap: null,
       windSwayUniform: swayStrength > 0 ? windUniform : null,
-      windSwayStrength: swayStrength
+      windSwayStrength: swayStrength,
+      smoothNormals
     });
   }
 
