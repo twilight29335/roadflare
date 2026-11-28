@@ -72,3 +72,50 @@ Full-length 6-car races simulated at `60 Hz` fixed timestep across all 3 tracks,
 | **Compile-Time `?debug` Production Exclusion (`AGENT_RULES.md` §6.2)** | Scan `dist/assets/*.js` for `HORIZON DEV ?debug`, `__HORIZON__`, `horizon-debug-overlay` | **`PROD_DEBUG_LEAKS: 0`** (`0` occurrences in production bundle) |
 | **Multi-Viewport Live Chrome UI/UX & Style Verification (`1920×1080`, `1366×768`, `844×390`)** | Chrome Stable (`D3D11` WebGL) | **PASS** — `0` console errors across `23` captured views, consistent vector SVG icons (`2px` stroke), `2px` graphic mobile touch plates with color accent bars, unified car wheels & satin/painted materials |
 | **Playable Vehicle Mesh & Rig Audit (`8` cars)** | Vertex-weld & GLB audit | All `8` cars grounded (`minY = 0.000 m`, `-Z` forward), `4` spin + `4` steer wheel pivots, **all `<= 14,772` tris (`<= 16,000` cap)** with zero exceptions |
+
+---
+
+## 5. Gameplay, Feel & Performance Improvement Pass — Before / After (`2026-11-28`, paused)
+
+Status: improvements 1–4 done; 5–9 not done (see `docs/process/IMPROVEMENT_PASS_HANDOFF.md`). Raw data: `docs/process/improvement-pass-data/`.
+
+### 5.1 Browser (headless Chrome over CDP on `TEST-PC-01`'s RX 6600, fresh profile per run, reference bot driving, frame rate uncapped)
+
+Baseline = `master` at `5be04ef`; After = branch `game-improvements` at the end of improvement 2. Tool: `tools/browser-qa/matrix.mjs`.
+
+| Track & viewport | Shader programs compiled mid-race | Worst render call in race | Frames with the car not moving |
+|---|---:|---:|---:|
+| Greenvale 1366×768 | `70 → 0` | `3,315 → 176 ms` | `70.7% → 0%` |
+| Harbor 1366×768 | `72 → 0` | `3,208 → 170 ms` | `66.3% → 0%` |
+| Redrock 1366×768 | `57 → 0` | `2,585 → 251 ms` | `77.1% → 0.2%` |
+| Greenvale 1920×1080 | `70 → 0` | `4,020 → 243 ms` | `81.3% → 0%` |
+| Harbor 1920×1080 | `72 → 0` | `3,639 → 180 ms` | `75.2% → 0%` |
+| Redrock 1920×1080 | `57 → 0` | `2,691 → 142 ms` | `76.8% → 0%` |
+
+- Draw calls unchanged (Harbor `188–189 → 162–165` avg, `249 → 214` max; others within ±10). Uncapped FPS is within run-to-run noise (±30% between identical runs), so no FPS change is claimed. 0 console errors in all 12 runs.
+- Live on-screen FPS at the user's ~100 Hz display was not re-measured: the in-app Browser pane was hidden for most of the session. The 100 Hz / 144 Hz behaviour of improvement 1 is covered by `tests/renderInterpolation.test.js`.
+
+### 5.2 Headless race simulation (`npm run sim`, 9 races, reference bot in an Apex V12)
+
+| Track | Difficulty | Fastest AI time (s) | Bot finishing place | Distinct car contacts | AI barrier hits |
+|---|---|---|---|---|---|
+| Greenvale | rookie | 106.22 → 105.03 | 1 → 1 | 1 → 3 | 4 → 2 |
+| Greenvale | pro | 100.27 → 97.93 | 2 → 2 | 3 → 7 | 10 → 1 |
+| Greenvale | ace | 99.25 → 95.22 | 2 → 4 | 3 → 5 | 19 → 3 |
+| Harbor | rookie | 46.03 → 45.17 | 1 → 1 | 7 → 7 | 4 → 6 |
+| Harbor | pro | 44.23 → 42.27 | 2 → 1 | 11 → 9 | 14 → 5 |
+| Harbor | ace | 41.88 → 39.95 | 2 → 2 | 10 → 12 | 17 → 13 |
+| Redrock | rookie | 79.03 → 78.57 | 1 → 1 | 8 → 6 | 10 → 4 |
+| Redrock | pro | 73.67 → 71.90 | 1 → 1 | 10 → 7 | 9 → 3 |
+| Redrock | ace | 73.30 → 68.73 | 3 → 3 | 7 → 11 | 20 → 4 |
+
+- AI barrier hits `107 → 41` (−62%); distinct contacts `60 → 67` (nose-to-tail touches that used to clip through now register); every difficulty step ≥ `2.3 s` on every track (Pro vs Ace was ~`1 s`, Ace slower than Pro on Greenvale).
+- Handling stats unchanged (improvement 7 not done): all 8 cars brake 100→0 km/h in `9.3–9.5 m` and reach 90% steering in `183 ms`.
+
+### 5.3 Automated suite
+
+| Check | Result |
+|---|---|
+| `npx vitest run` | `8` files: `49` passed, `4` skipped (`tests/cameraShake.test.js`, parked for improvement 6) |
+| `npm run build` | clean (`0` errors) |
+| New tests | `tests/renderInterpolation.test.js` (4), `tests/aiBalance.test.js` (3), 3 box-collision tests in `tests/coreSystems.test.js` |
