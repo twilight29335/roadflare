@@ -27,6 +27,7 @@ export function createRaceScene({
   chaseCamera,
   audioEngine,
   getSpeedUnit = () => 'kmh',
+  getFairRivals = () => true,
   onRaceFinished
 }) {
   const root = new THREE.Group();
@@ -178,6 +179,7 @@ export function createRaceScene({
       aiRivals,
       referenceBestTimeSec,
       referenceBestLapSec,
+      getFairRivals,
       onCountdownTick: (n) => {
         if (audioEngine) audioEngine.playCountdown(n);
       },
@@ -346,8 +348,23 @@ export function createRaceScene({
         audioEngine?.playDriftTierReady?.(pst.justChargedDriftTier);
       }
       if (pst.justTriggeredDriftPop > 0) {
-        audioEngine?.playDriftReleasePop?.(pst.justTriggeredDriftPop);
-        chaseCamera?.addShake?.(pst.justTriggeredDriftPop >= 2 ? 0.22 : 0.12);
+        const tier = pst.justTriggeredDriftPop;
+        audioEngine?.playDriftReleasePop?.(tier);
+        chaseCamera?.addShake?.(tier >= 2 ? 0.22 : 0.12);
+        chaseCamera?.addFovKick?.(tier >= 2 ? 1.0 : 0.6);
+        if (vfxManager && playerCar) {
+          const p = playerCar.carPhysicsRoot.position;
+          const backX = Math.sin(pst.headingYawRad);
+          const backZ = Math.cos(pst.headingYawRad);
+          const sparks = tier >= 2 ? 22 : 12;
+          for (let i = 0; i < sparks; i++) {
+            vfxManager.spawnDriftTierSpark(p.x + backX * 2.1, p.y + 0.2, p.z + backZ * 2.1, backX, backZ, tier);
+          }
+        }
+        if (raceSession.sessionState.calloutTimer <= 0.1) {
+          raceSession.sessionState.calloutText = tier >= 2 ? 'DRIFT BOOST II  +10% N2O' : 'DRIFT BOOST  +5% N2O';
+          raceSession.sessionState.calloutTimer = 1.1;
+        }
       }
       if (pst.justTriggeredSlingshot) {
         audioEngine?.playSlingshotBurst?.();

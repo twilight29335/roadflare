@@ -31,8 +31,9 @@ export const AI_DIFFICULTY_LEVELS = Object.freeze({
 export const AI_RIVAL_ROSTER = Object.freeze([
   {
     id: 'rival-1',
-    name: 'Elena Rossi',
+    name: 'Bea Santos',
     trait: 'Apex Hunter',
+    intro: 'Leaves no room on the inside of a corner.',
     carId: 'veloce-strada',
     modelKey: 'supercar-wedge',
     paintHex: 0xff6b1a,
@@ -45,8 +46,9 @@ export const AI_RIVAL_ROSTER = Object.freeze([
   },
   {
     id: 'rival-2',
-    name: 'Marcus Vance',
+    name: 'Miguel Valdez',
     trait: 'Draft Tactician',
+    intro: 'Sits in your slipstream, then strikes.',
     carId: 'spectre-vanta',
     modelKey: 'supercar-gtr',
     paintHex: 0x1d6ff2,
@@ -60,8 +62,9 @@ export const AI_RIVAL_ROSTER = Object.freeze([
   },
   {
     id: 'rival-3',
-    name: 'Sofia Lind',
+    name: 'Carmela Reyes',
     trait: 'Precision Pro',
+    intro: 'Never misses a braking point.',
     carId: 'apex-v12',
     modelKey: 'supercar-v12',
     paintHex: 0x8b5cf6,
@@ -74,8 +77,9 @@ export const AI_RIVAL_ROSTER = Object.freeze([
   },
   {
     id: 'rival-4',
-    name: 'Kenji Sato',
+    name: 'Paolo Lim',
     trait: 'Drift Specialist',
+    intro: 'Fastest through tight town corners.',
     carId: 'kuro-rx',
     modelKey: 'supercar-rx',
     paintHex: 0x10b981,
@@ -88,8 +92,9 @@ export const AI_RIVAL_ROSTER = Object.freeze([
   },
   {
     id: 'rival-5',
-    name: 'Viktor Novak',
+    name: 'Rommel Bautista',
     trait: 'Muscle Defender',
+    intro: 'Hard to pass once in front.',
     carId: 'titan-v8',
     modelKey: 'supercar-muscle',
     paintHex: 0xf5b700,
@@ -102,3 +107,45 @@ export const AI_RIVAL_ROSTER = Object.freeze([
     biomeSkill: { countryside: 0.985, town: 0.97, desert: 1.03 }
   }
 ]);
+
+/**
+ * The one rival to point out before a race, with the reason shown to the player.
+ * Cup rounds after the first: the rival closest to you on Cup points.
+ * Otherwise: the rival with the best head-to-head record against you this session,
+ * or failing that, the rival strongest on this track's terrain.
+ * `headToHead` maps rival id -> { theirWins, yourWins }; `cupTotals` maps id -> points (player is 'player').
+ */
+export function pickRivalToWatch({ trackTheme, headToHead = {}, cupTotals = null } = {}) {
+  const roster = AI_RIVAL_ROSTER;
+  if (cupTotals && Object.values(cupTotals).some((v) => v > 0)) {
+    const mine = cupTotals.player || 0;
+    let best = null;
+    for (const r of roster) {
+      const diff = (cupTotals[r.id] || 0) - mine;
+      if (!best || Math.abs(diff) < Math.abs(best.diff) || (Math.abs(diff) === Math.abs(best.diff) && diff > best.diff)) {
+        best = { rival: r, diff };
+      }
+    }
+    const n = Math.abs(best.diff);
+    const pts = n === 1 ? 'pt' : 'pts';
+    const reason =
+      best.diff > 0 ? `Cup nemesis, ${n} ${pts} ahead of you` : best.diff < 0 ? `Cup nemesis, ${n} ${pts} behind you` : 'Cup nemesis, level on points';
+    return { rival: best.rival, reason };
+  }
+
+  let leader = null;
+  for (const r of roster) {
+    const rec = headToHead[r.id];
+    if (!rec) continue;
+    const margin = rec.theirWins - rec.yourWins;
+    if (margin > 0 && (!leader || margin > leader.margin)) leader = { rival: r, margin, rec };
+  }
+  if (leader) {
+    return { rival: leader.rival, reason: `Leads you ${leader.rec.theirWins}–${leader.rec.yourWins} this session` };
+  }
+
+  let fastest = roster[0];
+  const pace = (r) => (r.skill || 1) * (r.biomeSkill?.[trackTheme] || 1);
+  for (const r of roster) if (pace(r) > pace(fastest)) fastest = r;
+  return { rival: fastest, reason: 'Strongest on this track' };
+}

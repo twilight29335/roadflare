@@ -8,7 +8,9 @@ import {
   SMAAPreset,
   VignetteEffect,
   ToneMappingEffect,
-  ToneMappingMode
+  ToneMappingMode,
+  HueSaturationEffect,
+  BrightnessContrastEffect
 } from 'postprocessing';
 
 /**
@@ -49,12 +51,19 @@ export function createPostFX({ renderer, scene, camera, enabled = true }) {
     mode: ToneMappingMode.ACES_FILMIC
   });
 
+  // One shared grade for every track: slightly less saturation and a touch more contrast,
+  // so the bright low-poly scenery sits closer to the photo skies and glossy cars.
+  const saturationEffect = new HueSaturationEffect({ saturation: -0.12 });
+  const contrastEffect = new BrightnessContrastEffect({ contrast: 0.07 });
+
   const effectPass = new EffectPass(
     camera,
     smaaEffect,
     bloomEffect,
     vignetteEffect,
-    toneMappingEffect
+    toneMappingEffect,
+    saturationEffect,
+    contrastEffect
   );
   composer.addPass(effectPass);
 

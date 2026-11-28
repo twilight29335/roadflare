@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RENDER_PROFILE } from './Renderer.js';
+import { RENDER_PROFILE, SHADOW_PROXY_LAYER } from './Renderer.js';
 
 /**
  * Per-theme daytime atmosphere: Poly Haven 2K Pure Sky HDRI + PMREM IBL,
@@ -98,6 +98,7 @@ export function createEnvironmentController({ scene, renderer, assetManager }) {
   sunLight.shadow.camera.bottom = -shadowRadius;
   sunLight.shadow.bias = -0.00025;
   sunLight.shadow.normalBias = 0.020;
+  sunLight.shadow.camera.layers.enable(SHADOW_PROXY_LAYER);
 
   scene.add(sunLight);
   scene.add(sunLight.target);

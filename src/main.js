@@ -16,6 +16,7 @@ import { createChaseCameraController } from './vehicle/ChaseCameraController.js'
 import { createVfxManager } from './vfx/VfxManager.js';
 import { createAudioEngine } from './audio/AudioEngine.js';
 import { createRaceScene } from './race/RaceScene.js';
+import { pickRivalToWatch } from './race/AiPersonalities.js';
 import { createHudController } from './ui/HudController.js';
 import { createMenuController } from './ui/MenuController.js';
 import { createMenuNavigator } from './ui/MenuNavigator.js';
@@ -226,6 +227,7 @@ const raceScene = createRaceScene({
   chaseCamera,
   audioEngine,
   getSpeedUnit: () => saveSystem.data.settings.speedUnit || 'kmh',
+  getFairRivals: () => saveSystem.data.settings.fairRivals !== false,
   onRaceFinished: (summary) => {
     const outcome = saveSystem.recordRaceResult({
       trackId: summary.trackId,
@@ -244,6 +246,9 @@ const raceScene = createRaceScene({
       speedTrapBeaten: summary.speedTrapBeaten || 0,
       topSpeedKmh: summary.topSpeedKmh || 0
     });
+    if (summary.mode !== 'time-attack') {
+      saveSystem.recordHeadToHead(summary.standings);
+    }
 
     let cupSummary = null;
     if (cupSession) {
@@ -468,7 +473,15 @@ function launchRace(trackId, { mode = 'race' } = {}) {
   const cupMeta = cupSession
     ? { round: cupSession.roundIndex + 1, totalRounds: cupSession.trackIds.length }
     : null;
-  hudController.setupMinimap(loaded.sampledTrack, loaded.raceSession.racers, { cupMeta, mode });
+  const rivalToWatch =
+    mode === 'time-attack'
+      ? null
+      : pickRivalToWatch({
+          trackTheme: trackDef.theme,
+          headToHead: saveSystem.data.headToHead,
+          cupTotals: cupSession?.snapshotBeforeRound || null
+        });
+  hudController.setupMinimap(loaded.sampledTrack, loaded.raceSession.racers, { cupMeta, mode, rivalToWatch });
   hudController.setCameraModeLabel(chaseCamera.getMode());
 
   // Compile every shader the race can use (track, scenery, cars, hidden VFX pools) before the

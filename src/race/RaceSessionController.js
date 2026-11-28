@@ -24,7 +24,8 @@ export function createRaceSessionController({
   onPerfectLaunch = null,
   onOverRevLaunch = null,
   onCollision = null,
-  onRaceFinished = null
+  onRaceFinished = null,
+  getFairRivals = () => true
 }) {
   let track = sampledTrack;
   let racingLine = buildRacingLine(track);
@@ -712,7 +713,8 @@ export function createRaceSessionController({
             allRacers: racers,
             selfRacer: r,
             playerRacer: racers[0],
-            difficultyId
+            difficultyId,
+            fairRivals: getFairRivals()
           });
           updateRacerCheckpointsAndLaps(r);
         }
@@ -778,7 +780,8 @@ export function createRaceSessionController({
           allRacers: racers,
           selfRacer: r,
           playerRacer: racers[0],
-          difficultyId
+          difficultyId,
+          fairRivals: getFairRivals()
         });
       }
     }

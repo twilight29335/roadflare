@@ -210,6 +210,7 @@ export function createHudController({
   const elIntroBanner = document.getElementById('hud-intro-banner');
   const elIntroKicker = document.getElementById('hud-intro-kicker');
   const elIntroTitle = document.getElementById('hud-intro-title');
+  const elIntroRival = document.getElementById('hud-intro-rival');
   const elStartLights = document.getElementById('hud-start-lights');
   const gantryLamps = elStartLights ? Array.from(elStartLights.querySelectorAll('.gantry-lamp')) : [];
   const elCountdown = document.getElementById('hud-countdown');
@@ -415,7 +416,7 @@ export function createHudController({
     elTaTargetsList.innerHTML = rows.join('');
   }
 
-  function setupMinimap(sampledTrack, racers, { cupMeta = null, mode = 'race' } = {}) {
+  function setupMinimap(sampledTrack, racers, { cupMeta = null, mode = 'race', rivalToWatch = null } = {}) {
     if (!elMinimapSvg) return;
     lastRank = null;
     lastCountdownDisplayed = '';
@@ -481,6 +482,16 @@ export function createHudController({
 
     if (elIntroTitle) elIntroTitle.textContent = activeTrackMeta.name;
     if (elIntroKicker) elIntroKicker.textContent = activeTrackMeta.format;
+    if (elIntroRival) {
+      const r = rivalToWatch?.rival;
+      elIntroRival.classList.toggle('hidden', !r);
+      if (r) {
+        document.getElementById('hud-intro-rival-reason').textContent = `Rival to watch · ${rivalToWatch.reason}`;
+        document.getElementById('hud-intro-rival-dot').style.background = r.dotColor;
+        document.getElementById('hud-intro-rival-name').textContent = r.name;
+        document.getElementById('hud-intro-rival-intro').textContent = `— ${r.intro}`;
+      }
+    }
 
     if (elMinimapTrackName) {
       elMinimapTrackName.textContent = sampledTrack.name.replace(/\s+(Circuit|Sprint|GP)$/i, '').toUpperCase();

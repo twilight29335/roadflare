@@ -25,6 +25,24 @@ const _lookSample = {
  * - Fair difficulty scaling + subtle rubber-banding (never blatantly cheats)
  * - Automatic stuck recovery
  */
+
+/**
+ * Pace multiplier from the rival's gap to the player (positive gap = rival ahead).
+ * Rivals far ahead ease off so a trailing player can catch up. Rivals far behind
+ * only speed up past their normal pace when Fair Rivals is off.
+ */
+export function computeRubberBand(gapMeters, diff, fairRivals = true) {
+  if (gapMeters < -40) {
+    if (fairRivals) return 1.0;
+    const behindFrac = THREE.MathUtils.clamp((-gapMeters - 40) / 90, 0, 1);
+    return 1.0 + diff.rubberBandUp * behindFrac;
+  }
+  if (gapMeters > 35) {
+    const aheadFrac = THREE.MathUtils.clamp((gapMeters - 35) / 85, 0, 1);
+    return 1.0 - diff.rubberBandDown * aheadFrac;
+  }
+  return 1.0;
+}
 export function createAiRivalController({
   profile,
   carWrapper,
@@ -76,7 +94,7 @@ export function createAiRivalController({
     aiState.isUsingNitro = false;
   }
 
-  function updateFixed(dt, { sampledTrack, racingLine, allRacers, selfRacer, playerRacer, difficultyId = 'pro' }) {
+  function updateFixed(dt, { sampledTrack, racingLine, allRacers, selfRacer, playerRacer, difficultyId = 'pro', fairRivals = true }) {
     const diff = AI_DIFFICULTY_LEVELS[difficultyId] || AI_DIFFICULTY_LEVELS.pro;
     const vst = vehicleController.state;
     const N = sampledTrack.samples.length;
@@ -258,15 +276,7 @@ export function createAiRivalController({
     let classMatch = 1.0;
     if (playerRacer) {
       gapMeters = selfRacer.totalProgressMeters - playerRacer.totalProgressMeters;
-      if (gapMeters < -40) {
-        // Progressive catch-up when trailing behind player
-        const behindFrac = THREE.MathUtils.clamp((-gapMeters - 40) / 90, 0, 1);
-        rubberBand = 1.0 + diff.rubberBandUp * behindFrac;
-      } else if (gapMeters > 35) {
-        // Progressive ease-off when far ahead so races stay wheel-to-wheel
-        const aheadFrac = THREE.MathUtils.clamp((gapMeters - 35) / 85, 0, 1);
-        rubberBand = 1.0 - diff.rubberBandDown * aheadFrac;
-      }
+      rubberBand = computeRubberBand(gapMeters, diff, fairRivals);
 
       // Match AI pace bracket smoothly to player's vehicle class (so Trucks/SUVs/Buggies & Hypercars all race fairly)
       const pBase = playerRacer.controller?.getBaseMaxSpeedMps?.() || 65.0;

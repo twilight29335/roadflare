@@ -1,0 +1,442 @@
+<title>Roadflare Showcase Scan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a race-control timing sheet. One reading column, ranked rows like a classification, tagged findings. */
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --ink: #17181c;
+  --muted: #5d606b;
+  --rule: #dcdad4;
+  --accent: #e4531b;
+  --accent-ink: #ffffff;
+  --tint: #fbe9e0;
+  --good: #1f7a4d;
+  --mid: #9a6a00;
+  --low: #6a6f7b;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121317; --surface: #1b1d22; --ink: #ecebe7; --muted: #a2a5ae; --rule: #2e3138;
+    --accent: #ff7a45; --accent-ink: #15161a; --tint: #3a2219; --good: #5cc98f; --mid: #e0b24a; --low: #9aa0ab;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121317; --surface: #1b1d22; --ink: #ecebe7; --muted: #a2a5ae; --rule: #2e3138;
+  --accent: #ff7a45; --accent-ink: #15161a; --tint: #3a2219; --good: #5cc98f; --mid: #e0b24a; --low: #9aa0ab;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); letter-spacing: .01em; text-transform: uppercase; }
+h2 { font-size: 1.9rem; text-transform: uppercase; letter-spacing: .02em; }
+h3 { font-size: 1.35rem; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kicker { font: 500 .75rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+header { display: grid; gap: 14px; padding-bottom: 28px; border-bottom: 3px solid var(--ink); }
+header .stripe { height: 10px; width: 120px; background: repeating-linear-gradient(90deg, var(--ink) 0 10px, var(--bg) 10px 20px); }
+.lede { font-size: 1.05rem; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font: 400 .82rem/1.4 var(--mono); color: var(--muted); }
+.facts b { color: var(--ink); font-weight: 500; }
+section { display: grid; gap: 18px; padding-top: 44px; }
+.sec-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
+.sec-head .num { font: 700 1.9rem/1 var(--display); color: var(--accent); }
+.note { background: var(--tint); border-left: 4px solid var(--accent); padding: 12px 16px; border-radius: 2px; }
+.note p { max-width: none; }
+.tbl { overflow-x: auto; border: 1px solid var(--rule); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+th { font: 500 .72rem/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.pos { font: 700 1.3rem/1 var(--display); color: var(--muted); width: 2.2rem; }
+td.score { font: 500 1rem/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { display: inline-block; width: 60px; height: 6px; background: var(--rule); margin-left: 6px; vertical-align: middle; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.tag { display: inline-block; font: 500 .68rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 2px; color: var(--muted); white-space: nowrap; }
+.tag.out { border-color: var(--accent); color: var(--accent); }
+.game { background: var(--surface); border: 1px solid var(--rule); display: grid; gap: 12px; padding: 20px; }
+.game-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+.game-top .pos { font: 700 1.6rem/1 var(--display); color: var(--accent); }
+.game .one { color: var(--muted); }
+dl { display: grid; grid-template-columns: 11rem 1fr; gap: 8px 18px; margin: 0; font-size: .92rem; }
+dt { font: 500 .72rem/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+dd { margin: 0; min-width: 0; }
+dd.copy { color: var(--good); }
+dd.avoid { color: var(--accent); }
+.obs { font: 500 .68rem/1 var(--mono); color: var(--muted); border: 1px solid var(--rule); padding: 2px 4px; margin-right: 4px; border-radius: 2px; }
+ul.clean { margin: 0; padding-left: 1.1rem; display: grid; gap: 8px; max-width: 74ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.col { background: var(--surface); border: 1px solid var(--rule); padding: 16px 18px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.col h3 { font-size: 1.15rem; text-transform: uppercase; letter-spacing: .03em; }
+.lvl { font: 600 .72rem/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.lvl.h { color: var(--good); } .lvl.m { color: var(--mid); } .lvl.l { color: var(--low); }
+ol.top { margin: 0; padding: 0; list-style: none; counter-reset: t; display: grid; gap: 12px; }
+ol.top li { counter-increment: t; display: grid; grid-template-columns: 3rem 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--rule); padding: 14px 16px; align-items: start; }
+ol.top li::before { content: "P" counter(t); font: 700 1.7rem/1 var(--display); color: var(--accent); }
+ol.top b { display: block; margin-bottom: 4px; }
+.reviewed td:first-child { white-space: nowrap; font-weight: 500; }
+footer { padding-top: 48px; color: var(--muted); font-size: .85rem; display: grid; gap: 6px; }
+@media (max-width: 640px) {
+  dl { grid-template-columns: 1fr; gap: 2px; }
+  dd { margin-bottom: 8px; }
+  .game { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="stripe" aria-hidden="true"></div>
+  <span class="kicker">Competitive scan · threejs.org showcase · 28 Nov 2026</span>
+  <h1>Roadflare Showcase Scan</h1>
+  <p class="lede">I went through the Three.js showcase looking for games like Roadflare. I opened 26 showcase projects plus 2 close matches from the Three.js forum, and played a local build of Roadflare to compare.</p>
+  <div class="facts">
+    <span><b>26</b> showcase projects opened</span>
+    <span><b>2</b> outside matches opened</span>
+    <span><b>12</b> ranked</span>
+    <span><b>4</b> dead or stuck links</span>
+  </div>
+</header>
+
+<section>
+  <div class="sec-head"><span class="num">00</span><h2>Scope and limits</h2></div>
+  <p><b>Your game, as I read it from the README and design doc:</b> Roadflare is a single-player 3D arcade racer for desktop browsers (gamepad and touch also work). You race five named AI rivals across three daytime tracks (Greenvale, Harbor Town, Redrock Canyon), unlock them with top-3 finishes, then run a three-round Cup. It has a third-person chase camera, realistic-leaning visuals with HDR skies, and 8 cars. It's aimed at ages 13+, casual to mid-level players, and it's a prototype for a Unity port. Progress lasts one session by design.</p>
+  <div class="note"><p><b>What I could and couldn't test.</b> The browser tool can tap keys but can't hold them, so I couldn't really drive any of these games. Nothing here judges handling feel. What I report comes from menus, HUDs, load screens, store pages and forum threads. Each claim is marked as what I saw, what a page says, or my own inference. Load times were taken by hand on one machine and connection, so treat them as rough.</p></div>
+  <div class="note"><p><b>Fewer than 8 close matches in the showcase.</b> Only three showcase entries are racers against AI opponents (Road Thruster, VECTOR, and Project Endurance in some modes). The rest of the driving entries are time trials, open-world drives or tech demos. I filled the gap with two Three.js arcade racers from the forum's Showcase category (marked <span class="tag out">outside</span>). itch.io blocked me with a bot check, so I couldn't use it.</p></div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">01</span><h2>Ranked by similarity</h2></div>
+  <p>Scored 1–10 on genre, mechanics, camera, art style and audience, compared with Roadflare.</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>#</th><th>Game</th><th>Genre</th><th>Score</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td class="pos">1</td><td><a href="https://afterglow86.com">Afterglow 86</a> <span class="tag out">outside</span></td><td>Arcade racer, campaign</td><td class="score">9<span class="bar"><i style="width:90%"></i></span></td><td>Drift, boost meter, named rivals, garage, chase cam, stage unlocks. Differs: neon night style, takedowns, boss races.</td></tr>
+      <tr><td class="pos">2</td><td><a href="https://bmw-motorsport.vercel.app">M / DRIVE</a> <span class="tag out">outside</span></td><td>Arcade circuit racer</td><td class="score">9<span class="bar"><i style="width:90%"></i></span></td><td>12-car AI field, nitro, drift, Quick Race and 3-lap Grand Prix, garage with paint. Differs: stunt mode, real BMW cars.</td></tr>
+      <tr><td class="pos">3</td><td><a href="https://wavedash.com/games/vector-anti-gravity-racing">VECTOR: Anti-Gravity Racing</a></td><td>Anti-grav combat racer</td><td class="score">7<span class="bar"><i style="width:70%"></i></span></td><td>Races vs 7 CPU pilots, medal career, time trials. Differs: sci-fi craft, weapons.</td></tr>
+      <tr><td class="pos">4</td><td><a href="https://roadthruster.versezero.com/">Road Thruster</a></td><td>Arcade stunt racer</td><td class="score">7<span class="bar"><i style="width:70%"></i></span></td><td>Seven rivals, boost, position HUD, minimap. Differs: night roads, wall and ceiling riding.</td></tr>
+      <tr><td class="pos">5</td><td><a href="https://endurance-racing.vercel.app/">Project Endurance</a></td><td>Realistic-leaning driving, modes</td><td class="score">7<span class="bar"><i style="width:70%"></i></span></td><td>Closest in visual style (real-looking car, chase cam, circuit). Differs: rain, free drive and challenges rather than AI races.</td></tr>
+      <tr><td class="pos">6</td><td><a href="https://ridetales.lumaris.works/">Ride Tales</a></td><td>Stylized open-world driving</td><td class="score">6<span class="bar"><i style="width:60%"></i></span></td><td>Daytime scenic driving, timed races, challenges. Differs: open world, races against the clock.</td></tr>
+      <tr><td class="pos">7</td><td><a href="https://www.kodub.com/apps/polytrack">PolyTrack</a></td><td>Time-trial racer, editor</td><td class="score">6<span class="bar"><i style="width:60%"></i></span></td><td>Short tracks, checkpoints, records, ghosts. Differs: low-poly, no AI rivals, track editor.</td></tr>
+      <tr><td class="pos">8</td><td><a href="https://mrdoob.github.io/Starter-Kit-Racing/">Starter Kit Racing</a></td><td>Racing starter kit</td><td class="score">5<span class="bar"><i style="width:50%"></i></span></td><td>Lap timer racing on a circuit. Differs: toy look, top-down chase, no rivals.</td></tr>
+      <tr><td class="pos">9</td><td><a href="http://hexgl.bkcore.com/">HexGL</a></td><td>Futuristic racer</td><td class="score">5<span class="bar"><i style="width:50%"></i></span></td><td>Fast racer with a chase cam. Differs: hover craft, older, time-based.</td></tr>
+      <tr><td class="pos">10</td><td><a href="https://teleoperator.mindblown.ai/?car=roadster">Teleoperator</a></td><td>City driving, story</td><td class="score">3<span class="bar"><i style="width:30%"></i></span></td><td>Garage and car choice. Differs: story missions, no racing seen.</td></tr>
+      <tr><td class="pos">11</td><td><a href="https://slowroads.io/">Slow Roads</a></td><td>Endless relaxed drive</td><td class="score">3<span class="bar"><i style="width:30%"></i></span></td><td>Daytime countryside driving. Differs: no racing, no goals.</td></tr>
+      <tr><td class="pos">12</td><td><a href="https://meticulai.com/games/lost-marbles/">Lost Marbles</a></td><td>Marble racing royale</td><td class="score">3<span class="bar"><i style="width:30%"></i></span></td><td>Race with checkpoint eliminations and bots. Differs: marbles, 50-player online.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">02</span><h2>Per-game analysis</h2></div>
+  <p><span class="obs">Saw</span> = I saw it in the game. <span class="obs">Page</span> = the game's page, store listing or forum post says it. <span class="obs">Guess</span> = my inference. Fields I couldn't check say so.</p>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">1</span><h3><a href="https://afterglow86.com">Afterglow 86</a></h3><span class="tag out">outside · Three.js forum</span></div>
+    <p class="one">Synthwave arcade racer with a campaign across three worlds, drift and boost, rivals you can knock into walls, and a boss race at the end of each world.</p>
+    <dl>
+      <dt>Shared / different</dt><dd>Same core: drift on Space, boost on Shift, named rivals, unlock-by-result campaign, garage, chase cam. Different: neon night look, takedowns, boss races, CRT-filtered UI.</dd>
+      <dt>Core loop</dt><dd><span class="obs">Saw</span> Each stage card lists the route, laps (2), rivals (2), best time, the finish needed to win ("Top 2") and rival difficulty (Easy/Normal/Hard). Stages give stars: 27 in total. The next world opens after "6 more ★ in City or beat Nova" (the boss).</dd>
+      <dt>Controls, camera, onboarding</dt><dd><span class="obs">Saw</span> A boot screen, then Campaign / Quick Race / Options. Campaign first offers a 7-lesson Driving School (drive, drift, boost, draft, overtake, takedown), "each one waits while you read it", or a skip straight to stage 1-1. Before the start it shows "REV TO WARM UP". <span class="obs">Page</span> No gamepad yet, and the developer calls mobile "iffy".</dd>
+      <dt>Visuals on a budget</dt><dd><span class="obs">Saw</span> Night city with emissive windows, a wireframe-grid road with reflections, and heavy CRT noise as a post effect. <span class="obs">Guess</span> Darkness plus emissive materials hides low-detail geometry cheaply.</dd>
+      <dt>Audio, UI, polish</dt><dd><span class="obs">Saw</span> A strong UI identity. The garage has stat bars, a dyno-pull chart, a per-car logbook (0/10 tracks) and a one-line trait per car ("Cruiser · boost from drafting and overtakes"). Standings show gaps in metres. I didn't evaluate audio.</dd>
+      <dt>Load, perf, mobile</dt><dd><span class="obs">Saw</span> About 10 s to "press any key", then a few seconds into a race.</dd>
+      <dt>Progression</dt><dd>Stars per stage, worlds gated by stars or a boss win, 10 cars all open from the start.</dd>
+      <dt>Monetization / sharing / MP</dt><dd>None seen. <span class="obs">Page</span> The developer lists multiplayer and upgrades as plans.</dd>
+      <dt>Reception</dt><dd><span class="obs">Page</span> <a href="https://discourse.threejs.org/t/i-made-a-synthwave-racer-game-in-threejs-this-tech-is-amazing/94918">Forum thread</a>: one player spent 10 minutes getting corners right. Another got stuck on the "SIT BEHIND ECHO" tutorial step and found races too easy.</dd>
+      <dt>Copy</dt><dd class="copy">A stage card that states the win condition. One-line car traits. Rival difficulty chosen per stage.</dd>
+      <dt>Avoid</dt><dd class="avoid">Tutorial steps with unclear success conditions. Rivals too easy for the first stages, which a player reported.</dd>
+    </dl>
+  </article>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">2</span><h3><a href="https://bmw-motorsport.vercel.app">M / DRIVE</a></h3><span class="tag out">outside · Three.js forum</span></div>
+    <p class="one">Arcade circuit racer with 12 AI cars, nitro, drift, ramps and stunt cameras. An unofficial BMW fan project.</p>
+    <dl>
+      <dt>Shared / different</dt><dd>Very close to Roadflare: an AI field, nitro, drift, Quick Race (1 lap) and Grand Prix (3 laps), three themed tracks (Alpine, Jungle, Neon Downtown). Different: Stunt Run mode (90 s), barrel rolls, real licensed-looking cars.</dd>
+      <dt>Core loop</dt><dd><span class="obs">Saw</span> A one-page menu: choose car, setup (Road / Circuit / Drift), finish and livery, track and mode. The round card reads "One lap. Twelve BMWs. Fight for the podium." with 3.4 km · 1 lap · 12 drivers.</dd>
+      <dt>Controls, camera, onboarding</dt><dd><span class="obs">Page</span> WASD, Space drift, Shift nitro, C camera, R recovery. That's almost exactly Roadflare's layout. <span class="obs">Saw</span> A "Watch hot lap" button.</dd>
+      <dt>Visuals on a budget</dt><dd><span class="obs">Page</span> glTF cars, HDR environment lighting, clearcoat paint, selective bloom, instanced track scenery, Rapier raycast vehicles.</dd>
+      <dt>Audio, UI, polish</dt><dd><span class="obs">Saw</span> A clean garage with a Quality Auto/Premium switch in the header.</dd>
+      <dt>Load, perf, mobile</dt><dd><span class="obs">Saw</span> The menu showed in about 10 s, but "Preparing circuit" was still running after about 25 s, so I never reached a race.</dd>
+      <dt>Progression</dt><dd>Not seen beyond mode choice.</dd>
+      <dt>Monetization / sharing / MP</dt><dd>None. Single-player.</dd>
+      <dt>Reception</dt><dd><span class="obs">Page</span> <a href="https://discourse.threejs.org/t/m-drive-a-three-js-arcade-racer-with-rapier-physics-nitro-and-cinematic-stunts/96147">Forum post</a> with 110 views and no replies.</dd>
+      <dt>Copy</dt><dd class="copy">Preparing the track while the player is still choosing a car. A "watch a lap" demo button. Setup presets as an easy choice.</dd>
+      <dt>Avoid</dt><dd class="avoid">A loading step with no progress and no end. Real car brands, which bring licensing risk; Roadflare's fictional names are the right call.</dd>
+    </dl>
+  </article>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">3</span><h3><a href="https://wavedash.com/games/vector-anti-gravity-racing">VECTOR: Anti-Gravity Racing</a></h3><span class="tag">showcase</span></div>
+    <p class="one">Anti-gravity racer with weapons, five circuits, five craft and a 72-event career, hosted on Wavedash.</p>
+    <dl>
+      <dt>Shared / different</dt><dd>Racing against CPU rivals, a career with medals, time trials. Different: 700 km/h hover craft, rockets, mines, shields.</dd>
+      <dt>Core loop</dt><dd><span class="obs">Page</span> 72 career events over four tiers (Rookie to Phantom): races, speed laps, orb runs and five-race finals, with bronze, silver and gold medals. Every circuit also runs in reverse.</dd>
+      <dt>Controls, camera, onboarding</dt><dd><span class="obs">Page</span> Keyboard, controller or touch on desktop, phone or tablet. I didn't reach the race.</dd>
+      <dt>Visuals on a budget</dt><dd>Not assessed in game. I only saw the title screen.</dd>
+      <dt>Audio, UI, polish</dt><dd><span class="obs">Page</span> 18-track electronic soundtrack, 31 achievements.</dd>
+      <dt>Load, perf, mobile</dt><dd><span class="obs">Saw</span> About 30 s from opening the page to the title screen.</dd>
+      <dt>Progression</dt><dd>Tiered career, medals, achievements, leaderboards.</dd>
+      <dt>Monetization / sharing / MP</dt><dd><span class="obs">Page</span> Free with a donate button. Online rooms for 2–8 players. The platform pushes account sign-up for cloud saves.</dd>
+      <dt>Reception</dt><dd>No comments were visible on the page.</dd>
+      <dt>Copy</dt><dd class="copy">Reverse layouts that double the track list from the same assets.</dd>
+      <dt>Avoid</dt><dd class="avoid">A 30-second wait with nothing to do.</dd>
+    </dl>
+  </article>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">4</span><h3><a href="https://roadthruster.versezero.com/">Road Thruster</a></h3><span class="tag">showcase · trailer only</span></div>
+    <p class="one">Race seven rivals along walls, ceilings and night roads, using thrusters to jump, hover and boost.</p>
+    <dl>
+      <dt>Note</dt><dd>Pressing Play on VerseZero means agreeing to its Terms of Service, so I didn't start the game. Everything below is from the store page and the autoplaying trailer.</dd>
+      <dt>Shared / different</dt><dd>Arcade racing against 7 rivals with boost. Different: gravity-defying tracks, night setting.</dd>
+      <dt>Core loop</dt><dd><span class="obs">Page</span> "Beat seven rivals to the finish."</dd>
+      <dt>HUD</dt><dd><span class="obs">Saw, in trailer</span> Large position (5th) top left, "THRUST RING +15" score popup, minimap bottom left, round speedometer with a percentage.</dd>
+      <dt>Load, perf, mobile</dt><dd>Not tested.</dd>
+      <dt>Progression</dt><dd><span class="obs">Page</span> A leaderboard (empty). Version 54, updated 27 Nov 2026.</dd>
+      <dt>Monetization / sharing / MP</dt><dd><span class="obs">Page</span> Public matches, play with friends, party mode, platform sign-in for leaderboards.</dd>
+      <dt>Reception</dt><dd>0 comments on the page.</dd>
+      <dt>Copy</dt><dd class="copy">Score popups for skill moves (Roadflare already has drift and slipstream callouts).</dd>
+      <dt>Avoid</dt><dd class="avoid">A terms-of-service gate before the first second of play.</dd>
+    </dl>
+  </article>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">5</span><h3><a href="https://endurance-racing.vercel.app/">Project Endurance</a></h3><span class="tag">showcase</span></div>
+    <p class="one">Rain-soaked circuit driving in WebGPU and Three.js, with several modes off a tile menu.</p>
+    <dl>
+      <dt>Shared / different</dt><dd>The closest visual match: a realistic-looking GT car on a circuit, chase camera, drift. Different: wet weather, no AI race seen, modes built around free driving.</dd>
+      <dt>Core loop</dt><dd><span class="obs">Saw</span> Tiles for Free Drive, Rescue, Challenges ("goals on the ring · unlock cars"), Photo Run ("eight photographers · replay your lap"), Echo ("your past laps are the traffic"), and Multiplayer (public rooms, up to 4).</dd>
+      <dt>Controls, camera, onboarding</dt><dd><span class="obs">Saw</span> A contextual drift card: "Moving · 45+ km/h — AD steer into the turn · Space tap · W hold: it keeps sliding · lift off or countersteer to straighten out".</dd>
+      <dt>Visuals on a budget</dt><dd><span class="obs">Saw</span> Wet tarmac reflections, rain drops on the screen, an overcast sky. <span class="obs">Guess</span> Overcast lighting avoids hard shadows.</dd>
+      <dt>Audio, UI, polish</dt><dd><span class="obs">Saw</span> A radio popup naming the music track playing. A Time of Day tab.</dd>
+      <dt>Load, perf, mobile</dt><dd><span class="obs">Saw</span> About 14 s of "compiling shaders" with a percentage counter before the menu.</dd>
+      <dt>Progression</dt><dd>Challenges unlock cars. A Progress tab.</dd>
+      <dt>Monetization / sharing / MP</dt><dd>Multiplayer rooms and a Community tab. No monetization seen.</dd>
+      <dt>Copy</dt><dd class="copy">Echo mode: your own earlier laps become traffic to race. Tips that name the exact keys and speed.</dd>
+      <dt>Avoid</dt><dd class="avoid">A long shader compile before anything is on screen.</dd>
+    </dl>
+  </article>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">6</span><h3><a href="https://ridetales.lumaris.works/">Ride Tales</a></h3><span class="tag">showcase</span></div>
+    <p class="one">Stylized driving through real-world cities, with timed races, missions, challenges and achievements.</p>
+    <dl>
+      <dt>Shared / different</dt><dd>Bright, scenic, daytime driving with timed races. Different: open-world cities, races against the clock rather than rivals.</dd>
+      <dt>Core loop</dt><dd><span class="obs">Saw</span> One player → Free ride ("pick a city, pick the hour"), Races (171, filtered by continent, each with type, km and approximate minutes), Missions, Challenges (for example "Haruna Touge", "Pikes Peak Hill Climb"). Two-player and Online are marked "soon".</dd>
+      <dt>Controls, camera, onboarding</dt><dd><span class="obs">Saw</span> The city loading screen is a postcard ("Wien · drive and explore Austria") next to a controls card and a QR code: "your phone becomes the controller". The race intro card shows "Time to beat 5:32.0" and three icon steps: follow the line, pass every gate, beat the record.</dd>
+      <dt>Visuals on a budget</dt><dd><span class="obs">Saw</span> Warm painterly palette, simple buildings, strong sunset light.</dd>
+      <dt>Load, perf, mobile</dt><dd><span class="obs">Saw</span> About 10 s to the title, then about 25 s to load one city.</dd>
+      <dt>Progression</dt><dd>27 achievements (for example "drive 10 km", "visit 10 cities"), "Not raced yet" on each race.</dd>
+      <dt>Copy</dt><dd class="copy">A race intro card with a single clear goal. Using the loading wait to teach controls.</dd>
+      <dt>Avoid</dt><dd class="avoid">Load times that grow with each location.</dd>
+    </dl>
+  </article>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">7</span><h3><a href="https://www.kodub.com/apps/polytrack">PolyTrack</a></h3><span class="tag">showcase</span></div>
+    <p class="one">Low-poly time-trial racer with official, community and custom tracks.</p>
+    <dl>
+      <dt>Shared / different</dt><dd>Short tracks, checkpoints, chase cam. Different: no rivals, ghosts and records instead.</dd>
+      <dt>Core loop</dt><dd><span class="obs">Saw</span> Drops you onto "Summer 1" right away. The HUD shows checkpoints 0/3, Record, Current, Difference and km/h, with Exit, Watch (ghost) and Next Track at the top.</dd>
+      <dt>Onboarding</dt><dd><span class="obs">Saw</span> A single overlay line, "Welcome to PolyTrack! Use WASD or arrows to start driving".</dd>
+      <dt>Load</dt><dd><span class="obs">Saw</span> About 8 s from opening the page to driving.</dd>
+      <dt>Progression</dt><dd>Seasons of tracks (Summer, Winter…), records per track, a community browser with search and import.</dd>
+      <dt>Reception</dt><dd><span class="obs">Page, from search results; I didn't open these pages</span> <a href="https://www.crazygames.com/game/polytrack">CrazyGames</a> 8.9 from about 89k votes; <a href="https://kodub.itch.io/PolyTrack">itch.io</a> 4.7/5 from 563 ratings. Players praise racing ghosts and the editor. One complaint says it's "too shiny".</dd>
+      <dt>Copy</dt><dd class="copy">The current time vs record split, always on screen. Instant first race.</dd>
+      <dt>Avoid</dt><dd class="avoid">Little to avoid. Its weak point for your audience is having no opponents to beat.</dd>
+    </dl>
+  </article>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">8–9</span><h3>Starter Kit Racing and HexGL</h3><span class="tag">showcase</span></div>
+    <dl>
+      <dt><a href="https://mrdoob.github.io/Starter-Kit-Racing/">Starter Kit Racing</a></dt><dd><span class="obs">Saw</span> Loads in a few seconds. Toy-style low-poly circuit. HUD: lap, time, last, best. "Create new track" opens a tile editor. Copy: how little HUD a racer needs to read clearly.</dd>
+      <dt><a href="http://hexgl.bkcore.com/">HexGL</a></dt><dd><span class="obs">Saw</span> The start screen sets controls, quality, platform and godmode (an easy mode). Then one full-screen card shows the three controls (turn, accelerate, air brakes) before the race. The source is on GitHub. Copy: a one-screen controls card. Avoid: a ladder that's closed, which makes the game feel finished and abandoned.</dd>
+    </dl>
+  </article>
+
+  <article class="game">
+    <div class="game-top"><span class="pos">10–12</span><h3>Teleoperator, Slow Roads and Lost Marbles</h3><span class="tag">showcase</span></div>
+    <dl>
+      <dt><a href="https://teleoperator.mindblown.ai/?car=roadster">Teleoperator</a></dt><dd><span class="obs">Saw</span> Garage with a story character, "Make your own" car with AI, and real-brand vehicles (Waymo, Cybercab). A guest sign-in prompt. Avoid: real brands and sign-in nudges.</dd>
+      <dt><a href="https://slowroads.io/">Slow Roads</a></dt><dd><span class="obs">Saw</span> About 20 s to driving. An almost empty HUD. The road seed is in the URL, so a link is a shareable road. The changelog shows steady updates and a Steam demo. Copy: a shareable link to a specific run.</dd>
+      <dt><a href="https://meticulai.com/games/lost-marbles/">Lost Marbles</a></dt><dd><span class="obs">Saw</span> 50 marbles race and 10 are cut at each checkpoint. Solo vs 49 bots, quick play online, course builder. Copy: elimination as a race format.</dd>
+    </dl>
+  </article>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">03</span><h2>Patterns</h2></div>
+  <div class="cols">
+    <div class="col"><h3>Shared strengths</h3>
+      <ul class="clean">
+        <li>The goal is stated before the race: Afterglow's stage card, Ride Tales' "time to beat" card, M / DRIVE's round card.</li>
+        <li>Lots of events from few assets: reverse layouts (VECTOR), stars per stage (Afterglow), challenges on the same map (Endurance, Ride Tales).</li>
+        <li>Your own past runs as opponents: ghosts (PolyTrack), Echo traffic (Endurance), replay (Photo Run).</li>
+        <li>Short, situational tips instead of manuals (Endurance, PolyTrack, HexGL).</li>
+      </ul>
+    </div>
+    <div class="col"><h3>Common weaknesses</h3>
+      <ul class="clean">
+        <li>Long waits: 14 s (Endurance), about 25 s (Ride Tales per city), about 30 s (VECTOR), 25 s+ with no end (M / DRIVE), 30 s+ stuck (Formula).</li>
+        <li>Gates before play: terms of service (Road Thruster), sign-in nudges (Wavedash, Teleoperator, putt.day).</li>
+        <li>Rivals are names on a list. None of the AI racers I saw gave rivals a visible personality.</li>
+        <li>Night, rain and neon everywhere, so many of them look alike.</li>
+      </ul>
+    </div>
+    <div class="col"><h3>Techniques worth borrowing</h3>
+      <ul class="clean">
+        <li>Use the loading time: a controls card (Ride Tales) or loading the track while the player picks a car (M / DRIVE).</li>
+        <li>A one-line, mechanical car trait (Afterglow).</li>
+        <li>A "watch a lap" demo using the existing AI (M / DRIVE).</li>
+        <li>A run you can share as a link (Slow Roads' seed in the URL).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">04</span><h2>Gaps Roadflare could fill</h2></div>
+  <ul class="clean">
+    <li><b>Rivals with readable personalities.</b> Roadflare already gives each rival a behaviour (Elena takes inside lines, Viktor defends). In the code these traits live only in <code>AiPersonalities.js</code> and never reach the screen. None of the games I saw did this, so it's an open niche.</li>
+    <li><b>Bright daytime racing.</b> Of the AI racers here, Afterglow, Road Thruster and VECTOR's darker circuits lean neon or night, and Endurance is rain. Daytime countryside, harbor and canyon stand out.</li>
+    <li><b>Zero-friction play.</b> No account, no terms gate, no shader wait. Roadflare's session-only design already fits this.</li>
+    <li><b>Feedback on where you lost the race.</b> I didn't see any of them explain it. I reached few results screens, though, so this gap is unconfirmed.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">05</span><h2>Roadflare against the field</h2></div>
+  <p>From a local dev build on this machine (Vite at localhost). The main menu appeared in under 6 s, and Quick Race reached the race within a few seconds of the click. Locally, all 8 car models, textures and audio load before the menu. The three track skies (about 14 MB) stream in afterwards.</p>
+  <div class="cols">
+    <div class="col"><h3>Likely strong</h3>
+      <ul class="clean">
+        <li>Time from menu to race: a few seconds once the menu is up. The first load is a different story. The production build downloads about 21.7 MB before the menu, which works out to roughly 7 s at 25 Mbps and 17 s at 10 Mbps (estimated from file sizes, not timed). That's in the same range as the slower competitors.</li>
+        <li>Coaching and callouts are already in the HUD: drift and nitro tips the first time you need them, "SLIPSTREAM ELENA" with charge, a rival proximity radar, corner pace notes, a launch meter, a 5-lamp start.</li>
+        <li>Gamepad, touch and rebinding (Afterglow has no gamepad).</li>
+        <li>Three difficulty levels. Afterglow's players asked for tougher bots.</li>
+        <li>A complete race HUD: position, lap, time, best, standings with gaps, minimap.</li>
+      </ul>
+    </div>
+    <div class="col"><h3>Likely lagging</h3>
+      <ul class="clean">
+        <li>Number of events: 3 tracks and a cup, against 27 stages (Afterglow), 72 events (VECTOR) or 171 races (Ride Tales).</li>
+        <li>No way to race your own earlier runs.</li>
+        <li>The countdown banner shows only the event name and track, not what you need to do.</li>
+        <li>Rival personalities never reach the player.</li>
+      </ul>
+    </div>
+    <div class="col"><h3>Unclear without more info</h3>
+      <ul class="clean">
+        <li>Handling feel compared with the others. I couldn't hold keys in any game.</li>
+        <li>First load over a real connection (the production build is about 35 MB on disk).</li>
+        <li>Frame rate on ordinary laptops and phones.</li>
+        <li>How the results screens compare.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">06</span><h2>Recommendations</h2></div>
+  <p>Ordered by impact over effort. Everything here keeps the current graphics, adds no saved progress, and is UI, data or logic that carries over to the Unity port.</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Change</th><th>Evidence</th><th>Impact</th><th>Effort</th></tr></thead>
+    <tbody>
+      <tr><td><b>Put the goal on the countdown banner.</b> Add one line under the track name, for example "Top 3 unlocks Harbor Town · Gold 1:48".</td><td>Afterglow, Ride Tales and M / DRIVE all state the goal before the start. Roadflare's banner shows only "ROADFLARE CUP EVENT / GREENVALE CIRCUIT".</td><td><span class="lvl h">High</span></td><td><span class="lvl h">Low</span></td></tr>
+      <tr><td><b>Show rival personalities.</b> Name one "rival to watch" with their trait on the banner, and use traits in callouts the HUD already has ("VIKTOR DEFENDS THE INSIDE").</td><td>The gap in section 04: no game I saw does this, and the traits already exist in code.</td><td><span class="lvl h">High</span></td><td><span class="lvl m">Low–Med</span></td></tr>
+      <tr><td><b>Measure the real first load, then fill the wait.</b> Time the production build on a throttled connection, and show the controls card during any wait over about 3 s.</td><td>Competitors wait 14–30 s. Ride Tales turns its wait into a controls lesson.</td><td><span class="lvl m">Med–High</span></td><td><span class="lvl h">Low</span></td></tr>
+      <tr><td><b>Session personal-best ghost</b> in Time Attack, next to the gold ghost. Forgotten when the tab closes.</td><td>Players praise PolyTrack's ghosts. Endurance turns past laps into traffic.</td><td><span class="lvl m">Med</span></td><td><span class="lvl m">Med</span></td></tr>
+      <tr><td><b>Reverse layouts</b> of the three tracks, as extra events.</td><td>VECTOR runs every circuit in reverse. It would double Roadflare's tracks with no new art.</td><td><span class="lvl m">Med</span></td><td><span class="lvl m">Med</span></td></tr>
+      <tr><td><b>Bonus goals per event</b> that last the session, for example finish with no wall hits, win from the back, or three drift boosts.</td><td>Afterglow's 27 stars, Ride Tales' challenges and VECTOR's medals give each track replay value.</td><td><span class="lvl m">Med</span></td><td><span class="lvl m">Med</span></td></tr>
+      <tr><td><b>A one-line car trait</b> on garage tiles, mechanical rather than promotional ("Fast nitro charge · loose rear").</td><td>Afterglow's trait lines. Roadflare's car descriptions read as ad copy.</td><td><span class="lvl l">Low–Med</span></td><td><span class="lvl h">Low</span></td></tr>
+      <tr><td><b>"Watch a lap"</b> on the Events screen, using an existing AI driver.</td><td>M / DRIVE's hot-lap button. It teaches the racing line without a tutorial.</td><td><span class="lvl l">Low–Med</span></td><td><span class="lvl m">Med</span></td></tr>
+      <tr><td><b>Copyable result line</b>, for example "Roadflare · Greenvale · 1st · 1:47.9 · Gold", with a copy button on the results screen.</td><td>Slow Roads' shareable seeds. None of the AI racers I saw had a sharing hook.</td><td><span class="lvl l">Low</span></td><td><span class="lvl h">Low</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="cols">
+    <div class="col"><h3>Keep avoiding</h3>
+      <ul class="clean">
+        <li>Sign-in or terms screens before the first race.</li>
+        <li>Shader compile stalls. If any appear, warm shaders up with <code>renderer.compile</code> while the menu is showing.</li>
+        <li>Tutorial steps that block until a vague condition is met (Afterglow's "sit behind Echo").</li>
+        <li>Real car brands.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">07</span><h2>Do these first</h2></div>
+  <ol class="top">
+    <li><div><b>Goal line on the countdown banner.</b> A one-line text change in the intro banner, filled from the event's unlock rule and gold time.</div></li>
+    <li><div><b>Rival to watch, plus trait callouts.</b> Read <code>trait</code> from <code>AiPersonalities.js</code> into the banner and the existing callout pill.</div></li>
+    <li><div><b>Time the production build on a throttled connection.</b> If the menu takes over about 3 s, show the controls card while it loads.</div></li>
+    <li><div><b>Session personal-best ghost in Time Attack.</b> Reuse the gold-ghost path with the player's best lap from this session.</div></li>
+    <li><div><b>Reverse Greenvale as a trial.</b> If the AI racing line and checkpoints hold up, do the other two tracks.</div></li>
+  </ol>
+</section>
+
+<section>
+  <div class="sec-head"><span class="num">08</span><h2>Everything reviewed</h2></div>
+  <div class="tbl reviewed">
+  <table>
+    <thead><tr><th>Project</th><th>Source</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Afterglow 86</td><td><span class="tag out">forum</span></td><td>Kept, #1. Arcade racer with rivals and campaign.</td></tr>
+      <tr><td>M / DRIVE</td><td><span class="tag out">forum</span></td><td>Kept, #2. AI-field circuit racer. Race never finished loading.</td></tr>
+      <tr><td>VECTOR</td><td><span class="tag">showcase</span></td><td>Kept, #3. Reached the title screen only.</td></tr>
+      <tr><td>Road Thruster</td><td><span class="tag">showcase</span></td><td>Kept, #4. Trailer only, because Play needs agreeing to the terms.</td></tr>
+      <tr><td>Project Endurance</td><td><span class="tag">showcase</span></td><td>Kept, #5.</td></tr>
+      <tr><td>Ride Tales</td><td><span class="tag">showcase</span></td><td>Kept, #6.</td></tr>
+      <tr><td>PolyTrack</td><td><span class="tag">showcase</span></td><td>Kept, #7.</td></tr>
+      <tr><td>Starter Kit Racing</td><td><span class="tag">showcase</span></td><td>Kept, #8.</td></tr>
+      <tr><td>HexGL</td><td><span class="tag">showcase</span></td><td>Kept, #9.</td></tr>
+      <tr><td>Teleoperator</td><td><span class="tag">showcase</span></td><td>Kept, #10. Weak match, driving sandbox.</td></tr>
+      <tr><td>Slow Roads</td><td><span class="tag">showcase</span></td><td>Kept, #11. Weak match, no racing.</td></tr>
+      <tr><td>Lost Marbles</td><td><span class="tag">showcase</span></td><td>Kept, #12. Weak match, marble royale.</td></tr>
+      <tr><td>Great Taxi Assignment</td><td><span class="tag">showcase</span></td><td>Rejected. Taxi delivery game-jam entry. The start button didn't respond for me.</td></tr>
+      <tr><td>Shopify Horizon Drive</td><td><span class="tag">showcase</span></td><td>Rejected. Branded time-trial mini-game. Title screen only.</td></tr>
+      <tr><td>Bruno Simon</td><td><span class="tag">showcase</span></td><td>Rejected. Driving-themed portfolio. Click-to-start didn't respond for me.</td></tr>
+      <tr><td>Formula (Patrick Heintzmann)</td><td><span class="tag">showcase</span></td><td>Stuck on "Loading" for 30 s or more on two tries.</td></tr>
+      <tr><td>Endless Drive</td><td><span class="tag">showcase</span></td><td>Rejected. Its own title calls it a drive-scenery visualizer, and it was still loading after about 18 s.</td></tr>
+      <tr><td>Epic Skidmarks</td><td><span class="tag">showcase</span></td><td>Dead link. The page failed to load.</td></tr>
+      <tr><td>Little Workshop Track</td><td><span class="tag">showcase</span></td><td>Dead link. 502 Bad Gateway.</td></tr>
+      <tr><td>WipEout (phoboslab)</td><td><span class="tag">showcase</span></td><td>Rejected. A model viewer, not a game.</td></tr>
+      <tr><td>Karen Warfare</td><td><span class="tag">showcase</span></td><td>Rejected. Team deathmatch shooter.</td></tr>
+      <tr><td>Snowball (Genex)</td><td><span class="tag">showcase</span></td><td>Rejected. Only a title loaded.</td></tr>
+      <tr><td>Acrobatic Train</td><td><span class="tag">showcase</span></td><td>Rejected. Swipe-to-steer mobile game.</td></tr>
+      <tr><td>Turkish Ice Cream 3D</td><td><span class="tag">showcase</span></td><td>Rejected. Timing mini-game.</td></tr>
+      <tr><td>putt.day</td><td><span class="tag">showcase</span></td><td>Rejected. Daily mini-golf hole.</td></tr>
+      <tr><td>Tiny Skies</td><td><span class="tag">showcase</span></td><td>Rejected. Cosy flying exploration.</td></tr>
+      <tr><td>Zombies Per Minute</td><td><span class="tag">showcase</span></td><td>Rejected. Factory and zombie game with seasonal leaderboards.</td></tr>
+      <tr><td>Choo-Choo World</td><td><span class="tag">showcase</span></td><td>Rejected. Wooden train-set builder.</td></tr>
+      <tr><td>Awards Racing</td><td><span class="tag out">forum</span></td><td>Not ranked. I read the <a href="https://discourse.threejs.org/t/awards-racing-three-js-bullet/94423">forum post</a> but didn't open the game.</td></tr>
+      <tr><td>itch.io "made with Three.js" racing tag</td><td><span class="tag out">outside</span></td><td>Blocked by a bot check, so not used.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<footer>
+  <span>Showcase list taken from threejs.org on 28 Nov 2026. Times were taken by hand in Claude's built-in browser on one machine.</span>
+  <span>Roadflare details come from the README, the design document, the source code and a local dev run.</span>
+</footer>
+</div>

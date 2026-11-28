@@ -21,6 +21,7 @@ export function createChaseCameraController({ camera }) {
   let shakeEnabled = true;
   let shakeIntensity = 0;
   let upshiftKick = 0;
+  let fovKick = 0;
   let currentFov = 60;
   let currentRoll = 0;
 
@@ -65,6 +66,12 @@ export function createChaseCameraController({ camera }) {
     shakeIntensity = Math.min(1.0, shakeIntensity + amount);
   }
 
+  // A quick field-of-view punch (drift boost release). Off with the camera shake setting.
+  function addFovKick(amount) {
+    if (!shakeEnabled) return;
+    fovKick = Math.min(1.0, fovKick + amount);
+  }
+
   function snapToTarget() {
     if (!targetCar || !targetController) return;
     const pos = targetCar.carPhysicsRoot.position;
@@ -77,6 +84,7 @@ export function createChaseCameraController({ camera }) {
     camera.lookAt(smoothLook);
     shakeIntensity = 0;
     upshiftKick = 0;
+    fovKick = 0;
     finishOrbitAngle = 0;
     currentFov = 61;
     currentRoll = 0;
@@ -97,6 +105,7 @@ export function createChaseCameraController({ camera }) {
       upshiftKick = 1.0;
     }
     upshiftKick = Math.max(0, upshiftKick - dt * 5.2);
+    fovKick = Math.max(0, fovKick - dt * 3.2);
 
     const speedNorm = THREE.MathUtils.clamp(st.speedMps / 65.0, 0, 1.2);
     const boostAdd = st.isBoosting ? 1.0 : 0.0;
@@ -188,8 +197,10 @@ export function createChaseCameraController({ camera }) {
     const baseFov = mode === 'hood' ? 68 : 60;
     const targetFov = baseFov + speedNorm * 10.8 + boostAdd * 8.2 + upshiftKick * 1.8;
     currentFov += (targetFov - currentFov) * Math.min(1, dt * 7.0);
-    if (Math.abs(camera.fov - currentFov) > 0.05) {
-      camera.fov = currentFov;
+    // The kick is added after smoothing so it snaps in instead of easing in
+    const shownFov = currentFov + fovKick * 5.0;
+    if (Math.abs(camera.fov - shownFov) > 0.05) {
+      camera.fov = shownFov;
       camera.updateProjectionMatrix();
     }
   }
@@ -309,6 +320,7 @@ export function createChaseCameraController({ camera }) {
     cycleMode,
     setShakeEnabled,
     addShake,
+    addFovKick,
     snapToTarget,
     updateRace,
     updateFinishOrbit,

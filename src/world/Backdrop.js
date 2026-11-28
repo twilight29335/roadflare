@@ -484,7 +484,8 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
   // =========================================================================
   // 4. COUNTY FAIR HOT-AIR BALLOONS (Striped 3D Envelopes + Gondola Baskets)
   // =========================================================================
-  const balloonCount = 7;
+  // Only the countryside has the county fair, and a few balloons read as scenery rather than clutter.
+  const balloonCount = isDesert || isTown ? 0 : 3;
   const envGeo = createBalloonEnvelopeGeometry();
   const envMat = new THREE.MeshStandardMaterial({
     vertexColors: true,

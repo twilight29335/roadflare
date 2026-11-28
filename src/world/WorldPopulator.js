@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { SHADOW_PROXY_LAYER } from '../render/Renderer.js';
 
 const _dummy = new THREE.Object3D();
 const _box = new THREE.Box3();
@@ -98,7 +100,7 @@ function seededRng(seed) {
  */
 function extractInstancedParts(
   gltf,
-  { stripBelowY = 0, wallTintHex = null, wallTintStrength = 0.0, unifyStreetlightMetal = false } = {}
+  { stripBelowY = 0, wallTintHex = null, wallTintStrength = 0.0, unifyStreetlightMetal = false, smoothNormals = false } = {}
 ) {
   if (!gltf?.scene) return [];
   gltf.scene.updateMatrixWorld(true);
@@ -114,7 +116,7 @@ function extractInstancedParts(
 
   gltf.scene.traverse((child) => {
     if (!child.isMesh || !child.geometry) return;
-    const geo = child.geometry.clone();
+    let geo = child.geometry.clone();
     if (!geo.attributes.normal) {
       geo.computeVertexNormals();
     }
@@ -145,6 +147,12 @@ function extractInstancedParts(
         return;
       }
       geo.setIndex(kept);
+    }
+    if (smoothNormals) {
+      // Weld the faceted low-poly shell so foliage and rocks shade softly, closer to the glossy cars
+      geo.deleteAttribute('normal');
+      geo = mergeVertices(geo, 1e-3);
+      geo.computeVertexNormals();
     }
 
     const srcMat = Array.isArray(child.material) ? child.material[0] : child.material;
@@ -317,11 +325,17 @@ function addInstancedBatch(
     overrideMap = null,
     overrideNormalMap = null,
     windSwayUniform = null,
-    windSwayStrength = 0.0
+    windSwayStrength = 0.0,
+    smoothNormals = false,
+    shadowCells = false
   } = {}
 ) {
   if (!gltf || !transforms.length) return null;
-  const parts = extractInstancedParts(gltf, { stripBelowY, wallTintHex, wallTintStrength, unifyStreetlightMetal });
+  // With shadowCells, the visible batch skips the shadow pass and small shadow-only copies
+  // (one per SHADOW_CELL_METERS grid cell) cast instead, so the shadow pass only draws the
+  // cells inside the player-following shadow box.
+  const useShadowCells = castShadow && shadowCells;
+  const parts = extractInstancedParts(gltf, { stripBelowY, wallTintHex, wallTintStrength, unifyStreetlightMetal, smoothNormals });
   const created = [];
   // Spatial Chunking for large batches:
   // Enables Three.js frustum culling on behind-camera quarters while keeping draw calls tightly bounded
@@ -418,7 +432,7 @@ function addInstancedBatch(
       const chunkList = transformChunks[chIdx];
       const chunkGeo = chIdx === 0 ? geometry : geometry.clone();
       const inst = new THREE.InstancedMesh(chunkGeo, material, chunkList.length);
-      inst.castShadow = castShadow;
+      inst.castShadow = castShadow && !useShadowCells;
       inst.receiveShadow = receiveShadow;
       inst.name = transformChunks.length > 1 ? `${name}_Part${p}_C${chIdx}` : `${name}_Part${p}`;
 
@@ -435,8 +449,46 @@ function addInstancedBatch(
       parent.add(inst);
       created.push(inst);
     }
+
+    if (useShadowCells) {
+      addShadowCells(parent, geometry, material, transforms, `${name}_Part${p}`);
+    }
   }
   return created;
+}
+
+const SHADOW_CELL_METERS = 64;
+
+function addShadowCells(parent, geometry, material, transforms, baseName) {
+  const cells = new Map();
+  for (let i = 0; i < transforms.length; i++) {
+    const t = transforms[i];
+    const key = `${Math.floor(t.x / SHADOW_CELL_METERS)}_${Math.floor(t.z / SHADOW_CELL_METERS)}`;
+    let list = cells.get(key);
+    if (!list) {
+      list = [];
+      cells.set(key, list);
+    }
+    list.push(t);
+  }
+  for (const [key, list] of cells) {
+    const caster = new THREE.InstancedMesh(geometry, material, list.length);
+    caster.name = `${baseName}_Shadow_${key}`;
+    caster.castShadow = true;
+    caster.receiveShadow = false;
+    caster.layers.set(SHADOW_PROXY_LAYER);
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      _dummy.position.set(t.x, t.y, t.z);
+      _dummy.rotation.set(t.rotX || 0, t.rotY || 0, t.rotZ || 0);
+      _dummy.scale.set(t.sx, t.sy ?? t.sx, t.sz ?? t.sx);
+      _dummy.updateMatrix();
+      caster.setMatrixAt(i, _dummy.matrix);
+    }
+    caster.instanceMatrix.needsUpdate = true;
+    caster.computeBoundingSphere();
+    parent.add(caster);
+  }
 }
 
 /**
@@ -2108,34 +2160,18 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     const gltf = assetManager?.getModel(modelKey);
     if (!gltf) continue;
 
-    // Disable shadow-map pass on large multi-hundred-meter foliage/building batches to keep WebGL triangle counts lean
-    // while preserving ground shadows on hero landmarks, cars, gantries, and grandstands.
+    // Tall scenery (trees, palms, buildings, lamps, cacti) casts shadows so it sits on the ground.
+    // Low ground clutter stays out of the shadow pass to keep its triangle count down.
+    // Casting batches use shadowCells, so the shadow pass only draws the cells near the player.
     const cast =
       !modelKey.startsWith('q-rock-') &&
       !modelKey.startsWith('car-') &&
-      !modelKey.startsWith('q-bldg-') &&
-      !modelKey.startsWith('q-cottage') &&
-      !modelKey.startsWith('q-market') &&
-      !modelKey.startsWith('q-streetlight') &&
       !modelKey.startsWith('q-bush') &&
       !modelKey.startsWith('q-grass') &&
-      !modelKey.startsWith('q-cactus') &&
-      modelKey !== 'tractor' &&
-      modelKey !== 'q-gazebo' &&
       modelKey !== 'q-wheat' &&
       modelKey !== 'q-rock-moss' &&
       modelKey !== 'q-wood-log' &&
-      modelKey !== 'q-dead-tree' &&
       modelKey !== 'q-crate' &&
-      modelKey !== 'q-pine-1' &&
-      modelKey !== 'q-pine-2' &&
-      modelKey !== 'q-oak-1' &&
-      modelKey !== 'q-oak-2' &&
-      modelKey !== 'q-birch-1' &&
-      modelKey !== 'q-oak-autumn' &&
-      modelKey !== 'q-willow' &&
-      modelKey !== 'q-palm-1' &&
-      modelKey !== 'q-palm-2' &&
       modelKey !== 'q-flowers' &&
       modelKey !== 'q-agave' &&
       modelKey !== 'bench' &&
@@ -2160,6 +2196,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     const wallTintStrength = wallTintHex !== null ? 0.58 : 0.0;
     const swayStrength = windSwayStrengthByKey[bucketKey] || 0.0;
     const unifyStreetlightMetal = modelKey === 'q-streetlight-double' || modelKey === 'q-streetlight-single';
+    const smoothNormals = /^q-(oak|birch|pine|willow|palm|bush|rock)/.test(modelKey);
 
     const isTownStreetDetail =
       theme === 'town' &&
@@ -2209,6 +2246,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       if (northList.length > 0) {
         addInstancedBatch(townNorthRuralGroup, gltf, northList, {
           castShadow: cast,
+          shadowCells: true,
           receiveShadow: true,
           name: `Inst_${bucketKey}_North`,
           stripBelowY,
@@ -2218,12 +2256,14 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           wallTintStrength,
           unifyStreetlightMetal,
           windSwayUniform: swayStrength > 0 ? windUniform : null,
-          windSwayStrength: swayStrength
+          windSwayStrength: swayStrength,
+          smoothNormals
         });
       }
       if (southList.length > 0) {
         addInstancedBatch(group, gltf, southList, {
           castShadow: cast,
+          shadowCells: true,
           receiveShadow: true,
           name: `Inst_${bucketKey}`,
           stripBelowY,
@@ -2233,7 +2273,8 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
           wallTintStrength,
           unifyStreetlightMetal,
           windSwayUniform: swayStrength > 0 ? windUniform : null,
-          windSwayStrength: swayStrength
+          windSwayStrength: swayStrength,
+          smoothNormals
         });
       }
       continue;
@@ -2247,6 +2288,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
 
     addInstancedBatch(targetBatchParent, gltf, list, {
       castShadow: cast,
+      shadowCells: true,
       receiveShadow: true,
       name: `Inst_${bucketKey}`,
       stripBelowY,
@@ -2258,7 +2300,8 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       overrideMap: null,
       overrideNormalMap: null,
       windSwayUniform: swayStrength > 0 ? windUniform : null,
-      windSwayStrength: swayStrength
+      windSwayStrength: swayStrength,
+      smoothNormals
     });
   }
 

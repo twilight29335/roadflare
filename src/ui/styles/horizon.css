@@ -2047,6 +2047,41 @@ kbd {
   color: #ffffff;
 }
 
+.hud-intro-banner .intro-rival {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hud-intro-banner .intro-rival-reason {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.hud-intro-banner .intro-rival-line {
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.hud-intro-banner .intro-rival-line b {
+  color: #ffffff;
+}
+
+.hud-intro-banner .intro-rival-line i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
 .race-btn.time-attack-btn {
   border-color: rgba(214, 218, 224, 0.45);
   border-left-color: var(--cyan);
