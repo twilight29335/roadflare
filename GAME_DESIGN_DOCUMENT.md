@@ -1,7 +1,7 @@
 # Roadflare — Game Design Document
 
 **Course:** STI IT2012 Game Development, finals project
-**Build described:** the Three.js prototype on branch `originality-pass` (November 2026)
+**Build described:** the Three.js prototype on branch `master` (December 2026)
 **Status:** describes the game as it is built today. The original planning version, written before development, is kept at [docs/process/GAME_DESIGN_DOCUMENT_v1_plan.md](docs/process/GAME_DESIGN_DOCUMENT_v1_plan.md). The final submission is planned as a Unity port of this design.
 
 The sections follow the course handouts (01–06) and the six items of the Game Concept Activity.
@@ -36,15 +36,17 @@ Racing games can work with little story, so Roadflare uses a light frame rather 
 - **Premise:** a county racing series where an unknown driver (the player) takes on five regulars across the countryside, a harbor town and a desert canyon, ending in the Roadflare Cup.
 - **Three-act structure:** the three tracks act as the opening (Greenvale, learning the car), the middle (Harbor Town, tighter streets and higher stakes) and the ending (Redrock Canyon, the hardest track and the Cup finale).
 - **Player character:** the player's car, chosen and painted in the garage.
-- **NPC antagonists:** five named AI rivals, each with a driving personality:
+- **NPC antagonists:** five named AI rivals, each with a driving personality, a one-line intro, and in-race tactical cues:
 
 | Rival | Personality | Behavior |
 |---|---|---|
 | Bea Santos | Apex Hunter | Takes tight inside lines |
-| Miguel Valdez | Draft Tactician | Seeks slipstreams and attacks from behind |
+| Miguel Valdez | Draft Tactician | Seeks slipstreams and attacks from behind (triggers drafting callouts) |
 | Carmela Reyes | Precision Pro | Consistent and clean |
 | Paolo Lim | Drift Specialist | Fastest in town corners |
-| Rommel Bautista | Muscle Defender | Defends the inside line |
+| Rommel Bautista | Muscle Defender | Defends the inside line (triggers defending callouts) |
+
+Before each race, the countdown banner highlights a **rival to watch** (Cup nemesis, session head-to-head leader, or strongest driver on the terrain) alongside the event goal, and the results table tracks your session **Head-to-head** record against each rival.
 
 ---
 
@@ -52,11 +54,11 @@ Racing games can work with little story, so Roadflare uses a light frame rather 
 
 ### 2.1 Gameplay and player choices (item 1, Handout 05)
 
-Before a race the player chooses a **track**, a **mode** (single race, Time Attack or the Cup), a **difficulty** (Rookie, Pro, Ace), a **car** (8 cars with different speed, acceleration, handling and nitro) and a **paint**.
+Before a race the player chooses a **track**, a **mode** (single race, Time Attack or the Cup), a **difficulty** (Rookie, Pro, Ace), a **car** (8 cars with distinct top speed, acceleration, braking, steering response, lateral grip and nitro) and a **paint**.
 
 During a race the player chooses constantly:
 - **Braking point and line** for each corner.
-- **Drift or grip:** holding the handbrake through a corner charges a boost (two tiers) but costs some speed.
+- **Drift or grip:** holding the handbrake through a corner charges a two-tier drift boost; releasing a charged drift triggers a spark burst, a quick field-of-view snap, a `DRIFT BOOST` callout, and bonus nitro.
 - **When to spend nitro:** it is limited, refills slowly, and refills faster through drifting, drafting and close passes.
 - **Overtaking:** draft behind a rival to build speed and a "slingshot," then pull out to pass.
 
@@ -67,7 +69,7 @@ During a race the player chooses constantly:
 - Walls slide the car along instead of stopping it, with speed lost in proportion to the impact angle.
 - `R` resets the car onto the track at the last safe point. On the Harbor Town sprint, resetting near the start line cannot be used to skip ahead.
 - Heavier cars push lighter cars more in collisions (contact is resolved by mass, 890–2,120 kg).
-- Time Attack has no rivals: only the player and a gold-pace ghost.
+- Time Attack has no rivals: only the player and a ghost hologram (a gold-pace marker on the first run, replaced by a recorded session personal-best ghost once you finish a run).
 
 ### 2.3 Victory and loss (item 3, Handout 05)
 
@@ -92,7 +94,7 @@ A medal can also be earned by beating a track's target time, so a player who fin
 
 **Balance, following Handout 05:**
 - *Gradual difficulty:* tracks unlock in order of difficulty, and three difficulty levels change rival pace and aggression.
-- *Fairness:* rivals adjust their pace slightly when far ahead or behind, so races stay close without the player feeling cheated.
+- *Fairness:* **Fair Rivals** is on by default — rivals behind you never exceed their normal pace to catch up, while rivals far ahead still ease off slightly so races stay engaging without feeling unfair. Players who want classic catch-up can toggle Fair Rivals off in Settings.
 - *Recovering from mistakes:* wall slides, instant reset with `R`, and passive nitro refill.
 - *Meaningful choices:* drift versus grip, when to spend nitro, which car to pick.
 - *Difficulty options:* Rookie, Pro and Ace, plus the Unlock All Events quick-play option.
@@ -104,8 +106,8 @@ A medal can also be earned by beating a track's target time, so a player who fin
 | **Objective** | Learn the car; top 3 to unlock Harbor Town | Handle tight streets; top 3 to unlock Redrock | Master high speed and drifting; opens the Cup |
 | **Flow** | 3 laps, wide sweeping bends | One run from a hilltop down to the harbor | 2 laps, a 500 m straight into canyon corners |
 | **Duration** | about 1:50 (gold 1:48) | about 50 s (gold 46.5 s) | about 1:25 (gold 1:22) |
-| **Availability** | Open from the start | After a top-3 finish at Greenvale | After a top-3 finish at Harbor Town |
-| **Relationship** | Countryside opening act | Coastal middle act | Desert finale; all three form the Roadflare Cup |
+| **Availability** | Open from the start | After a top-3 finish at Greenvale (also opens Greenvale Reverse) | After a top-3 finish at Harbor Town |
+| **Relationship** | Countryside opening act (+ Reverse trial layout) | Coastal middle act | Desert finale; all three core tracks form the Roadflare Cup |
 | **Progression** | Medals, Cup Points and driver rank build across tracks; four paints unlock with rank, gold medals and a Cup win |
 
 **Time (Handout 06):** each track has a fixed time of day (midday countryside, coastal afternoon, golden-hour canyon). Race time is real time with a clock.
@@ -119,15 +121,15 @@ A medal can also be earned by beating a track's target time, so a player who fin
 1. Title and showroom main menu.
 2. Garage: choose car and paint.
 3. Events: choose track, difficulty and mode. Locked tracks say how to unlock them.
-4. Countdown with a launch-timing bonus.
+4. Countdown with an event goal line, rival-to-watch highlight, and a launch-timing bonus.
 5. Race, with the HUD showing position, laps, time, speed, nitro and a minimap. Pause at any time.
-6. Results: finishing order, medal, Cup Points earned, any new unlock, and buttons to retry or go to the next event.
+6. Results: finishing order with Head-to-head record, medal, Cup Points earned, any new unlock, and buttons to retry or go to the next event.
 
 ---
 
 ## 4. Scope
 
-**In:** 3 tracks, 8 cars, 5 AI rivals, single races, Time Attack, the 3-round Cup, session progression, keyboard/gamepad/touch controls, accessibility settings (text size, reduced motion, units, volume).
+**In:** 3 core tracks + 1 reverse trial layout (Greenvale Reverse), 8 cars, 5 AI rivals, single races, Time Attack with session PB ghost, the 3-round Cup, session progression, keyboard/gamepad/touch controls, accessibility settings (text size, reduced motion, units, volume).
 
 **Out:** multiplayer, accounts, saved progress between sessions (by design, for quick play), story cutscenes.
 

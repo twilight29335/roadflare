@@ -1,6 +1,89 @@
 import { buildRacingLine } from './RacingLine.js';
 import { resolveCarCollisions } from '../physics/CollisionSystem.js';
 
+function lerpAngleRad(a, b, t) {
+  let diff = b - a;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return a + diff * t;
+}
+
+/**
+ * Interpolates a recorded Time Attack ghost sample array at `elapsedSec`.
+ * Samples are sorted ascending by `t` ({ t, x, y, z, yaw, pitch, roll, dist, prog }).
+ */
+export function sampleGhostRecording(samples, elapsedSec, out = null) {
+  const target = out || { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, dist: 0, prog: 0 };
+  if (!Array.isArray(samples) || samples.length === 0) return null;
+  if (samples.length === 1 || elapsedSec <= samples[0].t) {
+    const s = samples[0];
+    target.x = s.x;
+    target.y = s.y;
+    target.z = s.z;
+    target.yaw = s.yaw;
+    target.pitch = s.pitch;
+    target.roll = s.roll;
+    target.dist = s.dist;
+    target.prog = s.prog;
+    return target;
+  }
+  const last = samples[samples.length - 1];
+  if (elapsedSec >= last.t) {
+    target.x = last.x;
+    target.y = last.y;
+    target.z = last.z;
+    target.yaw = last.yaw;
+    target.pitch = last.pitch;
+    target.roll = last.roll;
+    target.dist = last.dist;
+    target.prog = last.prog;
+    return target;
+  }
+  let lo = 0;
+  let hi = samples.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid].t <= elapsedSec) lo = mid;
+    else hi = mid;
+  }
+  const a = samples[lo];
+  const b = samples[hi];
+  const span = Math.max(1e-6, b.t - a.t);
+  const u = Math.max(0, Math.min(1, (elapsedSec - a.t) / span));
+  target.x = a.x + (b.x - a.x) * u;
+  target.y = a.y + (b.y - a.y) * u;
+  target.z = a.z + (b.z - a.z) * u;
+  target.yaw = lerpAngleRad(a.yaw, b.yaw, u);
+  target.pitch = a.pitch + (b.pitch - a.pitch) * u;
+  target.roll = a.roll + (b.roll - a.roll) * u;
+  target.dist = a.dist + (b.dist - a.dist) * u;
+  target.prog = a.prog + (b.prog - a.prog) * u;
+  return target;
+}
+
+/**
+ * Estimates the recorded ghost's elapsed time when it reached `progMeters`.
+ */
+export function sampleGhostTimeAtProgress(samples, progMeters) {
+  if (!Array.isArray(samples) || samples.length < 2) return null;
+  if (progMeters <= samples[0].prog) return samples[0].t;
+  const last = samples[samples.length - 1];
+  if (progMeters >= last.prog) return last.t;
+  let lo = 0;
+  let hi = samples.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid].prog <= progMeters) lo = mid;
+    else hi = mid;
+  }
+  const a = samples[lo];
+  const b = samples[hi];
+  const span = b.prog - a.prog;
+  if (span <= 1e-4) return a.t;
+  const u = Math.max(0, Math.min(1, (progMeters - a.prog) / span));
+  return a.t + (b.t - a.t) * u;
+}
+
 /**
  * Race Session Controller supporting:
  * - Both multi-lap circuits (`isLoop: true`, e.g. 3 Laps) AND point-to-point sprints (`isLoop: false`)
@@ -15,11 +98,13 @@ export function createRaceSessionController({
   aiRivals = [],
   referenceBestTimeSec = null,
   referenceBestLapSec = null,
+  personalBestGhost = null,
   onCountdownTick = null,
   onCheckpointPassed = null,
   onLapCompleted = null,
   onOvertake = null,
   onNearMiss = null,
+  onRivalTactic = null,
   onSpeedTrap = null,
   onPerfectLaunch = null,
   onOverRevLaunch = null,
@@ -32,7 +117,16 @@ export function createRaceSessionController({
   let difficultyId = 'pro';
   let refBestTime = referenceBestTimeSec;
   let refBestLap = referenceBestLapSec;
+  const pbGhost =
+    personalBestGhost && Array.isArray(personalBestGhost.samples) && personalBestGhost.samples.length >= 2
+      ? personalBestGhost
+      : null;
+  const GHOST_SAMPLE_INTERVAL_SEC = 0.1;
+  let recordedGhostSamples = [];
+  let nextGhostSampleSec = 0;
   const nearMissCooldownById = new Map();
+  const rivalTacticCooldownById = new Map();
+  let lastGlobalRivalTacticSec = -10;
   const COLLISION_EVENT_REPEAT_SEC = 0.25;
   const lastCollisionEventSecByPair = new Map();
 
@@ -70,6 +164,9 @@ export function createRaceSessionController({
     referenceBestLapSec: refBestLap,
     targetGoldSec: track.targetTimesSec?.gold ?? null,
     goldGhostDistanceMeters: 0,
+    hasPersonalBestGhost: Boolean(pbGhost && aiRivals.length === 0),
+    pbGhostTotalTimeSec: pbGhost?.totalTimeSec ?? null,
+    pbGhostPose: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, dist: 0, prog: 0 },
     rivalProxLeft: 0,
     rivalProxRight: 0,
     calloutText: '',
@@ -190,7 +287,17 @@ export function createRaceSessionController({
     sessionState.toastText = '';
     sessionState.toastTimer = 0;
     nearMissCooldownById.clear();
+    rivalTacticCooldownById.clear();
+    lastGlobalRivalTacticSec = -10;
     lastCollisionEventSecByPair.clear();
+    recordedGhostSamples = [];
+    nextGhostSampleSec = 0;
+    sessionState.hasPersonalBestGhost = Boolean(pbGhost && sessionState.mode === 'time-attack');
+    sessionState.pbGhostTotalTimeSec = pbGhost?.totalTimeSec ?? null;
+    if (sessionState.hasPersonalBestGhost) {
+      sampleGhostRecording(pbGhost.samples, 0, sessionState.pbGhostPose);
+      sessionState.goldGhostDistanceMeters = sessionState.pbGhostPose.dist;
+    }
 
     // Place AI in slots 0, 1, 2, 4, 5 and Player in slot 3 (P4 — or P1 pole in Time Attack / custom Cup grid order)
     const slotOrder =
@@ -537,6 +644,13 @@ export function createRaceSessionController({
       perfectLaunch: sessionState.perfectLaunch,
       isVictory: player.rank === 1,
       isPodium: player.rank <= 3,
+      recordedGhost:
+        sessionState.mode === 'time-attack' && recordedGhostSamples.length >= 2
+          ? {
+              totalTimeSec: player.finishTimeSec ?? sessionState.elapsedRaceSeconds,
+              samples: recordedGhostSamples
+            }
+          : null,
       standings: rows
     };
   }
@@ -783,6 +897,19 @@ export function createRaceSessionController({
           difficultyId,
           fairRivals: getFairRivals()
         });
+        const cue = r.ai.aiState?.tacticalCue;
+        if (
+          cue &&
+          onRivalTactic &&
+          sessionState.elapsedRaceSeconds > 4.0 &&
+          sessionState.calloutTimer <= 0.05 &&
+          sessionState.elapsedRaceSeconds - lastGlobalRivalTacticSec >= 6.0 &&
+          sessionState.elapsedRaceSeconds >= (rivalTacticCooldownById.get(r.id) || 0)
+        ) {
+          lastGlobalRivalTacticSec = sessionState.elapsedRaceSeconds;
+          rivalTacticCooldownById.set(r.id, sessionState.elapsedRaceSeconds + 14.0);
+          onRivalTactic({ rivalId: r.id, rivalName: r.name, cue });
+        }
       }
     }
 
@@ -868,7 +995,34 @@ export function createRaceSessionController({
     for (let i = 0; i < racers.length; i++) {
       updateRacerCheckpointsAndLaps(racers[i]);
     }
-    if (sessionState.targetGoldSec && racers[0]) {
+    if (sessionState.mode === 'time-attack' && racers[0]) {
+      const pr = racers[0];
+      const pPos = pr.carWrapper.carPhysicsRoot.position;
+      const pst = pr.controller.state;
+      const isFinishingNow = pr.hasFinished;
+      if (sessionState.elapsedRaceSeconds >= nextGhostSampleSec || isFinishingNow) {
+        recordedGhostSamples.push({
+          t: isFinishingNow ? (pr.finishTimeSec ?? sessionState.elapsedRaceSeconds) : sessionState.elapsedRaceSeconds,
+          x: pPos.x,
+          y: pPos.y,
+          z: pPos.z,
+          yaw: pst.headingYawRad,
+          pitch: pst.roadPitchRad || 0,
+          roll: pst.roadRollRad || 0,
+          dist: pst.routeDistanceMeters,
+          prog: pr.totalProgressMeters
+        });
+        nextGhostSampleSec = sessionState.elapsedRaceSeconds + GHOST_SAMPLE_INTERVAL_SEC;
+      }
+    }
+    if (sessionState.hasPersonalBestGhost && pbGhost && racers[0]) {
+      sampleGhostRecording(pbGhost.samples, sessionState.elapsedRaceSeconds, sessionState.pbGhostPose);
+      sessionState.goldGhostDistanceMeters = sessionState.pbGhostPose.dist;
+      const ghostTimeAtPlayer = sampleGhostTimeAtProgress(pbGhost.samples, racers[0].totalProgressMeters);
+      if (typeof ghostTimeAtPlayer === 'number') {
+        sessionState.goldPaceDeltaSec = sessionState.elapsedRaceSeconds - ghostTimeAtPlayer;
+      }
+    } else if (sessionState.targetGoldSec && racers[0]) {
       const totalTargetMeters = Math.max(1, sessionState.totalLaps * track.totalLengthMeters);
       const startOffset = track.isLoop ? 0 : track.checkpoints[0].distanceMeters;
       const runSpanMeters = Math.max(1, totalTargetMeters - startOffset);

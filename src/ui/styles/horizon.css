@@ -829,7 +829,7 @@ canvas {
 
 .track-cards-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 16px;
   margin: 18px 0;
 }
@@ -2045,6 +2045,14 @@ kbd {
   font-size: 20px;
   letter-spacing: 0.12em;
   color: #ffffff;
+}
+
+.hud-intro-banner .intro-goal {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #f8fafc;
 }
 
 .hud-intro-banner .intro-rival {

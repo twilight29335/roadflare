@@ -57,7 +57,8 @@ export function createAiRivalController({
     launchLaneHoldTimer: 0,
     stuckTimer: 0,
     launchReactionTimer: 0,
-    isUsingNitro: false
+    isUsingNitro: false,
+    tacticalCue: null
   };
 
   const input = {
@@ -92,6 +93,7 @@ export function createAiRivalController({
     aiState.stuckTimer = 0;
     aiState.launchReactionTimer = (diff.reactionDelayMax ?? 0.22) * (0.35 + skillFactor * 0.65);
     aiState.isUsingNitro = false;
+    aiState.tacticalCue = null;
   }
 
   function updateFixed(dt, { sampledTrack, racingLine, allRacers, selfRacer, playerRacer, difficultyId = 'pro', fairRivals = true }) {
@@ -140,6 +142,7 @@ export function createAiRivalController({
 
     let blockedAhead = false;
     let draftingAhead = false;
+    let draftingPlayer = false;
     let minAheadDist = Infinity;
     let closestOverlapDist = Infinity;
     let closestOverlapSpeed = Infinity;
@@ -157,6 +160,7 @@ export function createAiRivalController({
       }
       if (ahead > 4.5 && ahead < 21.0 && Math.abs(side) < 2.15 && vst.speedMps > 24) {
         draftingAhead = true;
+        if (other === playerRacer) draftingPlayer = true;
       }
       if (ahead > 0.2 && ahead < 11.5 && Math.abs(side) < 2.15 && ahead < closestOverlapDist) {
         closestOverlapDist = ahead;
@@ -210,18 +214,31 @@ export function createAiRivalController({
 
     const baseLineOff = (racingLine.lateralOffsets[vst.sampleIndex % N] || 0) * (profile.lineBias || 1.0);
     let tacticalOffset = baseLineOff * 0.65 + (profile.preferredOffset || 0) * 0.45;
+    aiState.tacticalCue = null;
     if (profile.defendInside && playerRacer && Math.abs(selfRacer.totalProgressMeters - playerRacer.totalProgressMeters) < 18) {
       const pLat = playerRacer.controller.state.lateralOffsetMeters || 0;
       tacticalOffset = THREE.MathUtils.lerp(tacticalOffset, pLat * 0.55, 0.55);
+      const aheadOfPlayer = selfRacer.totalProgressMeters - playerRacer.totalProgressMeters;
+      if (aheadOfPlayer > 1.5 && aheadOfPlayer < 16.0 && vst.speedMps > 20) {
+        aiState.tacticalCue = 'defend';
+      }
     }
-    if (profile.draftSeek && !avoidShift) {
-      for (let i = 0; i < allRacers.length; i++) {
-        const other = allRacers[i];
-        if (other === selfRacer) continue;
-        const dProg = other.totalProgressMeters - selfRacer.totalProgressMeters;
-        if (dProg > 6.5 && dProg < 24.0) {
-          tacticalOffset = other.controller.state.lateralOffsetMeters || tacticalOffset;
-          break;
+    if (profile.draftSeek) {
+      if (draftingPlayer) {
+        aiState.tacticalCue = 'draft';
+      }
+      if (!avoidShift) {
+        for (let i = 0; i < allRacers.length; i++) {
+          const other = allRacers[i];
+          if (other === selfRacer) continue;
+          const dProg = other.totalProgressMeters - selfRacer.totalProgressMeters;
+          if (dProg > 6.5 && dProg < 24.0) {
+            tacticalOffset = other.controller.state.lateralOffsetMeters || tacticalOffset;
+            if (other === playerRacer && vst.speedMps > 24) {
+              aiState.tacticalCue = 'draft';
+            }
+            break;
+          }
         }
       }
     }

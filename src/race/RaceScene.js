@@ -89,6 +89,7 @@ export function createRaceScene({
     mode = 'race',
     referenceBestTimeSec = null,
     referenceBestLapSec = null,
+    personalBestGhost = null,
     gridSlots = null
   }) {
     unload();
@@ -179,6 +180,7 @@ export function createRaceScene({
       aiRivals,
       referenceBestTimeSec,
       referenceBestLapSec,
+      personalBestGhost,
       getFairRivals,
       onCountdownTick: (n) => {
         if (audioEngine) audioEngine.playCountdown(n);
@@ -200,6 +202,15 @@ export function createRaceScene({
         if (raceSession) {
           sessionNearMissCallout(speedKmh);
         }
+      },
+      onRivalTactic: ({ rivalName, cue }) => {
+        if (!raceSession || raceSession.sessionState.calloutTimer > 0.1) return;
+        const name = (rivalName || 'RIVAL').toUpperCase();
+        raceSession.sessionState.calloutText =
+          cue === 'defend'
+            ? `${name} DEFENDING THE INSIDE`
+            : `${name} DRAFTING BEHIND YOU`;
+        raceSession.sessionState.calloutTimer = 1.8;
       },
       onSpeedTrap: ({ speedKmh, targetKmh, beatTarget, label }) => {
         if (audioEngine?.playSpeedTrap) audioEngine.playSpeedTrap(beatTarget);
@@ -270,18 +281,21 @@ export function createRaceScene({
     chaseCamera.setTarget(playerCar, playerController);
     trackMeshBundle.updateCheckpointVisuals(raceSession.getNextCheckpointIndex());
 
-    // 8. Time Attack 3D Gold-Pace Ghost Hologram Car
-    if (mode === 'time-attack' && sampledTrack.targetTimesSec?.gold) {
+    // 8. Time Attack 3D Ghost Hologram Car (Session Personal Best if available, else Gold-Pace marker)
+    const hasPbGhost = Boolean(raceSession.sessionState.hasPersonalBestGhost);
+    if (mode === 'time-attack' && (hasPbGhost || sampledTrack.targetTimesSec?.gold)) {
+      const ghostCarId = hasPbGhost && personalBestGhost?.carId ? personalBestGhost.carId : carSpec.id;
+      const ghostTint = hasPbGhost ? 0x38bdf8 : 0xfde047;
       ghostCar = buildCarEntity({
-        carId: carSpec.id,
-        overrideColorHex: 0xfde047,
+        carId: ghostCarId,
+        overrideColorHex: ghostTint,
         assetManager,
         isPlayer: false
       });
       ghostHoloMat = new THREE.MeshStandardMaterial({
-        name: 'GoldPaceGhostHologram',
-        color: 0xfde047,
-        emissive: 0x00e5ff,
+        name: hasPbGhost ? 'PersonalBestGhostHologram' : 'GoldPaceGhostHologram',
+        color: ghostTint,
+        emissive: hasPbGhost ? 0x38bdf8 : 0x00e5ff,
         emissiveIntensity: 0.72,
         transparent: true,
         opacity: 0.34,
@@ -306,16 +320,22 @@ export function createRaceScene({
       });
       const startGhostDist = sampledTrack.isLoop ? 0 : sampledTrack.checkpoints[0].distanceMeters;
       ghostLastDist = startGhostDist;
-      sampledTrack.getSampleAtDistanceInto(startGhostDist, _ghostSample);
-      const gyaw = Math.atan2(-_ghostSample.flatTangent.x, -_ghostSample.flatTangent.z);
-      ghostCar.setPose(
-        _ghostSample.position.x,
-        _ghostSample.position.y + 0.04,
-        _ghostSample.position.z,
-        gyaw,
-        _ghostSample.slopeRad,
-        _ghostSample.bankRad
-      );
+      if (hasPbGhost) {
+        const pb = raceSession.sessionState.pbGhostPose;
+        ghostLastDist = pb.dist;
+        ghostCar.setPose(pb.x, pb.y, pb.z, pb.yaw, pb.pitch, pb.roll);
+      } else {
+        sampledTrack.getSampleAtDistanceInto(startGhostDist, _ghostSample);
+        const gyaw = Math.atan2(-_ghostSample.flatTangent.x, -_ghostSample.flatTangent.z);
+        ghostCar.setPose(
+          _ghostSample.position.x,
+          _ghostSample.position.y + 0.04,
+          _ghostSample.position.z,
+          gyaw,
+          _ghostSample.slopeRad,
+          _ghostSample.bankRad
+        );
+      }
       root.add(ghostCar.carPhysicsRoot);
     }
 
@@ -395,16 +415,21 @@ export function createRaceScene({
     if (ghostCar && ghostHoloMat && sampledTrack && raceSession) {
       const sst = raceSession.sessionState;
       const gDist = sst.goldGhostDistanceMeters || 0;
-      sampledTrack.getSampleAtDistanceInto(gDist, _ghostSample);
-      const gyaw = Math.atan2(-_ghostSample.flatTangent.x, -_ghostSample.flatTangent.z);
-      ghostCar.setPose(
-        _ghostSample.position.x,
-        _ghostSample.position.y + 0.04,
-        _ghostSample.position.z,
-        gyaw,
-        _ghostSample.slopeRad,
-        _ghostSample.bankRad
-      );
+      if (sst.hasPersonalBestGhost && sst.pbGhostPose) {
+        const pb = sst.pbGhostPose;
+        ghostCar.setPose(pb.x, pb.y, pb.z, pb.yaw, pb.pitch, pb.roll);
+      } else {
+        sampledTrack.getSampleAtDistanceInto(gDist, _ghostSample);
+        const gyaw = Math.atan2(-_ghostSample.flatTangent.x, -_ghostSample.flatTangent.z);
+        ghostCar.setPose(
+          _ghostSample.position.x,
+          _ghostSample.position.y + 0.04,
+          _ghostSample.position.z,
+          gyaw,
+          _ghostSample.slopeRad,
+          _ghostSample.bankRad
+        );
+      }
       let stepDist = gDist - ghostLastDist;
       if (sampledTrack.isLoop && stepDist < -sampledTrack.totalLengthMeters * 0.5) {
         stepDist += sampledTrack.totalLengthMeters;

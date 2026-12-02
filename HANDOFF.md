@@ -90,7 +90,7 @@ Stack: Three.js 0.170, `postprocessing` 6, Vite 6, Vitest 5. No other runtime de
   ```powershell
   git apply docs/process/graphics-round1-lighting-road.patch
   ```
-- **Tests:** 64 pass and 4 are skipped. The skipped ones are in `tests/cameraShake.test.js`, which was written before the code it tests. It expects `computeShakeOffset` and `getShakeTrauma` in `src/vehicle/ChaseCameraController.js`, and neither exists yet. Either write that camera-shake rework and remove the `.skip`, or delete the test.
+- **Tests:** 74 pass, 0 skipped (`tests/cameraShake.test.js` implemented & re-enabled; new `tests/researchFeatures.test.js` added).
 - **Build:** `npm run build` succeeds.
 
 ---
@@ -133,9 +133,7 @@ These came from playtesting and feedback. Keep them unless you deliberately chan
 
 - **Real-car lookalikes (biggest risk for any public release).** The car models are CC-BY fan models of real cars: the Apex V12 is clearly a Lamborghini Aventador, and the others are an F40, RX-7, GT-R, Challenger, Range Rover, L200 and a buggy. CC-BY covers the modeller's copyright, not the carmakers' trademark or design rights. Fine for a class project, but replace them before any public or paid release.
 - **"Roadflare" hasn't had a trademark check.**
-- **GDD is slightly stale:** §2.5 still says rivals adjust pace "when far ahead or behind". With Fair Rivals on (the default), they only ease off when ahead. It doesn't mention the rival-to-watch banner or Head-to-head yet.
-- **Finals paper is out of date** (old name, old screenshots, Unity architecture that was never built). It no longer matters for the course.
-- **`paper_assets/source/capture.mjs`** still uses the old debug handle `__KESTREL__`. It needs `__ROADFLARE__` to work.
+- **Finals paper is out of date** (old name, old screenshots, Unity architecture that was never built). It no longer matters for the course. (`paper_assets/source/capture.mjs` has been updated to `__ROADFLARE__`.)
 - **Drift-boost sparks** are small. Check in play whether they read well in motion.
 - **Handling hasn't been tested with outside players.** The research says handling decides reviews in this genre more than anything else.
 

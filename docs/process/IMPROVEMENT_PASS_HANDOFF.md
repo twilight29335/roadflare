@@ -14,11 +14,11 @@ All of this pass is on `master`: branch `game-improvements` was merged back on `
 | 2 | Shader/texture/geometry warm-up behind the curtain | **Done** (residual 0.1–0.25 s launch stalls, see below) | `main.js` (`warmUpRaceShaders`, `uploadSceneTextures`, `uploadSceneGeometry`), `Environment.whenThemeReady`, `AssetManager.loadHdri`, `.screen-transition-curtain.hold` |
 | 3 | Oriented-box car collisions | **Done** | `src/physics/CollisionSystem.js`, follow distance in `AiRivalController.js`, per-pair event throttle in `RaceSessionController.js`; tests in `coreSystems.test.js` |
 | 4 | AI steering, per-car corner speeds, difficulty spread | **Done** | `AiRivalController.js`, `ArcadeVehicleController.getMaxYawRateRadPerSec`, `RacingLine.js` (`gripMps2`), `AiPersonalities.js`; `tests/aiBalance.test.js` |
-| 5 | Positional rival engine audio | **Half done** — audio side written, **not wired** | `AudioEngine.updateRivalEngines()` exists; nothing calls it |
-| 6 | Smooth trauma-based camera shake | **Tests only** (parked, skipped) | `tests/cameraShake.test.js`; plan below |
-| 7 | Per-car braking and steering response | Not started | `src/vehicle/CarCatalog.js` |
-| 8 | Cheaper Harbor rendering | Not started | `src/world/WorldPopulator.js` |
-| 9 | HUD writes only on change | Not started | `src/ui/HudController.js` |
+| 5 | Positional rival engine audio | **Done** | `AudioEngine.updateRivalEngines()`, wired in `main.js` `onFixedStep`, `ArcadeVehicleController.state.throttle` |
+| 6 | Smooth trauma-based camera shake | **Done** | `ChaseCameraController.js` (`computeShakeOffset`, `SHAKE_TRAUMA_DECAY_PER_SEC`, `getShakeTrauma`); `tests/cameraShake.test.js` enabled & passing |
+| 7 | Per-car braking and steering response | **Done** | `src/vehicle/CarCatalog.js` (`serviceBrakeDecelMps2`, `steerResponseRate` per car); verified via `npm run sim` & `tests/aiBalance.test.js` |
+| 8 | Cheaper Harbor rendering | Pending visual review | `src/world/WorldPopulator.js` (on `graphics-rounds` branch) |
+| 9 | HUD writes only on change | **Done** | `src/ui/HudController.js` (`setText`/`setHtml`/`setStyle`/`setAttr`/`setClassName`/`setClass` WeakMap dirty cache) |
 
 ## How to measure (all deterministic or GPU-real, none need the app window)
 

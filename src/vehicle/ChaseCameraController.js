@@ -4,8 +4,31 @@ const _desiredPos = new THREE.Vector3();
 const _desiredLook = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
+const _camRight = new THREE.Vector3();
+const _shakeOut = { x: 0, y: 0, roll: 0 };
 
 export const CAMERA_MODES = Object.freeze(['chase-near', 'chase-far', 'hood']);
+export const SHAKE_TRAUMA_DECAY_PER_SEC = 1.6;
+
+/**
+ * Pure smooth trauma-based shake function (frame-rate independent).
+ * Shake amplitude scales with trauma^2 so light grazes stay subtle while heavy impacts punch.
+ */
+export function computeShakeOffset(trauma, timeSec, out = { x: 0, y: 0, roll: 0 }) {
+  const t = THREE.MathUtils.clamp(trauma || 0, 0, 1);
+  const s = t * t;
+  if (s <= 1e-6) {
+    out.x = 0;
+    out.y = 0;
+    out.roll = 0;
+    return out;
+  }
+  const twoPi = Math.PI * 2;
+  out.x = (0.45 * s * (Math.sin(twoPi * 11 * timeSec) + 0.5 * Math.sin(twoPi * 17.3 * timeSec + 1.3))) / 1.5;
+  out.y = (0.34 * s * (Math.sin(twoPi * 13.1 * timeSec + 0.7) + 0.5 * Math.sin(twoPi * 19.7 * timeSec + 2.1))) / 1.5;
+  out.roll = 0.022 * s * Math.sin(twoPi * 7.3 * timeSec + 0.4);
+  return out;
+}
 
 /**
  * Dynamic Arcade Racing Camera Controller:
@@ -19,7 +42,8 @@ export function createChaseCameraController({ camera }) {
   let targetController = null;
   let mode = 'chase-near';
   let shakeEnabled = true;
-  let shakeIntensity = 0;
+  let trauma = 0;
+  let shakeTimeSec = 0;
   let upshiftKick = 0;
   let fovKick = 0;
   let currentFov = 60;
@@ -57,13 +81,17 @@ export function createChaseCameraController({ camera }) {
   function setShakeEnabled(enabled) {
     shakeEnabled = Boolean(enabled);
     if (!shakeEnabled) {
-      shakeIntensity = 0;
+      trauma = 0;
     }
   }
 
   function addShake(amount) {
     if (!shakeEnabled) return;
-    shakeIntensity = Math.min(1.0, shakeIntensity + amount);
+    trauma = THREE.MathUtils.clamp(trauma + amount, 0, 1.0);
+  }
+
+  function getShakeTrauma() {
+    return trauma;
   }
 
   // A quick field-of-view punch (drift boost release). Off with the camera shake setting.
@@ -82,7 +110,8 @@ export function createChaseCameraController({ camera }) {
     camera.up.set(0, 1, 0);
     camera.position.copy(smoothPos);
     camera.lookAt(smoothLook);
-    shakeIntensity = 0;
+    trauma = 0;
+    shakeTimeSec = 0;
     upshiftKick = 0;
     fovKick = 0;
     finishOrbitAngle = 0;
@@ -179,19 +208,32 @@ export function createChaseCameraController({ camera }) {
       currentRoll += (targetRoll - currentRoll) * Math.min(1, dt * 8.5);
     }
 
-    let sx = 0;
-    let sy = 0;
-    if (shakeIntensity > 0.005) {
-      sx = (Math.random() - 0.5) * shakeIntensity * 0.55;
-      sy = (Math.random() - 0.5) * shakeIntensity * 0.42;
-      shakeIntensity = Math.max(0, shakeIntensity - dt * 2.8);
+    shakeTimeSec += dt;
+    if (shakeEnabled && trauma > 0) {
+      computeShakeOffset(trauma, shakeTimeSec, _shakeOut);
+      trauma = Math.max(0, trauma - dt * SHAKE_TRAUMA_DECAY_PER_SEC);
+    } else {
+      _shakeOut.x = 0;
+      _shakeOut.y = 0;
+      _shakeOut.roll = 0;
     }
 
     camera.up.set(0, 1, 0);
-    camera.position.set(smoothPos.x + sx, smoothPos.y + sy, smoothPos.z);
+    _camRight.subVectors(smoothLook, smoothPos).cross(camera.up);
+    if (_camRight.lengthSq() > 1e-6) {
+      _camRight.normalize();
+    } else {
+      _camRight.copy(_right);
+    }
+    camera.position.set(
+      smoothPos.x + _camRight.x * _shakeOut.x,
+      smoothPos.y + _shakeOut.y,
+      smoothPos.z + _camRight.z * _shakeOut.x
+    );
     camera.lookAt(smoothLook);
-    if (Math.abs(currentRoll) > 0.0005) {
-      camera.rotateZ(currentRoll);
+    const totalRoll = currentRoll + _shakeOut.roll;
+    if (Math.abs(totalRoll) > 0.0005) {
+      camera.rotateZ(totalRoll);
     }
 
     const baseFov = mode === 'hood' ? 68 : 60;
@@ -320,6 +362,7 @@ export function createChaseCameraController({ camera }) {
     cycleMode,
     setShakeEnabled,
     addShake,
+    getShakeTrauma,
     addFovKick,
     snapToTarget,
     updateRace,

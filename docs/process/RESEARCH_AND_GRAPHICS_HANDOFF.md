@@ -35,11 +35,11 @@ The full detail is in the showcase scan. In short:
 
 | # | Change | Status |
 |---|---|---|
-| 1 | Goal line on the countdown banner ("Top 3 unlocks Harbor Town · Gold 1:48.0") | Not done. The banner text is set in `src/ui/HudController.js` (search `activeTrackMeta`); unlock rule in `src/core/SaveSystem.js` (`DEFAULT_TRACK_ORDER`, `PODIUM_RANK`); gold times in `src/track/TrackDefinitions.js` (`targetTimesSec`). |
-| 2 | Rival to watch, and callouts that show rival behaviour | The "rival to watch" banner and the head-to-head record were done by another session (commit `1f75338`). Behaviour callouts are not done. The hooks are in `src/race/AiRivalController.js`: the `defendInside` and `draftSeek` branches near the `tacticalOffset` code. |
-| 3 | Faster first load: load Harbor Town scenery (4.2 MB) after the menu | Not done. Track skies are already deferred like this in `src/core/AssetManager.js` (`preloadAll`, `preloadDeferredHdris`). `getModel` is synchronous, so `launchRace` in `src/main.js` would need to wait for the track's models. |
-| 4 | Personal-best ghost in Time Attack, kept for the session only | Not done. The current gold ghost is a constant-pace marker along the track (`goldGhostDistanceMeters`), not a recording. Its 3D hologram code in `src/race/RaceScene.js` can be reused. |
-| 5 | Reverse Greenvale as a trial | Not done. Everything is generated from `controlPoints` in `TrackDefinitions.js`. Reversing means keeping point 0, reversing the rest, negating `bank`, and mirroring `speedTrap.u`. Set medal times with `npm run sim`. |
+| 1 | Goal line on the countdown banner ("Top 3 unlocks Harbor Town · Gold 1:48.0") | **Done** (`buildCountdownGoalLine` in `HudController.js`, `#hud-intro-goal` in `index.html`, wired in `main.js`) |
+| 2 | Rival to watch, and callouts that show rival behaviour | **Done** (`tacticalCue` in `AiRivalController.js`, `onRivalTactic` with cooldowns in `RaceSessionController.js`, callouts in `RaceScene.js`) |
+| 3 | Faster first load: load Harbor Town scenery after the menu | **Done** (`DEFERRED_TOWN_MODEL_KEYS`, `ensureTrackModels`, `preloadDeferredTownModels` in `AssetManager.js`; awaited in `main.js` `launchRace`) |
+| 4 | Personal-best ghost in Time Attack, kept for the session only | **Done** (10 Hz recorder & `sampleGhostRecording` in `RaceSessionController.js`, session storage in `SaveSystem.js`, cyan PB hologram in `RaceScene.js`, PB delta/target row in `HudController.js`) |
+| 5 | Reverse Greenvale as a trial | **Done** (`greenvale-circuit-rev` in `TrackDefinitions.js`, `ALL_TRACK_LIST` on Events screen, unlocked alongside Harbor Town on Greenvale podium, calibrated via `npm run sim`) |
 
 ## Graphics: audit findings and rounds
 

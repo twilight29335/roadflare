@@ -110,12 +110,12 @@ Baseline = `master` at `5be04ef`; After = branch `game-improvements` at the end 
 | Redrock | ace | 73.30 → 68.73 | 3 → 3 | 7 → 11 | 20 → 4 |
 
 - AI barrier hits `107 → 41` (−62%); distinct contacts `60 → 67` (nose-to-tail touches that used to clip through now register); every difficulty step ≥ `2.3 s` on every track (Pro vs Ace was ~`1 s`, Ace slower than Pro on Greenvale).
-- Handling stats unchanged (improvement 7 not done): all 8 cars brake 100→0 km/h in `9.3–9.5 m` and reach 90% steering in `183 ms`.
+- Handling stats (after improvement 7, `2026-12-02`): 100→0 km/h braking now spans `8.6 m` (Dune Raid) / `8.7 m` (Veloce Strada) to `11.1 m` (Atlas 4x4), and 90% steering response spans `167 ms` (Kuro RX, Dune Raid) to `217 ms` (Atlas 4x4). Total AI barrier hits across the 9 races: `39` (down from `107` baseline; `<= 53` guard passes).
 
-### 5.3 Automated suite
+### 5.3 Automated suite (`2026-12-02`)
 
 | Check | Result |
 |---|---|
-| `npx vitest run` | `8` files: `49` passed, `4` skipped (`tests/cameraShake.test.js`, parked for improvement 6) |
+| `npx vitest run` | `12` files: `74` passed, `0` skipped |
 | `npm run build` | clean (`0` errors) |
-| New tests | `tests/renderInterpolation.test.js` (4), `tests/aiBalance.test.js` (3), 3 box-collision tests in `tests/coreSystems.test.js` |
+| New tests | `tests/renderInterpolation.test.js` (4), `tests/aiBalance.test.js` (3), `tests/cameraShake.test.js` (4, re-enabled), `tests/researchFeatures.test.js` (6), 3 box-collision tests in `tests/coreSystems.test.js` |

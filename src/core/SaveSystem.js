@@ -162,6 +162,8 @@ export function createDefaultSaveData() {
     quickPlayUnlockAll: false,
     // Rival id -> { theirWins, yourWins } for races this session (not saved).
     headToHead: {},
+    // Track id -> { totalTimeSec, carId, samples: [...] } for Time Attack PB ghosts (session only).
+    timeAttackGhosts: {},
     career: {
       cupPoints: 0,
       totalRaces: 0,
@@ -175,7 +177,8 @@ export function createDefaultSaveData() {
     tracks: {
       'greenvale-circuit': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
       'harbor-town-sprint': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
-      'redrock-canyon-gp': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' }
+      'redrock-canyon-gp': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
+      'greenvale-circuit-rev': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' }
     },
     settings: createDefaultSettings()
   };
@@ -340,6 +343,12 @@ export function createSaveSystem(storage = null) {
         data.unlockedTracks.push(nextTrackId);
         newlyUnlockedTrackId = nextTrackId;
       }
+      // Bonus reverse trial unlocks alongside Harbor Town after a Greenvale podium
+      for (const def of Object.values(TRACK_DEFINITIONS)) {
+        if (def.unlockAfterTrackId === trackId && !data.unlockedTracks.includes(def.id)) {
+          data.unlockedTracks.push(def.id);
+        }
+      }
     }
 
     return {
@@ -400,8 +409,23 @@ export function createSaveSystem(storage = null) {
   }
 
   function unlockAllForDebug() {
-    data.unlockedTracks = [...DEFAULT_TRACK_ORDER];
+    data.unlockedTracks = Object.keys(TRACK_DEFINITIONS);
     data.unlockedCars = [...ALL_CAR_IDS];
+  }
+
+  function getTimeAttackGhost(trackId) {
+    return data.timeAttackGhosts?.[trackId] || null;
+  }
+
+  function setTimeAttackGhost(trackId, ghost) {
+    if (!trackId || !ghost || !Array.isArray(ghost.samples) || ghost.samples.length < 2) return false;
+    if (!data.timeAttackGhosts) data.timeAttackGhosts = {};
+    const prev = data.timeAttackGhosts[trackId];
+    if (!prev || ghost.totalTimeSec < prev.totalTimeSec) {
+      data.timeAttackGhosts[trackId] = ghost;
+      return true;
+    }
+    return false;
   }
 
   function updateSettings(partial) {
@@ -494,6 +518,8 @@ export function createSaveSystem(storage = null) {
     recordRaceResult,
     recordCupCompletion,
     recordHeadToHead,
+    getTimeAttackGhost,
+    setTimeAttackGhost,
     getDriverProfile: () => getDriverProfile(data.career?.cupPoints || 0),
     updateSettings,
     resetSettingsToDefaults,

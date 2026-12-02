@@ -4,6 +4,32 @@
  * 2. Harbor Town Sprint (Point-to-Point, ~2.6 km, coastal approach into bustling small town)
  * 3. Redrock Canyon GP (2 Laps, ~2.5 km/lap, golden-hour desert canyon technical Grand Prix circuit)
  */
+function buildReversedControlPoints(controlPoints) {
+  if (!Array.isArray(controlPoints) || controlPoints.length === 0) return [];
+  const first = controlPoints[0];
+  const rest = controlPoints.slice(1).reverse();
+  return [first, ...rest].map((cp) => ({
+    ...cp,
+    pos: [...cp.pos],
+    bank: cp.bank ? -cp.bank : 0
+  }));
+}
+
+const GREENVALE_CONTROL_POINTS = [
+  { pos: [0, 2, 120], width: 15.5, bank: 0.0, zone: 'countryside' },      // Start/Finish Straight
+  { pos: [0, 3, -50], width: 15.0, bank: 0.0, zone: 'countryside' },      // End of main straight
+  { pos: [34, 8, -205], width: 14.5, bank: -0.06, zone: 'countryside' },  // Turn 1 Sweeping Right entry
+  { pos: [155, 18, -295], width: 14.0, bank: -0.07, zone: 'countryside' },// Turn 1 Apex uphill
+  { pos: [305, 24, -270], width: 14.0, bank: -0.03, zone: 'countryside' },// Ridge crest straight (+24m!)
+  { pos: [425, 16, -165], width: 13.8, bank: -0.06, zone: 'countryside' },// Turn 2 Fast Downhill Right
+  { pos: [455, 5, -20], width: 13.8, bank: 0.05, zone: 'countryside' },   // Flowing S valley entry
+  { pos: [355, -2, 105], width: 13.8, bank: 0.06, zone: 'countryside' },  // Valley chicane (-2m dip!)
+  { pos: [418, 7, 255], width: 13.8, bank: -0.07, zone: 'countryside' },  // Southern hairpin climb
+  { pos: [305, 14, 375], width: 14.2, bank: -0.08, zone: 'countryside' }, // Hairpin apex
+  { pos: [150, 9, 350], width: 14.5, bank: -0.04, zone: 'countryside' },  // Back straight exit
+  { pos: [32, 4, 265], width: 15.0, bank: -0.04, zone: 'countryside' }    // Final bend onto front straight
+];
+
 export const TRACK_DEFINITIONS = Object.freeze({
   'greenvale-circuit': {
     id: 'greenvale-circuit',
@@ -29,20 +55,7 @@ export const TRACK_DEFINITIONS = Object.freeze({
       shoulderColor: 0x9b8b69
     },
     // Clean non-self-intersecting clockwise rollercoaster circuit with -2..24 m elevation
-    controlPoints: [
-      { pos: [0, 2, 120], width: 15.5, bank: 0.0, zone: 'countryside' },      // Start/Finish Straight
-      { pos: [0, 3, -50], width: 15.0, bank: 0.0, zone: 'countryside' },      // End of main straight
-      { pos: [34, 8, -205], width: 14.5, bank: -0.06, zone: 'countryside' },  // Turn 1 Sweeping Right entry
-      { pos: [155, 18, -295], width: 14.0, bank: -0.07, zone: 'countryside' },// Turn 1 Apex uphill
-      { pos: [305, 24, -270], width: 14.0, bank: -0.03, zone: 'countryside' },// Ridge crest straight (+24m!)
-      { pos: [425, 16, -165], width: 13.8, bank: -0.06, zone: 'countryside' },// Turn 2 Fast Downhill Right
-      { pos: [455, 5, -20], width: 13.8, bank: 0.05, zone: 'countryside' },   // Flowing S valley entry
-      { pos: [355, -2, 105], width: 13.8, bank: 0.06, zone: 'countryside' },  // Valley chicane (-2m dip!)
-      { pos: [418, 7, 255], width: 13.8, bank: -0.07, zone: 'countryside' },  // Southern hairpin climb
-      { pos: [305, 14, 375], width: 14.2, bank: -0.08, zone: 'countryside' }, // Hairpin apex
-      { pos: [150, 9, 350], width: 14.5, bank: -0.04, zone: 'countryside' },  // Back straight exit
-      { pos: [32, 4, 265], width: 15.0, bank: -0.04, zone: 'countryside' }    // Final bend onto front straight
-    ]
+    controlPoints: GREENVALE_CONTROL_POINTS
   },
 
   'harbor-town-sprint': {
@@ -131,11 +144,47 @@ export const TRACK_DEFINITIONS = Object.freeze({
       { pos: [-372, 2.5, 28], width: 14.2, bank: -0.04, zone: 'desert' },   // Gorge S-Bend Mid
       { pos: [-345, 3.2, 118], width: 14.8, bank: 0.06, zone: 'desert' }    // Final Banked Slingshot onto Straight
     ]
+  },
+
+  'greenvale-circuit-rev': {
+    id: 'greenvale-circuit-rev',
+    order: 4,
+    isReverse: true,
+    baseTrackId: 'greenvale-circuit',
+    unlockAfterTrackId: 'greenvale-circuit',
+    name: 'Greenvale Reverse',
+    subtitle: 'Counter-clockwise trial layout — reverse corners and downhill braking zones',
+    theme: 'countryside',
+    isLoop: true,
+    laps: 3,
+    defaultWidthMeters: 14.0,
+    shoulderWidthMeters: 2.4,
+    boundaryOffsetMeters: 2.2,
+    sectorCount: 6,
+    speedTrap: { u: 1 - 0.86, targetKmh: 225, label: 'REVERSE STRAIGHT' },
+    targetTimesSec: { gold: 109.0, silver: 119.0, bronze: 133.0 },
+    terrainConfig: {
+      marginMeters: 160,
+      cellSizeMeters: 6,
+      hillAmplitude: 18,
+      noiseScale: 0.0065,
+      baseColor: 0x4f7d38,
+      slopeRockColor: 0x766e60,
+      shoulderColor: 0x9b8b69
+    },
+    controlPoints: buildReversedControlPoints(GREENVALE_CONTROL_POINTS)
   }
 });
 
+// Core 3-round progression & Roadflare Cup tracks
 export const TRACK_LIST = Object.freeze([
   TRACK_DEFINITIONS['greenvale-circuit'],
   TRACK_DEFINITIONS['harbor-town-sprint'],
   TRACK_DEFINITIONS['redrock-canyon-gp']
+]);
+
+// All playable tracks shown on the Events screen (including bonus reverse trial)
+export const ALL_TRACK_LIST = Object.freeze([
+  ...TRACK_LIST,
+  TRACK_DEFINITIONS['greenvale-circuit-rev']
 ]);

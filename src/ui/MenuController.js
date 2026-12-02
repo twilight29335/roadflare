@@ -1,5 +1,5 @@
 import { PLAYABLE_CAR_LIST, CAR_CATALOG, PAINT_SWATCHES, PAINT_BY_ID } from '../vehicle/CarCatalog.js';
-import { TRACK_LIST, TRACK_DEFINITIONS } from '../track/TrackDefinitions.js';
+import { TRACK_LIST, ALL_TRACK_LIST, TRACK_DEFINITIONS } from '../track/TrackDefinitions.js';
 import { buildSampledTrack, getMinimapLayout } from '../track/TrackSampler.js';
 import { formatRaceTime, formatSpeedValue, getSpeedUnitLabel, KM_TO_MILES } from './HudController.js';
 import { GAME_STATES } from '../core/GameStateMachine.js';
@@ -90,7 +90,7 @@ export function createMenuController({
 
   // Precompute SVG circuit maps & 3D elevation profile sparklines for each track card from canonical splines
   const trackPreviews = new Map();
-  for (const td of TRACK_LIST) {
+  for (const td of ALL_TRACK_LIST) {
     const sampled = buildSampledTrack(td, { spacingMeters: 12.0 });
     const mm = getMinimapLayout(sampled, 14);
     const ptsAttr = mm.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
@@ -597,7 +597,7 @@ export function createMenuController({
     if (!grid) return;
 
     const selId = saveSystem.data.selectedTrackId;
-    grid.innerHTML = TRACK_LIST.map((td) => {
+    grid.innerHTML = ALL_TRACK_LIST.map((td) => {
       const unlocked = saveSystem.isTrackUnlocked(td.id);
       const selected = td.id === selId;
       const rec = saveSystem.data.tracks[td.id];
@@ -610,7 +610,9 @@ export function createMenuController({
       const goldTarget = td.targetTimesSec?.gold ? formatRaceTime(td.targetTimesSec.gold) : null;
       const silverTarget = td.targetTimesSec?.silver ? formatRaceTime(td.targetTimesSec.silver) : null;
       const trapBest = rec?.bestTrapKmh ? ` · Trap ${formatSpeedValue(rec.bestTrapKmh, speedUnit)}` : '';
-      const prevTrackName = TRACK_LIST[TRACK_LIST.findIndex((t) => t.id === td.id) - 1]?.name;
+      const prevTrackName = td.unlockAfterTrackId
+        ? TRACK_DEFINITIONS[td.unlockAfterTrackId]?.name
+        : TRACK_LIST[TRACK_LIST.findIndex((t) => t.id === td.id) - 1]?.name;
       const bestLabel = !unlocked && prevTrackName
         ? `Finish top 3 at ${prevTrackName} to unlock`
         : rec?.bestTimeSec
@@ -618,6 +620,7 @@ export function createMenuController({
         : goldTarget
           ? `Gold ${goldTarget}${silverTarget ? ` · Silver ${silverTarget}` : ''}`
           : 'No record';
+      const biomeTag = td.isReverse ? 'REVERSE CIRCUIT' : BIOME_LABELS[td.theme] || 'CIRCUIT';
       const medal = rec?.medal || ((rec?.wins || 0) > 0 ? 'gold' : 'none');
       const badgeCls = medal === 'gold' ? 'gold' : medal === 'silver' ? 'silver' : medal === 'bronze' ? 'bronze' : '';
       const badgeLabel = !unlocked
@@ -636,7 +639,7 @@ export function createMenuController({
         <button type="button" class="track-card ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''}" data-track-id="${td.id}" aria-pressed="${selected}">
           <div class="track-svg-wrap theme-${td.theme}">
             ${prev.svgMarkup}
-            <span class="track-biome-tag">${BIOME_LABELS[td.theme] || 'CIRCUIT'}</span>
+            <span class="track-biome-tag">${biomeTag}</span>
             <span class="track-badge ${badgeCls} ${!unlocked ? 'locked' : ''}">${badgeLabel}</span>
           </div>
           <div class="track-card-head">

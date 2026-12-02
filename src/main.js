@@ -17,7 +17,7 @@ import { createVfxManager } from './vfx/VfxManager.js';
 import { createAudioEngine } from './audio/AudioEngine.js';
 import { createRaceScene } from './race/RaceScene.js';
 import { pickRivalToWatch } from './race/AiPersonalities.js';
-import { createHudController } from './ui/HudController.js';
+import { createHudController, buildCountdownGoalLine } from './ui/HudController.js';
 import { createMenuController } from './ui/MenuController.js';
 import { createMenuNavigator } from './ui/MenuNavigator.js';
 import { TRACK_DEFINITIONS, TRACK_LIST } from './track/TrackDefinitions.js';
@@ -139,6 +139,7 @@ function enterShowroomMode() {
   hudController.setVisible(false);
   inputManager.setBlocked(true);
   audioEngine.updateEngine({ active: false });
+  audioEngine.updateRivalEngines({ active: false });
   audioEngine.setMusicMode('menu');
 }
 
@@ -248,6 +249,11 @@ const raceScene = createRaceScene({
     });
     if (summary.mode !== 'time-attack') {
       saveSystem.recordHeadToHead(summary.standings);
+    } else if (summary.recordedGhost) {
+      saveSystem.setTimeAttackGhost(summary.trackId, {
+        ...summary.recordedGhost,
+        carId: saveSystem.data.selectedCarId
+      });
     }
 
     let cupSummary = null;
@@ -450,65 +456,89 @@ function launchRace(trackId, { mode = 'race' } = {}) {
   if (garageStage) garageStage.group.visible = false;
   envController.applyTheme(trackDef.theme);
 
-  const savedRec = saveSystem.data.tracks?.[trackDef.id];
-  // In Roadflare Cup Rounds 2 & 3, derive starting grid from Cup standings (reverse championship order -> overtakes)
-  let cupGridSlots = null;
-  if (cupSession && cupSession.roundIndex > 0) {
-    const ids = ['player', 'rival-1', 'rival-2', 'rival-3', 'rival-4', 'rival-5'];
-    const totals = cupSession.totalsById || {};
-    const sortedAsc = [...ids].sort((a, b) => (totals[a] || 0) - (totals[b] || 0));
-    cupGridSlots = ids.map((id) => sortedAsc.indexOf(id));
-  }
-  const loaded = raceScene.loadEvent({
-    trackId: trackDef.id,
-    carId: saveSystem.data.selectedCarId,
-    paintId: saveSystem.data.selectedPaintId,
-    difficultyId: saveSystem.data.selectedDifficulty,
-    mode,
-    referenceBestTimeSec: savedRec?.bestTimeSec ?? null,
-    referenceBestLapSec: savedRec?.bestLapSec ?? null,
-    gridSlots: cupGridSlots
-  });
-
-  const cupMeta = cupSession
-    ? { round: cupSession.roundIndex + 1, totalRounds: cupSession.trackIds.length }
-    : null;
-  const rivalToWatch =
-    mode === 'time-attack'
-      ? null
-      : pickRivalToWatch({
-          trackTheme: trackDef.theme,
-          headToHead: saveSystem.data.headToHead,
-          cupTotals: cupSession?.snapshotBeforeRound || null
-        });
-  hudController.setupMinimap(loaded.sampledTrack, loaded.raceSession.racers, { cupMeta, mode, rivalToWatch });
-  hudController.setCameraModeLabel(chaseCamera.getMode());
-
-  // Compile every shader the race can use (track, scenery, cars, hidden VFX pools) before the
-  // countdown, so the first race frames and first-time effects don't stall on shader compiles.
-  // The race stays hidden behind the curtain until the GPU reports the programs are ready.
   const token = ++raceLaunchToken;
   raceScene.setVisible(false);
   curtainEl?.classList.add('hold');
-  warmUpRaceShaders(trackDef.theme).then(() => {
-    // A newer launch, or leaving to a menu, replaced or unloaded this race while it compiled.
-    if (token !== raceLaunchToken || raceScene.getRaceSession() !== loaded.raceSession) {
-      if (token === raceLaunchToken) curtainEl?.classList.remove('hold');
-      return;
-    }
-    raceScene.setVisible(true);
-    // Upload every texture the race uses (compileAsync builds programs but uploads nothing), then
-    // draw one real frame from the grid while the curtain still covers the screen: that builds the
-    // shadow-depth programs and the view-dependent work before the countdown is visible.
-    uploadSceneTextures(scene);
-    uploadSceneGeometry(scene);
-    chaseCamera.snapToTarget();
-    const pCar = raceScene.getPlayerCar();
-    if (pCar) envController.updateShadowTarget(pCar.carPhysicsRoot.position);
-    if (!webglContextLost && postFx) postFx.render(0);
-    curtainEl?.classList.remove('hold');
-    stateMachine.transition(GAME_STATES.RACE, { force: true });
-  });
+
+  // Ensure any deferred track-specific scenery models (e.g. Harbor Town GLBs) are loaded before
+  // building the race scene, then compile shaders and upload textures/geometry behind the curtain.
+  assetManager
+    .ensureTrackModels(trackDef.theme)
+    .then(() => {
+      if (token !== raceLaunchToken) return null;
+
+      const savedRec = saveSystem.data.tracks?.[trackDef.id];
+      const pbGhost = mode === 'time-attack' ? saveSystem.getTimeAttackGhost(trackDef.id) : null;
+      // In Roadflare Cup Rounds 2 & 3, derive starting grid from Cup standings (reverse championship order -> overtakes)
+      let cupGridSlots = null;
+      if (cupSession && cupSession.roundIndex > 0) {
+        const ids = ['player', 'rival-1', 'rival-2', 'rival-3', 'rival-4', 'rival-5'];
+        const totals = cupSession.totalsById || {};
+        const sortedAsc = [...ids].sort((a, b) => (totals[a] || 0) - (totals[b] || 0));
+        cupGridSlots = ids.map((id) => sortedAsc.indexOf(id));
+      }
+      const loaded = raceScene.loadEvent({
+        trackId: trackDef.id,
+        carId: saveSystem.data.selectedCarId,
+        paintId: saveSystem.data.selectedPaintId,
+        difficultyId: saveSystem.data.selectedDifficulty,
+        mode,
+        referenceBestTimeSec: savedRec?.bestTimeSec ?? null,
+        referenceBestLapSec: savedRec?.bestLapSec ?? null,
+        personalBestGhost: pbGhost,
+        gridSlots: cupGridSlots
+      });
+
+      const cupMeta = cupSession
+        ? { round: cupSession.roundIndex + 1, totalRounds: cupSession.trackIds.length }
+        : null;
+      const rivalToWatch =
+        mode === 'time-attack'
+          ? null
+          : pickRivalToWatch({
+              trackTheme: trackDef.theme,
+              headToHead: saveSystem.data.headToHead,
+              cupTotals: cupSession?.snapshotBeforeRound || null
+            });
+      const goalLine = buildCountdownGoalLine({
+        trackDef,
+        mode,
+        cupMeta,
+        unlockedTracks: saveSystem.data.unlockedTracks,
+        quickPlayUnlockAll: saveSystem.data.quickPlayUnlockAll,
+        pbTimeSec: pbGhost?.totalTimeSec ?? savedRec?.bestTimeSec ?? null
+      });
+      hudController.setupMinimap(loaded.sampledTrack, loaded.raceSession.racers, {
+        cupMeta,
+        mode,
+        rivalToWatch,
+        goalLine,
+        pbTimeSec: pbGhost?.totalTimeSec ?? null
+      });
+      hudController.setCameraModeLabel(chaseCamera.getMode());
+
+      raceScene.setVisible(false);
+      return warmUpRaceShaders(trackDef.theme).then(() => loaded);
+    })
+    .then((loaded) => {
+      // A newer launch, or leaving to a menu, replaced or unloaded this race while it compiled.
+      if (!loaded || token !== raceLaunchToken || raceScene.getRaceSession() !== loaded.raceSession) {
+        if (token === raceLaunchToken) curtainEl?.classList.remove('hold');
+        return;
+      }
+      raceScene.setVisible(true);
+      // Upload every texture the race uses (compileAsync builds programs but uploads nothing), then
+      // draw one real frame from the grid while the curtain still covers the screen: that builds the
+      // shadow-depth programs and the view-dependent work before the countdown is visible.
+      uploadSceneTextures(scene);
+      uploadSceneGeometry(scene);
+      chaseCamera.snapToTarget();
+      const pCar = raceScene.getPlayerCar();
+      if (pCar) envController.updateShadowTarget(pCar.carPhysicsRoot.position);
+      if (!webglContextLost && postFx) postFx.render(0);
+      curtainEl?.classList.remove('hold');
+      stateMachine.transition(GAME_STATES.RACE, { force: true });
+    });
 }
 
 let raceLaunchToken = 0;
@@ -658,6 +688,7 @@ stateMachine.register(GAME_STATES.PAUSED, {
     menuController.showScreen('pause');
     inputManager.setBlocked(true);
     audioEngine.updateEngine({ active: false });
+    audioEngine.updateRivalEngines({ active: false });
   }
 });
 
@@ -668,6 +699,7 @@ stateMachine.register(GAME_STATES.RESULTS, {
     hudController.setVisible(false);
     inputManager.setBlocked(true);
     audioEngine.updateEngine({ active: false });
+    audioEngine.updateRivalEngines({ active: false });
     audioEngine.setMusicMode('menu');
   }
 });
@@ -810,6 +842,10 @@ if (import.meta.env.DEV) {
 }
 
 // 9. Fixed 60 Hz Simulation Step
+const _rivalCamForward = new THREE.Vector3();
+const _rivalListener = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, vx: 0, vz: 0 };
+const _rivalAudioList = [];
+
 function onFixedStep(dt) {
   // Keep the pre-step pose for render interpolation (every tick, so paused cars stay still).
   raceScene.snapshotPoses();
@@ -860,11 +896,13 @@ function onFixedStep(dt) {
 
   if (pc && rs) {
     const pst = pc.state;
+    const engineActive =
+      rs.sessionState.raceState === 'RACING' || rs.sessionState.raceState === 'COUNTDOWN';
     const isFinalLap = rs.sessionState.isLoop
       ? rs.playerRacer.lap >= rs.sessionState.totalLaps
       : pst.normalizedProgress >= 0.75;
     audioEngine.updateEngine({
-      active: rs.sessionState.raceState === 'RACING' || rs.sessionState.raceState === 'COUNTDOWN',
+      active: engineActive,
       rpmNorm: pst.rpmNorm,
       throttle: inputManager.state.throttle,
       slipRatio: pst.slipRatio,
@@ -881,6 +919,46 @@ function onFixedStep(dt) {
       justShifted: pst.justShifted,
       speedMps: pst.speedMps,
       engineProfile: pc.carWrapper.spec?.engineProfile || 'gt'
+    });
+
+    camera.getWorldDirection(_rivalCamForward);
+    _rivalListener.x = camera.position.x;
+    _rivalListener.y = camera.position.y;
+    _rivalListener.z = camera.position.z;
+    _rivalListener.fx = _rivalCamForward.x;
+    _rivalListener.fy = _rivalCamForward.y;
+    _rivalListener.fz = _rivalCamForward.z;
+    _rivalListener.vx = pst.velocityX || 0;
+    _rivalListener.vz = pst.velocityZ || 0;
+
+    let rivalCount = 0;
+    for (let i = 1; i < rs.racers.length; i++) {
+      const r = rs.racers[i];
+      const st = r?.controller?.state;
+      const pos = r?.carWrapper?.carPhysicsRoot?.position;
+      if (!st || !pos) continue;
+      let entry = _rivalAudioList[rivalCount];
+      if (!entry) {
+        entry = { x: 0, y: 0, z: 0, vx: 0, vz: 0, rpmNorm: 0, throttle: 0, isBoosting: false, engineProfile: 'gt' };
+        _rivalAudioList[rivalCount] = entry;
+      }
+      entry.x = pos.x;
+      entry.y = pos.y;
+      entry.z = pos.z;
+      entry.vx = st.velocityX || 0;
+      entry.vz = st.velocityZ || 0;
+      entry.rpmNorm = st.rpmNorm || 0;
+      entry.throttle = st.throttle || 0;
+      entry.isBoosting = Boolean(st.isBoosting);
+      entry.engineProfile = r.carWrapper.spec?.engineProfile || 'gt';
+      rivalCount++;
+    }
+    _rivalAudioList.length = rivalCount;
+
+    audioEngine.updateRivalEngines({
+      active: engineActive && rivalCount > 0,
+      listener: _rivalListener,
+      rivals: _rivalAudioList
     });
   }
 }
@@ -1109,6 +1187,7 @@ async function boot() {
     stateMachine.transition(GAME_STATES.MAIN_MENU);
     setTimeout(() => {
       assetManager.preloadDeferredHdris();
+      assetManager.preloadDeferredTownModels();
     }, 1600);
   } catch (err) {
     if (import.meta.env.DEV) {
@@ -1129,6 +1208,7 @@ if (import.meta.env.DEV) {
     stateMachine,
     saveSystem,
     inputManager,
+    audioEngine,
     launchRace,
     raceScene,
     renderer

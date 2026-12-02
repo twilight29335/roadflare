@@ -140,6 +140,36 @@ export const ASSET_MANIFEST = Object.freeze({
   }
 });
 
+// Strictly Harbor Town (`theme === 'town'`) scenery models (~3.1 MB) deferred until after Main Menu boot
+// so first load reaches the showroom faster, then streamed in the background or awaited on Harbor launch.
+export const DEFERRED_TOWN_MODEL_KEYS = Object.freeze([
+  'q-bldg-balcony2',
+  'q-bldg-columns2',
+  'q-bldg-gable2',
+  'q-bldg-shop2',
+  'q-bldg-wide2',
+  'q-bldg-balcony3',
+  'q-bldg-slim3',
+  'q-bldg-center4',
+  'q-streetlight-single',
+  'q-streetlight-double',
+  'q-sailboat',
+  'q-cruiseship',
+  'q-tallship',
+  'q-boat-row',
+  'library-large',
+  'tower',
+  'fountain',
+  'bench',
+  'q-crate',
+  'car-sedan',
+  'car-suv',
+  'car-taxi',
+  'car-hatchback',
+  'car-sports-sedan',
+  'car-van'
+]);
+
 export function createAssetManager() {
   const dracoLoader = new DRACOLoader();
   dracoLoader.setDecoderPath('/draco/');
@@ -152,17 +182,26 @@ export function createAssetManager() {
   const rgbeLoader = new RGBELoader();
 
   const models = new Map();
+  const pendingModels = new Map();
   const textures = new Map();
   const hdris = new Map();
   const audioRaw = new Map();
 
   async function loadModel(key) {
     if (models.has(key)) return models.get(key);
+    if (pendingModels.has(key)) return pendingModels.get(key);
     const url = ASSET_MANIFEST.models[key];
     if (!url) throw new Error(`Unknown model key: ${key}`);
-    const gltf = await gltfLoader.loadAsync(url);
-    models.set(key, gltf);
-    return gltf;
+    const pending = gltfLoader.loadAsync(url).then((gltf) => {
+      models.set(key, gltf);
+      return gltf;
+    });
+    pendingModels.set(key, pending);
+    try {
+      return await pending;
+    } finally {
+      pendingModels.delete(key);
+    }
   }
 
   async function loadTexture(key, maxAnisotropy = 4) {
@@ -221,19 +260,22 @@ export function createAssetManager() {
   async function preloadAll({
     maxAnisotropy = 4,
     onProgress = null,
-    deferHdriKeys = ['countryside', 'town', 'desert']
+    deferHdriKeys = ['countryside', 'town', 'desert'],
+    deferTownModels = true
   } = {}) {
-    const deferredSet = new Set(deferHdriKeys);
+    const deferredHdriSet = new Set(deferHdriKeys);
+    const deferredModelSet = new Set(deferTownModels ? DEFERRED_TOWN_MODEL_KEYS : []);
     const tasks = [];
 
     for (const key of Object.keys(ASSET_MANIFEST.models)) {
+      if (deferredModelSet.has(key)) continue;
       tasks.push({ label: `Model: ${key}`, run: () => loadModel(key) });
     }
     for (const key of Object.keys(ASSET_MANIFEST.textures)) {
       tasks.push({ label: `Texture: ${key}`, run: () => loadTexture(key, maxAnisotropy) });
     }
     for (const key of Object.keys(ASSET_MANIFEST.hdris)) {
-      if (deferredSet.has(key)) continue;
+      if (deferredHdriSet.has(key)) continue;
       tasks.push({ label: `Sky: ${key}`, run: () => loadHdri(key) });
     }
     for (const key of Object.keys(ASSET_MANIFEST.audio)) {
@@ -284,9 +326,45 @@ export function createAssetManager() {
     }
   }
 
+  async function ensureTrackModels(theme) {
+    if (theme !== 'town') return;
+    const missing = DEFERRED_TOWN_MODEL_KEYS.filter((k) => !models.has(k));
+    if (missing.length === 0) return;
+    const concurrency = 6;
+    let cursor = 0;
+    async function worker() {
+      while (cursor < missing.length) {
+        const key = missing[cursor++];
+        try {
+          await loadModel(key);
+        } catch (err) {
+          console.warn(`[AssetManager] Deferred town model warning (${key}):`, err);
+        }
+      }
+    }
+    const workers = [];
+    for (let i = 0; i < Math.min(concurrency, missing.length); i++) workers.push(worker());
+    await Promise.all(workers);
+  }
+
+  async function preloadDeferredTownModels() {
+    for (const key of DEFERRED_TOWN_MODEL_KEYS) {
+      if (!models.has(key)) {
+        try {
+          await loadModel(key);
+          await new Promise((resolve) => setTimeout(resolve, 90));
+        } catch (err) {
+          console.warn(`[AssetManager] Background town model warning (${key}):`, err);
+        }
+      }
+    }
+  }
+
   return {
     preloadAll,
     preloadDeferredHdris,
+    preloadDeferredTownModels,
+    ensureTrackModels,
     loadModel,
     loadTexture,
     loadHdri,

@@ -1,6 +1,3 @@
-// PARKED: written ahead for improvement 6 (smooth trauma-based camera shake), which is not
-// implemented yet. Remove `.skip` below once ChaseCameraController exports computeShakeOffset,
-// SHAKE_TRAUMA_DECAY_PER_SEC and getShakeTrauma(). See docs/process/IMPROVEMENT_PASS_HANDOFF.md.
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import * as CameraModule from '../src/vehicle/ChaseCameraController.js';
@@ -33,7 +30,7 @@ function runFor(cam, camera, hz, seconds) {
   return camera.position.clone();
 }
 
-describe.skip('Camera shake (decaying trauma, smooth noise) — pending improvement 6', () => {
+describe('Camera shake (decaying trauma, smooth noise)', () => {
   it('is a smooth function of time: the same instant gives the same offset at any frame rate', () => {
     const a = { x: 0, y: 0, roll: 0 };
     const b = { x: 0, y: 0, roll: 0 };

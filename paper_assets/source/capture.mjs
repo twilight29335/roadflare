@@ -21,7 +21,7 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
 
-const state = () => page.evaluate(() => window.__KESTREL__?.stateMachine.getState());
+const state = () => page.evaluate(() => window.__ROADFLARE__?.stateMachine.getState());
 async function waitState(target, timeoutMs = 60000) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeoutMs) {
@@ -67,7 +67,7 @@ async function installAutopilot() {
       return a;
     };
     setInterval(() => {
-      const rs = window.__KESTREL__?.raceScene;
+      const rs = window.__ROADFLARE__?.raceScene;
       const pc = rs?.getPlayerController();
       const trk = rs?.getSampledTrack();
       if (!ap.on || !pc || !trk) {
@@ -95,10 +95,10 @@ async function installAutopilot() {
 }
 const autopilot = (opts) => page.evaluate((o) => Object.assign(window.__autopilot, o), opts);
 const launch = async (trackId) => {
-  await page.evaluate((id) => window.__KESTREL__.launchRace(id), trackId);
+  await page.evaluate((id) => window.__ROADFLARE__.launchRace(id), trackId);
   await waitState('RACE');
 };
-const progress = `(() => { const rs = window.__KESTREL__.raceScene; const pc = rs.getPlayerController(); const t = rs.getSampledTrack(); return pc.state.routeDistanceMeters / t.totalLengthMeters; })()`;
+const progress = `(() => { const rs = window.__ROADFLARE__.raceScene; const pc = rs.getPlayerController(); const t = rs.getSampledTrack(); return pc.state.routeDistanceMeters / t.totalLengthMeters; })()`;
 
 if (want('menus')) {
   await fresh();
@@ -128,7 +128,7 @@ if (want('harbor')) {
   await fresh();
   await launch('harbor-town-sprint');
   await autopilot({ on: true, drift: false, nitro: true });
-  await waitFor(`${progress} > 0.62 && window.__KESTREL__.raceScene.getPlayerController().state.isBoosting`, 90000, 'harbor town + nitro');
+  await waitFor(`${progress} > 0.62 && window.__ROADFLARE__.raceScene.getPlayerController().state.isBoosting`, 90000, 'harbor town + nitro');
   await shot('panel_06_harbor_town_nitro');
   await autopilot({ on: false });
 }
@@ -138,7 +138,7 @@ if (want('redrock')) {
   await launch('redrock-canyon-gp');
   await autopilot({ on: true, drift: true, nitro: true });
   await sleep(14000);
-  await waitFor(`(() => { const s = window.__KESTREL__.raceScene.getPlayerController().state; return s.isDrifting && s.driftChargeTier >= 1; })()`, 60000, 'drift');
+  await waitFor(`(() => { const s = window.__ROADFLARE__.raceScene.getPlayerController().state; return s.isDrifting && s.driftChargeTier >= 1; })()`, 60000, 'drift');
   await shot('panel_07_redrock_canyon_drift');
   await autopilot({ on: false });
 }
@@ -146,7 +146,7 @@ if (want('redrock')) {
 if (want('results')) {
   // Fresh session on Rookie so the shot shows a podium and the unlock banner from a real drive
   await fresh();
-  await page.evaluate(() => window.__KESTREL__.saveSystem.selectDifficulty('rookie'));
+  await page.evaluate(() => window.__ROADFLARE__.saveSystem.selectDifficulty('rookie'));
   await launch('harbor-town-sprint');
   await autopilot({ on: true, drift: false, nitro: true });
   await waitState('RESULTS', 240000);

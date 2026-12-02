@@ -69,6 +69,7 @@ export function createArcadeVehicleController({
     gearNumber: 1,
     rpm: 1150,
     rpmNorm: 0,
+    throttle: 0,
     justShifted: 0,
     reverseHoldTimer: 0,
 
@@ -154,6 +155,7 @@ export function createArcadeVehicleController({
     state.bodyRollRad = 0;
     state.bodyPitchRad = 0;
     state.brakeLightIntensity = 0;
+    state.throttle = 0;
     state.isBoosting = false;
     state.isDrifting = false;
     state.wasHandbraking = false;
@@ -259,6 +261,7 @@ export function createArcadeVehicleController({
   function updateCountdownRev(dt, input = {}) {
     const throttle = THREE.MathUtils.clamp(input.throttle || 0, 0, 1);
     const steerInput = THREE.MathUtils.clamp(input.steer || 0, -1, 1);
+    state.throttle = throttle;
 
     // Deterministic rev climb: holding 100% throttle climbs cleanly past 0.88 into redline
     // so hitting the green [0.54..0.88] launch window rewards real throttle timing.
@@ -313,6 +316,7 @@ export function createArcadeVehicleController({
   ) {
     const throttle = THREE.MathUtils.clamp(input.throttle || 0, 0, 1);
     const brake = THREE.MathUtils.clamp(input.brake || 0, 0, 1);
+    state.throttle = throttle;
     const steerSens = THREE.MathUtils.clamp(steerSensitivity ?? steeringSensitivity ?? 1.0, 0.7, 1.4);
     const steerInput = THREE.MathUtils.clamp((input.steer || 0) * steerSens, -1, 1);
     const handbrake = Boolean(input.handbrake);

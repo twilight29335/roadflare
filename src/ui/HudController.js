@@ -1,4 +1,6 @@
 import { getMinimapLayout } from '../track/TrackSampler.js';
+import { TRACK_DEFINITIONS } from '../track/TrackDefinitions.js';
+import { DEFAULT_TRACK_ORDER, PODIUM_RANK } from '../core/SaveSystem.js';
 import { formatKeyCode } from '../core/InputManager.js';
 import { ICO } from './icons.js';
 
@@ -22,6 +24,56 @@ export function formatRaceTime(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
 }
 
+/**
+ * Concise single-line pre-race goal shown on the countdown banner.
+ */
+export function buildCountdownGoalLine({
+  trackDef,
+  mode = 'race',
+  cupMeta = null,
+  unlockedTracks = [],
+  quickPlayUnlockAll = false,
+  pbTimeSec = null
+} = {}) {
+  if (!trackDef) return '';
+  const gold = trackDef.targetTimesSec?.gold;
+  const silver = trackDef.targetTimesSec?.silver;
+  const goldPart = typeof gold === 'number' ? `Gold ${formatRaceTime(gold)}` : '';
+  const parts = [];
+
+  if (mode === 'time-attack') {
+    if (typeof pbTimeSec === 'number') {
+      parts.push(`Beat your best ${formatRaceTime(pbTimeSec)}`);
+      if (goldPart) parts.push(goldPart);
+    } else {
+      if (goldPart) parts.push(goldPart);
+      if (typeof silver === 'number') parts.push(`Silver ${formatRaceTime(silver)}`);
+    }
+    return parts.join(' · ');
+  }
+
+  if (cupMeta) {
+    parts.push(`Finish 1st for 25 pts`);
+    if (goldPart) parts.push(goldPart);
+    return parts.join(' · ');
+  }
+
+  const orderIdx = DEFAULT_TRACK_ORDER.indexOf(trackDef.id);
+  const nextTrackId = orderIdx >= 0 ? DEFAULT_TRACK_ORDER[orderIdx + 1] : null;
+  const nextTrack = nextTrackId ? TRACK_DEFINITIONS[nextTrackId] : null;
+  const nextLocked = Boolean(nextTrack && !quickPlayUnlockAll && !unlockedTracks.includes(nextTrackId));
+
+  if (nextLocked) {
+    parts.push(`Top ${PODIUM_RANK} unlocks ${nextTrack.name}`);
+  } else if (typeof pbTimeSec === 'number') {
+    parts.push(`Best ${formatRaceTime(pbTimeSec)}`);
+  } else {
+    parts.push('Win for 1st');
+  }
+  if (goldPart) parts.push(goldPart);
+  return parts.join(' · ');
+}
+
 function ordinal(n) {
   if (n === 1) return '1ST';
   if (n === 2) return '2ND';
@@ -40,6 +92,68 @@ const WEATHER_TAGS = {
   town: '21°C COASTAL BREEZE',
   desert: '29°C GOLDEN HOUR'
 };
+
+// Dirty-checked DOM write helpers: skip identical writes inside the 50 Hz HUD update loop
+// to prevent unnecessary layout/style invalidation and MutationObserver churn.
+const _domCache = new WeakMap();
+function _cacheFor(el) {
+  let c = _domCache.get(el);
+  if (!c) {
+    c = Object.create(null);
+    _domCache.set(el, c);
+  }
+  return c;
+}
+function setText(el, val) {
+  if (!el) return;
+  const s = String(val);
+  const c = _cacheFor(el);
+  if (c.text === s) return;
+  c.text = s;
+  el.textContent = s;
+}
+function setHtml(el, val) {
+  if (!el) return;
+  const s = String(val);
+  const c = _cacheFor(el);
+  if (c.html === s) return;
+  c.html = s;
+  el.innerHTML = s;
+}
+function setStyle(el, prop, val) {
+  if (!el) return;
+  const s = String(val);
+  const key = `s:${prop}`;
+  const c = _cacheFor(el);
+  if (c[key] === s) return;
+  c[key] = s;
+  el.style[prop] = s;
+}
+function setAttr(el, name, val) {
+  if (!el) return;
+  const s = String(val);
+  const key = `a:${name}`;
+  const c = _cacheFor(el);
+  if (c[key] === s) return;
+  c[key] = s;
+  el.setAttribute(name, s);
+}
+function setClassName(el, val) {
+  if (!el) return;
+  const c = _cacheFor(el);
+  if (c.clsName === val) return;
+  c.clsName = val;
+  el.className = val;
+}
+function setClass(el, cls, active) {
+  if (!el) return;
+  const b = Boolean(active);
+  const key = `c:${cls}`;
+  const c = _cacheFor(el);
+  if (c[key] === b) return;
+  c[key] = b;
+  el.classList.toggle(cls, b);
+}
 
 /**
  * Live Motorsport Race HUD Controller:
@@ -210,6 +324,7 @@ export function createHudController({
   const elIntroBanner = document.getElementById('hud-intro-banner');
   const elIntroKicker = document.getElementById('hud-intro-kicker');
   const elIntroTitle = document.getElementById('hud-intro-title');
+  const elIntroGoal = document.getElementById('hud-intro-goal');
   const elIntroRival = document.getElementById('hud-intro-rival');
   const elStartLights = document.getElementById('hud-start-lights');
   const gantryLamps = elStartLights ? Array.from(elStartLights.querySelectorAll('.gantry-lamp')) : [];
@@ -355,12 +470,10 @@ export function createHudController({
 
   function setVisible(visible) {
     if (!elHudLayer) return;
-    elHudLayer.classList.toggle('hidden', !visible);
+    setClass(elHudLayer, 'hidden', !visible);
     if (!visible) {
       clearTouchButtons();
-      if (elSpeedLines) {
-        elSpeedLines.style.opacity = '0';
-      }
+      setStyle(elSpeedLines, 'opacity', '0');
     }
   }
 
@@ -380,8 +493,8 @@ export function createHudController({
     }
     if (typeof drivingHints === 'boolean') {
       drivingHintsEnabled = drivingHints;
-      if (!drivingHintsEnabled && elCoachingPill) {
-        elCoachingPill.classList.add('hidden');
+      if (!drivingHintsEnabled) {
+        setClass(elCoachingPill, 'hidden', true);
       }
     }
     if (typeof speedLines === 'boolean') {
@@ -400,11 +513,16 @@ export function createHudController({
     }
   }
 
-  function renderTimeAttackTargets(sampledTrack) {
+  let activePbTimeSec = null;
+
+  function renderTimeAttackTargets(sampledTrack, pbTimeSec = activePbTimeSec) {
     if (!elTaTargetsList || !sampledTrack) return;
     const t = sampledTrack.targetTimesSec || {};
     const trap = sampledTrack.speedTrap;
     const rows = [];
+    if (typeof pbTimeSec === 'number') {
+      rows.push(`<div class="ta-target-row pb"><span>YOUR PB</span><b>${formatRaceTime(pbTimeSec)}</b></div>`);
+    }
     if (t.gold) rows.push(`<div class="ta-target-row gold"><span>GOLD</span><b>${formatRaceTime(t.gold)}</b></div>`);
     if (t.silver) rows.push(`<div class="ta-target-row silver"><span>SILVER</span><b>${formatRaceTime(t.silver)}</b></div>`);
     if (t.bronze) rows.push(`<div class="ta-target-row bronze"><span>BRONZE</span><b>${formatRaceTime(t.bronze)}</b></div>`);
@@ -416,13 +534,20 @@ export function createHudController({
     elTaTargetsList.innerHTML = rows.join('');
   }
 
-  function setupMinimap(sampledTrack, racers, { cupMeta = null, mode = 'race', rivalToWatch = null } = {}) {
+  function setupMinimap(
+    sampledTrack,
+    racers,
+    { cupMeta = null, mode = 'race', rivalToWatch = null, goalLine = '', pbTimeSec = null } = {}
+  ) {
     if (!elMinimapSvg) return;
     lastRank = null;
     lastCountdownDisplayed = '';
     nitroHintTimerSec = 0;
     emptyNitroWarnTimer = 0;
-    if (elNitroWrap) elNitroWrap.classList.remove('empty-warn', 'ready');
+    if (elNitroWrap) {
+      elNitroWrap.classList.remove('empty-warn');
+      setClass(elNitroWrap, 'ready', false);
+    }
 
     for (const el of [
       elToast,
@@ -439,29 +564,28 @@ export function createHudController({
       elStartLights,
       elCountdown
     ]) {
-      if (el) el.classList.add('hidden');
+      setClass(el, 'hidden', true);
     }
     const isTimeAttack = mode === 'time-attack';
-    if (elStandingsBoard) elStandingsBoard.classList.toggle('hidden', isTimeAttack);
-    if (elTimeAttackCard) elTimeAttackCard.classList.toggle('hidden', !isTimeAttack);
-    if (elPosLabel) elPosLabel.textContent = isTimeAttack ? 'MODE' : 'POS';
+    setClass(elStandingsBoard, 'hidden', isTimeAttack);
+    setClass(elTimeAttackCard, 'hidden', !isTimeAttack);
+    setText(elPosLabel, isTimeAttack ? 'MODE' : 'POS');
     activeSampledTrack = sampledTrack;
+    activePbTimeSec = typeof pbTimeSec === 'number' ? pbTimeSec : null;
     if (isTimeAttack) {
-      renderTimeAttackTargets(sampledTrack);
+      renderTimeAttackTargets(sampledTrack, activePbTimeSec);
     }
     if (elTaPaceDelta) {
-      elTaPaceDelta.textContent = '--.--s VS GOLD';
-      elTaPaceDelta.className = 'ta-pace-delta';
+      setText(elTaPaceDelta, activePbTimeSec !== null ? '--.--s VS PB' : '--.--s VS GOLD');
+      setClassName(elTaPaceDelta, 'ta-pace-delta');
     }
     if (elPosPlate) {
-      elPosPlate.classList.remove('leader', 'podium', 'rank-pop');
+      setClass(elPosPlate, 'leader', false);
+      setClass(elPosPlate, 'podium', false);
+      elPosPlate.classList.remove('rank-pop');
     }
-    if (elSpeedLines) {
-      elSpeedLines.style.opacity = '0';
-    }
-    if (elSpeedUnit) {
-      elSpeedUnit.textContent = getSpeedUnitLabel(speedUnit);
-    }
+    setStyle(elSpeedLines, 'opacity', '0');
+    setText(elSpeedUnit, getSpeedUnitLabel(speedUnit));
     syncDeviceChipLabels();
 
     const fmt = sampledTrack.isLoop ? `${sampledTrack.laps} LAPS` : 'POINT-TO-POINT SPRINT';
@@ -482,6 +606,11 @@ export function createHudController({
 
     if (elIntroTitle) elIntroTitle.textContent = activeTrackMeta.name;
     if (elIntroKicker) elIntroKicker.textContent = activeTrackMeta.format;
+    if (elIntroGoal) {
+      const hasGoal = Boolean(goalLine);
+      setClass(elIntroGoal, 'hidden', !hasGoal);
+      if (hasGoal) setText(elIntroGoal, goalLine);
+    }
     if (elIntroRival) {
       const r = rivalToWatch?.rival;
       elIntroRival.classList.toggle('hidden', !r);
@@ -598,14 +727,15 @@ export function createHudController({
     }
 
     const isTimeAttack = sst.mode === 'time-attack';
-    if (elPosNum) {
-      elPosNum.innerHTML = isTimeAttack
+    setHtml(
+      elPosNum,
+      isTimeAttack
         ? '<span style="font-size:26px;letter-spacing:0.06em;">SOLO</span>'
-        : `${ordinal(sst.playerRank)}<small>/${sst.totalRacers}</small>`;
-    }
+        : `${ordinal(sst.playerRank)}<small>/${sst.totalRacers}</small>`
+    );
     if (elPosPlate) {
-      elPosPlate.classList.toggle('leader', !isTimeAttack && sst.playerRank === 1);
-      elPosPlate.classList.toggle('podium', !isTimeAttack && (sst.playerRank === 2 || sst.playerRank === 3));
+      setClass(elPosPlate, 'leader', !isTimeAttack && sst.playerRank === 1);
+      setClass(elPosPlate, 'podium', !isTimeAttack && (sst.playerRank === 2 || sst.playerRank === 3));
       if (!isTimeAttack && lastRank !== null && lastRank !== sst.playerRank) {
         elPosPlate.classList.remove('rank-pop');
         void elPosPlate.offsetWidth;
@@ -620,42 +750,40 @@ export function createHudController({
           lastLapLabelLoop = true;
           elLapLabel.innerHTML = `${ICO.lap} <span>LAP</span>`;
         }
-        elLapVal.textContent = `${pr.lap} / ${sst.totalLaps}`;
+        setText(elLapVal, `${pr.lap} / ${sst.totalLaps}`);
       } else {
         if (lastLapLabelLoop !== false) {
           lastLapLabelLoop = false;
           elLapLabel.textContent = 'PROGRESS';
         }
         const pct = Math.min(100, Math.max(0, Math.round(pst.normalizedProgress * 100)));
-        elLapVal.textContent = `${pct}%`;
+        setText(elLapVal, `${pct}%`);
       }
     }
 
     if (elCurLapBlock && elCurLapVal) {
-      elCurLapBlock.classList.toggle('hidden', !sst.isLoop);
+      setClass(elCurLapBlock, 'hidden', !sst.isLoop);
       if (sst.isLoop) {
         const curLapSec = Math.max(0, sst.elapsedRaceSeconds - pr.lapStartTimeSec);
-        elCurLapVal.textContent = formatRaceTime(curLapSec);
+        setText(elCurLapVal, formatRaceTime(curLapSec));
       }
     }
 
-    if (elTimerVal) {
-      elTimerVal.textContent = formatRaceTime(sst.elapsedRaceSeconds);
-    }
+    setText(elTimerVal, formatRaceTime(sst.elapsedRaceSeconds));
     if (elBestVal) {
       if (sst.isLoop) {
-        if (elBestLabel) elBestLabel.textContent = 'BEST LAP';
+        setText(elBestLabel, 'BEST LAP');
         const bestLap = pr.bestLapSec ?? sst.referenceBestLapSec;
-        elBestVal.textContent = bestLap ? formatRaceTime(bestLap) : '--:--.--';
+        setText(elBestVal, bestLap ? formatRaceTime(bestLap) : '--:--.--');
       } else if (typeof sst.referenceBestTimeSec === 'number') {
-        if (elBestLabel) elBestLabel.textContent = 'BEST RUN';
-        elBestVal.textContent = formatRaceTime(sst.referenceBestTimeSec);
+        setText(elBestLabel, 'BEST RUN');
+        setText(elBestVal, formatRaceTime(sst.referenceBestTimeSec));
       } else if (typeof sst.targetGoldSec === 'number') {
-        if (elBestLabel) elBestLabel.textContent = 'GOLD TARGET';
-        elBestVal.textContent = formatRaceTime(sst.targetGoldSec);
+        setText(elBestLabel, 'GOLD TARGET');
+        setText(elBestVal, formatRaceTime(sst.targetGoldSec));
       } else {
-        if (elBestLabel) elBestLabel.textContent = 'BEST RUN';
-        elBestVal.textContent = '--:--.--';
+        setText(elBestLabel, 'BEST RUN');
+        setText(elBestVal, '--:--.--');
       }
     }
 
@@ -664,73 +792,75 @@ export function createHudController({
       if (sst.lastSplitTimer > 0 && typeof sst.lastSplitDeltaSec === 'number') {
         const d = sst.lastSplitDeltaSec;
         const ahead = d <= 0;
-        elSplitPill.classList.remove('hidden');
-        elSplitPill.classList.toggle('ahead', ahead);
-        elSplitPill.classList.toggle('behind', !ahead);
-        elSplitPill.textContent = `${ahead ? '-' : '+'}${Math.abs(d).toFixed(2)}s`;
+        setClass(elSplitPill, 'hidden', false);
+        setClass(elSplitPill, 'ahead', ahead);
+        setClass(elSplitPill, 'behind', !ahead);
+        setText(elSplitPill, `${ahead ? '-' : '+'}${Math.abs(d).toFixed(2)}s`);
       } else {
-        elSplitPill.classList.add('hidden');
+        setClass(elSplitPill, 'hidden', true);
       }
     }
 
     if (elMinimapZone && pst.zone) {
-      elMinimapZone.textContent =
-        pst.zone === 'town' ? 'COASTAL' : pst.zone === 'desert' ? 'MESA' : 'VALLEY';
+      setText(
+        elMinimapZone,
+        pst.zone === 'town' ? 'COASTAL' : pst.zone === 'desert' ? 'MESA' : 'VALLEY'
+      );
     }
 
     // Speedometer, Gear, Status & Tachometer SVG Arc + Physical Needle + Shift LEDs
     if (elSpeedNum) {
-      elSpeedNum.textContent = String(formatSpeedValue(pst.speedKmh, speedUnit));
-      elSpeedNum.classList.toggle('boosting', Boolean(pst.isBoosting));
+      setText(elSpeedNum, formatSpeedValue(pst.speedKmh, speedUnit));
+      setClass(elSpeedNum, 'boosting', Boolean(pst.isBoosting));
     }
     if (elGearVal) {
-      elGearVal.textContent = pst.gear;
-      elGearVal.classList.toggle('redline', pst.rpmNorm > 0.86);
+      setText(elGearVal, pst.gear);
+      setClass(elGearVal, 'redline', pst.rpmNorm > 0.86);
     }
     if (elStatusVal) {
+      let statusText = 'GRIP';
+      let statusColor = '#94a3b8';
       if (pst.launchBoostTimer > 0) {
-        elStatusVal.textContent = 'LAUNCH BOOST';
-        elStatusVal.style.color = '#4ade80';
+        statusText = 'LAUNCH BOOST';
+        statusColor = '#4ade80';
       } else if (pst.slingshotTimer > 0) {
-        elStatusVal.textContent = 'SLINGSHOT!';
-        elStatusVal.style.color = '#38bdf8';
+        statusText = 'SLINGSHOT!';
+        statusColor = '#38bdf8';
       } else if (pst.driftExitBoostTimer > 0) {
-        elStatusVal.textContent = pst.driftExitBoostTier >= 2 ? 'SUPER DRIFT!' : 'DRIFT POP!';
-        elStatusVal.style.color = '#4ade80';
+        statusText = pst.driftExitBoostTier >= 2 ? 'SUPER DRIFT!' : 'DRIFT POP!';
+        statusColor = '#4ade80';
       } else if (pst.isBoosting) {
-        elStatusVal.textContent = 'NITRO';
-        elStatusVal.style.color = '#00e5ff';
+        statusText = 'NITRO';
+        statusColor = '#00e5ff';
       } else if (pst.slingshotReady) {
-        elStatusVal.textContent = 'SLINGSHOT RDY';
-        elStatusVal.style.color = '#4ade80';
+        statusText = 'SLINGSHOT RDY';
+        statusColor = '#4ade80';
       } else if (pst.isDrafting) {
-        elStatusVal.textContent = 'SLIPSTREAM';
-        elStatusVal.style.color = '#4ade80';
+        statusText = 'SLIPSTREAM';
+        statusColor = '#4ade80';
       } else if (pst.isDrifting) {
-        elStatusVal.textContent = pst.driftChargeTier >= 2 ? 'SUPER DRIFT' : 'DRIFT +N2O';
-        elStatusVal.style.color = pst.driftChargeTier >= 2 ? '#4ade80' : '#facc15';
+        statusText = pst.driftChargeTier >= 2 ? 'SUPER DRIFT' : 'DRIFT +N2O';
+        statusColor = pst.driftChargeTier >= 2 ? '#4ade80' : '#facc15';
       } else if (pst.isOnCurb) {
-        elStatusVal.textContent = 'APEX +N2O';
-        elStatusVal.style.color = '#fb923c';
+        statusText = 'APEX +N2O';
+        statusColor = '#fb923c';
       } else if (pst.isOffRoad) {
-        elStatusVal.textContent = 'OFF-ROAD';
-        elStatusVal.style.color = '#f59e0b';
-      } else {
-        elStatusVal.textContent = 'GRIP';
-        elStatusVal.style.color = '#94a3b8';
+        statusText = 'OFF-ROAD';
+        statusColor = '#f59e0b';
       }
+      setText(elStatusVal, statusText);
+      setStyle(elStatusVal, 'color', statusColor);
     }
 
-    if (elTachLaunchZone) {
-      elTachLaunchZone.classList.toggle('hidden', sst.raceState !== 'COUNTDOWN');
-    }
+    setClass(elTachLaunchZone, 'hidden', sst.raceState !== 'COUNTDOWN');
 
     const rpmNorm = Math.min(1, Math.max(0, pst.rpmNorm));
     if (elTachArc) {
       const dashLen = rpmNorm * TACH_MAX_DASH;
-      elTachArc.setAttribute('stroke-dasharray', `${dashLen.toFixed(1)} ${TACH_CIRCUMFERENCE.toFixed(1)}`);
+      setAttr(elTachArc, 'stroke-dasharray', `${dashLen.toFixed(1)} ${TACH_CIRCUMFERENCE.toFixed(1)}`);
       const isLaunchSweet = sst.raceState === 'COUNTDOWN' && rpmNorm >= 0.54 && rpmNorm <= 0.88;
-      elTachArc.setAttribute(
+      setAttr(
+        elTachArc,
         'stroke',
         isLaunchSweet
           ? '#4ade80'
@@ -744,7 +874,7 @@ export function createHudController({
 
     if (elTachNeedle) {
       const needleDeg = -130 + rpmNorm * 260;
-      elTachNeedle.setAttribute('transform', `translate(110 102) rotate(${needleDeg.toFixed(1)})`);
+      setAttr(elTachNeedle, 'transform', `translate(110 102) rotate(${needleDeg.toFixed(1)})`);
     }
 
     if (shiftLeds.length > 0) {
@@ -753,148 +883,147 @@ export function createHudController({
       for (let i = 0; i < shiftLeds.length; i++) {
         const led = shiftLeds[i];
         const on = isRedlineBlink || i < activeLeds;
-        led.className = 'shift-led';
-        if (on) {
-          led.classList.add(i < 2 ? 'green' : i < 4 ? 'amber' : 'red');
-        }
+        const cls = on ? (i < 2 ? 'shift-led green' : i < 4 ? 'shift-led amber' : 'shift-led red') : 'shift-led';
+        setClassName(led, cls);
       }
     }
 
     const nitroRounded = Math.round(pst.nitroAmount);
-    if (elNitroPct) {
-      elNitroPct.textContent = `${nitroRounded}%`;
-    }
+    setText(elNitroPct, `${nitroRounded}%`);
     if (elNitroFill) {
-      elNitroFill.style.width = `${pst.nitroAmount.toFixed(1)}%`;
-      elNitroFill.classList.toggle('boosting', Boolean(pst.isBoosting));
+      setStyle(elNitroFill, 'width', `${pst.nitroAmount.toFixed(1)}%`);
+      setClass(elNitroFill, 'boosting', Boolean(pst.isBoosting));
     }
-    if (elNitroWrap) {
-      elNitroWrap.classList.toggle('ready', nitroRounded >= 98 && !pst.isBoosting);
-    }
+    setClass(elNitroWrap, 'ready', nitroRounded >= 98 && !pst.isBoosting);
     if (elNitroKey) {
+      let nitroKeyTxt;
       if (emptyNitroWarnTimer > 0) {
-        elNitroKey.textContent = 'EMPTY · DRIFT!';
+        nitroKeyTxt = 'EMPTY · DRIFT!';
       } else if (pst.isBoosting) {
-        elNitroKey.textContent = 'ACTIVE';
+        nitroKeyTxt = 'ACTIVE';
       } else if (nitroRounded >= 98) {
-        elNitroKey.textContent = tokens.dev === 'touch' ? 'READY' : `FULL · ${tokens.nitro}`;
+        nitroKeyTxt = tokens.dev === 'touch' ? 'READY' : `FULL · ${tokens.nitro}`;
       } else {
-        elNitroKey.textContent = tokens.dev === 'touch' ? 'BOOST' : tokens.nitro;
+        nitroKeyTxt = tokens.dev === 'touch' ? 'BOOST' : tokens.nitro;
       }
+      setText(elNitroKey, nitroKeyTxt);
     }
 
     // Speed lines above 175 km/h or boosting
     if (elSpeedLines) {
       if (!speedLinesEnabled) {
-        elSpeedLines.style.opacity = '0';
+        setStyle(elSpeedLines, 'opacity', '0');
       } else {
         const over = Math.max(0, (pst.speedKmh - 175) / 90) + (pst.isBoosting ? 0.36 : 0);
-        elSpeedLines.style.opacity = String(Math.min(0.85, over));
+        setStyle(elSpeedLines, 'opacity', Math.min(0.85, over).toFixed(2));
       }
     }
 
     // Pre-race Event Intro Banner
-    if (elIntroBanner) {
-      elIntroBanner.classList.toggle('hidden', sst.raceState !== 'COUNTDOWN');
-    }
+    setClass(elIntroBanner, 'hidden', sst.raceState !== 'COUNTDOWN');
 
     // 5-Lamp Motorsport Start Gantry Pod + Countdown Number
     if (elStartLights) {
       if (sst.raceState === 'COUNTDOWN') {
-        elStartLights.classList.remove('hidden');
+        setClass(elStartLights, 'hidden', false);
         const litCount = Math.min(5, Math.max(1, Math.ceil(((3.0 - sst.countdownSeconds) / 2.75) * 5)));
-        gantryLamps.forEach((lamp, idx) => {
-          lamp.classList.toggle('red', idx < litCount);
-          lamp.classList.remove('green');
-        });
+        for (let idx = 0; idx < gantryLamps.length; idx++) {
+          setClass(gantryLamps[idx], 'red', idx < litCount);
+          setClass(gantryLamps[idx], 'green', false);
+        }
       } else if (sst.goBannerTimer > 0) {
-        elStartLights.classList.remove('hidden');
-        gantryLamps.forEach((lamp) => {
-          lamp.classList.remove('red');
-          lamp.classList.add('green');
-        });
+        setClass(elStartLights, 'hidden', false);
+        for (let idx = 0; idx < gantryLamps.length; idx++) {
+          setClass(gantryLamps[idx], 'red', false);
+          setClass(gantryLamps[idx], 'green', true);
+        }
       } else {
-        elStartLights.classList.add('hidden');
+        setClass(elStartLights, 'hidden', true);
       }
     }
 
     if (elCountdown) {
       if (sst.raceState === 'COUNTDOWN') {
         const txt = String(Math.max(1, Math.ceil(sst.countdownSeconds)));
-        elCountdown.classList.remove('hidden', 'go');
+        setClass(elCountdown, 'hidden', false);
+        setClass(elCountdown, 'go', false);
         if (txt !== lastCountdownDisplayed) {
           lastCountdownDisplayed = txt;
-          elCountdown.textContent = txt;
+          setText(elCountdown, txt);
           elCountdown.classList.remove('pop');
           void elCountdown.offsetWidth;
           elCountdown.classList.add('pop');
         }
       } else if (sst.goBannerTimer > 0) {
-        elCountdown.classList.remove('hidden');
-        elCountdown.classList.add('go');
+        setClass(elCountdown, 'hidden', false);
+        setClass(elCountdown, 'go', true);
         if (lastCountdownDisplayed !== 'GO!') {
           lastCountdownDisplayed = 'GO!';
-          elCountdown.textContent = 'GO!';
+          setText(elCountdown, 'GO!');
           elCountdown.classList.remove('pop');
           void elCountdown.offsetWidth;
           elCountdown.classList.add('pop');
         }
       } else {
-        elCountdown.classList.add('hidden');
+        setClass(elCountdown, 'hidden', true);
       }
     }
 
     if (elLaunchMeter && elLaunchHint) {
       if (sst.raceState === 'COUNTDOWN') {
-        elLaunchMeter.classList.remove('hidden');
+        setClass(elLaunchMeter, 'hidden', false);
         const inZone = pst.rpmNorm >= 0.54 && pst.rpmNorm <= 0.88;
         const overRev = pst.rpmNorm > 0.88;
-        elLaunchMeter.classList.toggle('ready', inZone);
-        elLaunchMeter.classList.toggle('overrev', overRev);
-        if (elLaunchNeedle) {
-          elLaunchNeedle.style.left = `${(rpmNorm * 100).toFixed(1)}%`;
-        }
-        elLaunchHint.textContent = inZone
-          ? 'LAUNCH ZONE LOCKED — HOLD!'
-          : overRev
-            ? 'OVER-REV — FEATHER THROTTLE INTO GREEN'
-            : tokens.dev === 'touch'
-              ? 'FEATHER GAS INTO GREEN LAUNCH ZONE'
-              : tokens.dev === 'gamepad'
-                ? 'FEATHER RT / A INTO GREEN LAUNCH ZONE'
-                : `HOLD / FEATHER ${tokens.gas} OR UP IN GREEN ZONE`;
+        setClass(elLaunchMeter, 'ready', inZone);
+        setClass(elLaunchMeter, 'overrev', overRev);
+        setStyle(elLaunchNeedle, 'left', `${(rpmNorm * 100).toFixed(1)}%`);
+        setText(
+          elLaunchHint,
+          inZone
+            ? 'LAUNCH ZONE LOCKED — HOLD!'
+            : overRev
+              ? 'OVER-REV — FEATHER THROTTLE INTO GREEN'
+              : tokens.dev === 'touch'
+                ? 'FEATHER GAS INTO GREEN LAUNCH ZONE'
+                : tokens.dev === 'gamepad'
+                  ? 'FEATHER RT / A INTO GREEN LAUNCH ZONE'
+                  : `HOLD / FEATHER ${tokens.gas} OR UP IN GREEN ZONE`
+        );
       } else {
-        elLaunchMeter.classList.add('hidden');
+        setClass(elLaunchMeter, 'hidden', true);
       }
     }
 
     if (elControlsTip) {
       if (sst.raceState === 'COUNTDOWN' || sst.goBannerTimer > 0) {
-        elControlsTip.classList.remove('hidden');
-        elControlsTip.textContent =
+        setClass(elControlsTip, 'hidden', false);
+        setText(
+          elControlsTip,
           tokens.dev === 'touch'
             ? 'L / R STEER  ·  DRIFT CORNERS FOR N2O  ·  TAP N2O TO BOOST'
-            : `${tokens.steer} STEER  ·  ${tokens.drift} DRIFT  ·  ${tokens.nitro} NITRO  ·  ${tokens.cam} CAMERA  ·  ${tokens.reset} RESET`;
+            : `${tokens.steer} STEER  ·  ${tokens.drift} DRIFT  ·  ${tokens.nitro} NITRO  ·  ${tokens.cam} CAMERA  ·  ${tokens.reset} RESET`
+        );
       } else {
-        elControlsTip.classList.add('hidden');
+        setClass(elControlsTip, 'hidden', true);
       }
     }
 
     if (elTouchNitroBtn) {
-      elTouchNitroBtn.classList.toggle('boosting', Boolean(pst.isBoosting));
-      elTouchNitroBtn.classList.toggle('depleted', pst.nitroAmount < 5);
+      setClass(elTouchNitroBtn, 'boosting', Boolean(pst.isBoosting));
+      setClass(elTouchNitroBtn, 'depleted', pst.nitroAmount < 5);
     }
 
     // Live 6-Car Standings (Race Mode) OR Gold Pace Delta (Time Attack Mode)
     if (isTimeAttack && elTaPaceDelta) {
       if (sst.raceState === 'COUNTDOWN') {
-        elTaPaceDelta.textContent = 'READY ON POLE';
-        elTaPaceDelta.className = 'ta-pace-delta';
+        setText(elTaPaceDelta, 'READY ON POLE');
+        setClassName(elTaPaceDelta, 'ta-pace-delta');
       } else if (typeof sst.goldPaceDeltaSec === 'number') {
         const d = sst.goldPaceDeltaSec;
         const ahead = d <= 0;
-        elTaPaceDelta.textContent = `${ahead ? '-' : '+'}${Math.abs(d).toFixed(2)}s VS GOLD`;
-        elTaPaceDelta.className = `ta-pace-delta ${ahead ? 'ahead' : 'behind'}`;
+        const refLabel = sst.hasPersonalBestGhost ? 'PB' : 'GOLD';
+        setText(elTaPaceDelta, `${ahead ? '-' : '+'}${Math.abs(d).toFixed(2)}s VS ${refLabel}`);
+        setClassName(elTaPaceDelta, `ta-pace-delta ${ahead ? 'ahead' : 'behind'}`);
       }
     } else if (elStandingsRows && raceSession.getLiveStandings && standingsRowEls.length > 0) {
       const standings = raceSession.getLiveStandings();
@@ -909,11 +1038,11 @@ export function createHudController({
         } else {
           gapText = `+${s.gapToLeaderSec.toFixed(1)}s`;
         }
-        els.row.classList.toggle('is-player', Boolean(s.isPlayer));
-        els.posEl.textContent = String(s.rank);
-        els.dotEl.style.background = s.dotColor;
-        els.nameEl.textContent = s.isPlayer ? 'YOU' : s.name;
-        els.gapEl.textContent = gapText;
+        setClass(els.row, 'is-player', Boolean(s.isPlayer));
+        setText(els.posEl, s.rank);
+        setStyle(els.dotEl, 'background', s.dotColor);
+        setText(els.nameEl, s.isPlayer ? 'YOU' : s.name);
+        setText(els.gapEl, gapText);
       }
     }
 
@@ -925,11 +1054,9 @@ export function createHudController({
 
     // Sector / Lap toast
     if (elToast) {
+      setClass(elToast, 'hidden', !toastShown);
       if (toastShown) {
-        elToast.classList.remove('hidden');
-        elToast.textContent = sst.toastText;
-      } else {
-        elToast.classList.add('hidden');
+        setText(elToast, sst.toastText);
       }
     }
 
@@ -951,6 +1078,7 @@ export function createHudController({
         }
       }
       calloutShown = Boolean(callout);
+      setClass(elCalloutPill, 'hidden', !calloutShown);
       if (callout) {
         let calloutIcon = '';
         if (callout.startsWith('DRIFT BOOST')) calloutIcon = `${ICO.drift} `;
@@ -961,40 +1089,37 @@ export function createHudController({
         ) {
           calloutIcon = `${ICO.nitro} `;
         }
-        elCalloutPill.classList.remove('hidden');
-        elCalloutPill.innerHTML = `${calloutIcon}${callout}`;
-      } else {
-        elCalloutPill.classList.add('hidden');
+        setHtml(elCalloutPill, `${calloutIcon}${callout}`);
       }
     }
 
     // Rival Rear/Side Proximity Edge Radar
     if (elProxLeft) {
       const showL = sst.raceState === 'RACING' && (sst.rivalProxLeft || 0) > 0.15;
-      elProxLeft.classList.toggle('hidden', !showL);
+      setClass(elProxLeft, 'hidden', !showL);
       if (showL) {
-        elProxLeft.style.opacity = (0.35 + sst.rivalProxLeft * 0.65).toFixed(2);
-        elProxLeft.classList.toggle('close', sst.rivalProxLeft > 0.62);
+        setStyle(elProxLeft, 'opacity', (0.35 + sst.rivalProxLeft * 0.65).toFixed(2));
+        setClass(elProxLeft, 'close', sst.rivalProxLeft > 0.62);
       }
     }
     if (elProxRight) {
       const showR = sst.raceState === 'RACING' && (sst.rivalProxRight || 0) > 0.15;
-      elProxRight.classList.toggle('hidden', !showR);
+      setClass(elProxRight, 'hidden', !showR);
       if (showR) {
-        elProxRight.style.opacity = (0.35 + sst.rivalProxRight * 0.65).toFixed(2);
-        elProxRight.classList.toggle('close', sst.rivalProxRight > 0.62);
+        setStyle(elProxRight, 'opacity', (0.35 + sst.rivalProxRight * 0.65).toFixed(2));
+        setClass(elProxRight, 'close', sst.rivalProxRight > 0.62);
       }
     }
 
     // Live Drift Boost Charge Bar
     if (elDriftMeter && elDriftFill && elDriftLabel) {
       const showDrift = sst.raceState === 'RACING' && pst.isDrifting;
-      elDriftMeter.classList.toggle('hidden', !showDrift);
+      setClass(elDriftMeter, 'hidden', !showDrift);
       if (showDrift) {
         const pct = Math.min(100, Math.round((pst.driftDurationSec / 0.90) * 100));
-        elDriftFill.style.width = `${pct}%`;
-        elDriftMeter.classList.toggle('tier1', pst.driftChargeTier === 1);
-        elDriftMeter.classList.toggle('tier2', pst.driftChargeTier >= 2);
+        setStyle(elDriftFill, 'width', `${pct}%`);
+        setClass(elDriftMeter, 'tier1', pst.driftChargeTier === 1);
+        setClass(elDriftMeter, 'tier2', pst.driftChargeTier >= 2);
         const driftKey = pst.driftChargeTier >= 2 ? 't2' : pst.driftChargeTier === 1 ? 't1' : 't0';
         if (driftKey !== lastDriftLabelKey) {
           lastDriftLabelKey = driftKey;
@@ -1004,7 +1129,7 @@ export function createHudController({
               : driftKey === 't1'
                 ? 'TIER 1 DRIFT BOOST (+5% N2O)'
                 : 'CHARGING DRIFT BOOST...';
-          elDriftLabel.innerHTML = `${ICO.drift} <span>${labelTxt}</span>`;
+          setHtml(elDriftLabel, `${ICO.drift} <span>${labelTxt}</span>`);
         }
       }
     }
@@ -1041,9 +1166,9 @@ export function createHudController({
         }
       }
       coachShown = Boolean(coachText);
-      elCoachingPill.classList.toggle('hidden', !coachText);
+      setClass(elCoachingPill, 'hidden', !coachShown);
       if (coachText) {
-        elCoachingPill.textContent = coachText;
+        setText(elCoachingPill, coachText);
       }
     }
 
@@ -1056,60 +1181,66 @@ export function createHudController({
         !toastShown &&
         !calloutShown &&
         !coachShown;
-      elCornerCue.classList.toggle('hidden', !showCorner);
+      setClass(elCornerCue, 'hidden', !showCorner);
       if (showCorner) {
         const isHairpin = pst.upcomingTurnSeverity >= 2;
-        elCornerCue.classList.toggle('hairpin', isHairpin);
-        if (pst.upcomingTurnDir < 0) {
-          elCornerCue.textContent = isHairpin ? 'HAIRPIN LEFT — BRAKE' : 'SHARP LEFT';
-        } else {
-          elCornerCue.textContent = isHairpin ? 'HAIRPIN RIGHT — BRAKE' : 'SHARP RIGHT';
-        }
+        setClass(elCornerCue, 'hairpin', isHairpin);
+        setText(
+          elCornerCue,
+          pst.upcomingTurnDir < 0
+            ? isHairpin
+              ? 'HAIRPIN LEFT — BRAKE'
+              : 'SHARP LEFT'
+            : isHairpin
+              ? 'HAIRPIN RIGHT — BRAKE'
+              : 'SHARP RIGHT'
+        );
       }
     }
 
-
     // Wrong way
-    if (elWrongWay) {
-      elWrongWay.classList.toggle('hidden', !pst.isWrongWay);
-    }
+    setClass(elWrongWay, 'hidden', !pst.isWrongWay);
 
     // Update live Minimap dots, directional player arrow, and next checkpoint highlight
     if (minimapLayout) {
       if (minimapNextCpEl && minimapCheckpoints.length > 0) {
         const nextCp = minimapCheckpoints[pr.nextCheckpointIndex % minimapCheckpoints.length];
         if (nextCp) {
-          minimapNextCpEl.setAttribute('cx', nextCp.x.toFixed(1));
-          minimapNextCpEl.setAttribute('cy', nextCp.y.toFixed(1));
+          setAttr(minimapNextCpEl, 'cx', nextCp.x.toFixed(1));
+          setAttr(minimapNextCpEl, 'cy', nextCp.y.toFixed(1));
         }
       }
       if (minimapGhostEl && activeSampledTrack && isTimeAttack) {
         const gs = activeSampledTrack.getSampleAtDistance(sst.goldGhostDistanceMeters || 0);
         const gp = minimapLayout.worldToMap(gs.position.x, gs.position.z);
-        minimapGhostEl.setAttribute('cx', gp.x.toFixed(1));
-        minimapGhostEl.setAttribute('cy', gp.y.toFixed(1));
+        setAttr(minimapGhostEl, 'cx', gp.x.toFixed(1));
+        setAttr(minimapGhostEl, 'cy', gp.y.toFixed(1));
       }
       if (minimapPlayerArrow) {
         const pPos = raceSession.racers[0].carWrapper.carPhysicsRoot.position;
         const mp = minimapLayout.worldToMap(pPos.x, pPos.z);
         const deg = (-pst.headingYawRad * 180) / Math.PI;
-        minimapPlayerArrow.setAttribute('transform', `translate(${mp.x.toFixed(1)}, ${mp.y.toFixed(1)}) rotate(${deg.toFixed(1)})`);
+        setAttr(
+          minimapPlayerArrow,
+          'transform',
+          `translate(${mp.x.toFixed(1)}, ${mp.y.toFixed(1)}) rotate(${deg.toFixed(1)})`
+        );
       }
       for (let i = 1; i < raceSession.racers.length; i++) {
         const dot = minimapDots[i];
         if (!dot) continue;
         const pos = raceSession.racers[i].carWrapper.carPhysicsRoot.position;
         const mp = minimapLayout.worldToMap(pos.x, pos.z);
-        dot.setAttribute('cx', mp.x.toFixed(1));
-        dot.setAttribute('cy', mp.y.toFixed(1));
+        setAttr(dot, 'cx', mp.x.toFixed(1));
+        setAttr(dot, 'cy', mp.y.toFixed(1));
       }
     }
   }
 
   function setSpeedLinesEnabled(enabled) {
     speedLinesEnabled = Boolean(enabled);
-    if (!speedLinesEnabled && elSpeedLines) {
-      elSpeedLines.style.opacity = '0';
+    if (!speedLinesEnabled) {
+      setStyle(elSpeedLines, 'opacity', '0');
     }
   }
 
