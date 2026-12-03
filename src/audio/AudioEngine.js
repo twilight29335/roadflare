@@ -419,7 +419,8 @@ export function createAudioEngine({ assetManager }) {
       const nx = (r.x - listener.x) / dist;
       const nz = (r.z - listener.z) / dist;
       const recede = (r.vx - (listener.vx || 0)) * nx + (r.vz - (listener.vz || 0)) * nz;
-      const doppler = clamp(SPEED_OF_SOUND_MPS / (SPEED_OF_SOUND_MPS + recede), 0.85, 1.18);
+      const cSound = AUDIO_CONFIG.speedOfSoundMps;
+      const doppler = clamp(cSound / (cSound + recede), 0.85, 1.18);
 
       const prof = r.engineProfile || 'gt';
       const pitchBias = prof === 'formula' ? 1.28 : prof === 'hyper' ? 1.16 : prof === 'rally' ? 1.08 : 0.94;

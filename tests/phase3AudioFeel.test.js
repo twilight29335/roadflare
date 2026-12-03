@@ -396,6 +396,37 @@ describe('Phase 3: Game Feel & Audio Pass', () => {
     engine.playFinishFanfare(true);
     expect(oscs.length).toBeGreaterThanOrEqual(7); // fallback oscillators + fanfare notes
 
+    // Rival spatial/Doppler update must not throw (AUDIO_CONFIG.speedOfSoundMps)
+    expect(() =>
+      engine.updateRivalEngines({
+        active: true,
+        listener: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, vx: 0, vz: -30 },
+        rivals: [{ x: 4, y: 0, z: -15, vx: 0, vz: -35, rpmNorm: 0.8, throttle: 1, engineProfile: 'hyper', isBoosting: true }]
+      })
+    ).not.toThrow();
+
+    engine.dispose();
+  });
+
+  it('executes rival Doppler audio updates with AUDIO_CONFIG.speedOfSoundMps without throwing', async () => {
+    const { MockAudioContext } = createMockAudioContext();
+    vi.stubGlobal('window', { AudioContext: MockAudioContext });
+
+    const assetManager = {
+      getAudioRaw: vi.fn((key) => (key === 'engine' ? new ArrayBuffer(4) : null))
+    };
+
+    const engine = createAudioEngine({ assetManager });
+    await engine.unlockAndDecode();
+
+    expect(() =>
+      engine.updateRivalEngines({
+        active: true,
+        listener: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1, vx: 0, vz: -30 },
+        rivals: [{ x: 4, y: 0, z: -15, vx: 0, vz: -35, rpmNorm: 0.8, throttle: 1, engineProfile: 'hyper', isBoosting: true }]
+      })
+    ).not.toThrow();
+
     engine.dispose();
   });
 });
