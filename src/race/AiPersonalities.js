@@ -31,7 +31,7 @@ export const AI_DIFFICULTY_LEVELS = Object.freeze({
 export const AI_RIVAL_ROSTER = Object.freeze([
   {
     id: 'rival-1',
-    name: 'Bea Santos',
+    name: 'Balong',
     trait: 'Apex Hunter',
     intro: 'Leaves no room on the inside of a corner.',
     carId: 'veloce-strada',
@@ -46,7 +46,7 @@ export const AI_RIVAL_ROSTER = Object.freeze([
   },
   {
     id: 'rival-2',
-    name: 'Miguel Valdez',
+    name: 'Kyla',
     trait: 'Draft Tactician',
     intro: 'Sits in your slipstream, then strikes.',
     carId: 'spectre-vanta',
@@ -62,7 +62,7 @@ export const AI_RIVAL_ROSTER = Object.freeze([
   },
   {
     id: 'rival-3',
-    name: 'Carmela Reyes',
+    name: 'Niel',
     trait: 'Precision Pro',
     intro: 'Never misses a braking point.',
     carId: 'apex-v12',
@@ -77,7 +77,7 @@ export const AI_RIVAL_ROSTER = Object.freeze([
   },
   {
     id: 'rival-4',
-    name: 'Paolo Lim',
+    name: 'Lances',
     trait: 'Drift Specialist',
     intro: 'Fastest through tight town corners.',
     carId: 'kuro-rx',
@@ -92,7 +92,7 @@ export const AI_RIVAL_ROSTER = Object.freeze([
   },
   {
     id: 'rival-5',
-    name: 'Rommel Bautista',
+    name: 'Miggs',
     trait: 'Muscle Defender',
     intro: 'Hard to pass once in front.',
     carId: 'titan-v8',

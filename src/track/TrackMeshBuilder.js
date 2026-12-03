@@ -227,22 +227,60 @@ function getSectorBannerTexture(sectorIndex, targetAspect = 17.5) {
   return tex;
 }
 
-function getSidePennantTexture() {
-  if (cachedSidePennantTex) return cachedSidePennantTex;
+const GANTRY_THEME_PALETTES = Object.freeze({
+  countryside: {
+    bg: '#102218',
+    accent: '#ff5a1f',
+    kicker: '#86efac',
+    kickerText: 'SUNLIT VALLEY CIRCUIT',
+    pennantTop: '#15803d',
+    pennantMid: '#14532d',
+    pennantBot: '#090d16',
+    trussHex: 0x162420,
+    footHex: 0xd1dbd4
+  },
+  town: {
+    bg: '#0c233a',
+    accent: '#38bdf8',
+    kicker: '#bae6fd',
+    kickerText: 'COASTAL HARBOR SPRINT',
+    pennantTop: '#0284c7',
+    pennantMid: '#0c4a6e',
+    pennantBot: '#081828',
+    trussHex: 0xdbe7f3,
+    footHex: 0x94a3b8
+  },
+  desert: {
+    bg: '#2c150c',
+    accent: '#f59e0b',
+    kicker: '#fcd34d',
+    kickerText: 'CANYON GRAND PRIX',
+    pennantTop: '#c2410c',
+    pennantMid: '#7c2d12',
+    pennantBot: '#1c0f0a',
+    trussHex: 0x3b2316,
+    footHex: 0xd6b08c
+  }
+});
+
+function getSidePennantTexture(theme = 'countryside') {
+  if (!(cachedSidePennantTex instanceof Map)) cachedSidePennantTex = new Map();
+  if (cachedSidePennantTex.has(theme)) return cachedSidePennantTex.get(theme);
   if (typeof document === 'undefined') return null;
+  const pal = GANTRY_THEME_PALETTES[theme] || GANTRY_THEME_PALETTES.countryside;
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 512;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0, '#ff5a1f');
-  g.addColorStop(0.62, '#a32808');
-  g.addColorStop(1, '#090d16');
+  g.addColorStop(0, pal.pennantTop);
+  g.addColorStop(0.62, pal.pennantMid);
+  g.addColorStop(1, pal.pennantBot);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 512);
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillRect(0, 0, 128, 12);
-  ctx.fillRect(0, 500, 128, 12);
+  ctx.fillStyle = pal.accent;
+  ctx.fillRect(0, 0, 128, 14);
+  ctx.fillRect(0, 498, 128, 14);
   ctx.save();
   ctx.translate(64, 256);
   ctx.rotate(-Math.PI * 0.5);
@@ -255,22 +293,24 @@ function getSidePennantTexture() {
   ctx.restore();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  cachedSidePennantTex = tex;
+  cachedSidePennantTex.set(theme, tex);
   return tex;
 }
 
-function getGantryBannerTexture(isFinish, targetAspect = 11.4) {
+function getGantryBannerTexture(isFinish, targetAspect = 11.4, theme = 'countryside', trackName = 'ROADFLARE') {
   const cacheMap = isFinish
     ? (cachedFinishBannerTex instanceof Map ? cachedFinishBannerTex : (cachedFinishBannerTex = new Map()))
     : (cachedStartBannerTex instanceof Map ? cachedStartBannerTex : (cachedStartBannerTex = new Map()));
-  const key = Math.round(targetAspect * 10);
+  const titleText = isFinish ? 'FINISH' : String(trackName || 'ROADFLARE').toUpperCase();
+  const key = `${theme}_${titleText}_${Math.round(targetAspect * 10)}`;
   if (cacheMap.has(key)) return cacheMap.get(key);
   if (typeof document === 'undefined') return null;
+  const pal = GANTRY_THEME_PALETTES[theme] || GANTRY_THEME_PALETTES.countryside;
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 128;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#090d16';
+  ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, 1024, 128);
   const sq = 16;
   for (let y = 0; y < 128; y += sq) {
@@ -280,18 +320,18 @@ function getGantryBannerTexture(isFinish, targetAspect = 11.4) {
       ctx.fillRect(1024 - 96 + x, y, sq, sq);
     }
   }
-  ctx.fillStyle = isFinish ? '#f5b700' : '#ff5a1f';
+  ctx.fillStyle = isFinish ? '#f5b700' : pal.accent;
   ctx.fillRect(96, 0, 832, 12);
   ctx.fillRect(96, 116, 832, 12);
   drawAspectLockedCentered(ctx, 1024, targetAspect, (c2) => {
-    c2.fillStyle = '#94a3b8';
+    c2.fillStyle = isFinish ? '#fde047' : pal.kicker;
     c2.font = '700 20px "Barlow Condensed", sans-serif';
     c2.textAlign = 'center';
     c2.textBaseline = 'middle';
-    c2.fillText(isFinish ? 'CHECKERED LINE' : 'ROADFLARE CUP', 0, 32);
+    c2.fillText(isFinish ? 'CHECKERED LINE' : pal.kickerText, 0, 30);
     c2.fillStyle = '#f8fafc';
-    c2.font = '900 62px "Russo One", sans-serif';
-    c2.fillText(isFinish ? 'FINISH' : 'ROADFLARE', 0, 82);
+    c2.font = titleText.length > 14 ? '900 48px "Russo One", sans-serif' : '900 58px "Russo One", sans-serif';
+    c2.fillText(titleText, 0, 82);
   });
 
   const tex = new THREE.CanvasTexture(c);
@@ -784,8 +824,11 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
   asphaltGeo.setAttribute('uv', new THREE.Float32BufferAttribute(asphaltUv, 2));
   asphaltGeo.setAttribute('color', new THREE.Float32BufferAttribute(asphaltCol, 3));
   asphaltGeo.setIndex(asphaltIdx);
+  // asphalt_diff.jpg averages about sRGB 31/255, so the tint is a linear multiplier above 1
+  // that lifts the road to mid-grey tarmac (desert: warm, sun-bleached) instead of near-black.
+  const asphaltTint = isDesert ? [4.3, 3.85, 3.4] : [3.4, 3.5, 3.7];
   const asphaltMat = new THREE.MeshStandardMaterial({
-    color: isDesert ? 0xb5bcc8 : 0xaeb7c4,
+    color: new THREE.Color().setRGB(asphaltTint[0], asphaltTint[1], asphaltTint[2]),
     vertexColors: true,
     map: getTex('asphalt-diff'),
     normalMap: getTex('asphalt-nor'),
@@ -1261,21 +1304,22 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     }
   }
 
-  // Checkered Start & Finish Gantries + Motorsport Sector Truss Portals
+  // Checkered Start & Finish Gantries + Motorsport Sector Truss Portals (biome-themed per track)
   const checkpointGates = [];
   const startGantryLampMats = [];
+  const gantryPal = GANTRY_THEME_PALETTES[sampledTrack.theme] || GANTRY_THEME_PALETTES.countryside;
   const trussMat = new THREE.MeshStandardMaterial({
-    color: 0x162032,
-    metalness: 0.65,
-    roughness: 0.30
+    color: gantryPal.trussHex,
+    metalness: sampledTrack.theme === 'town' ? 0.35 : 0.62,
+    roughness: sampledTrack.theme === 'town' ? 0.34 : 0.32
   });
   const trussAccentMat = new THREE.MeshStandardMaterial({
-    color: 0xcbd5e1,
-    metalness: 0.42,
-    roughness: 0.42
+    color: gantryPal.footHex,
+    metalness: 0.32,
+    roughness: 0.46
   });
   const sidePennantMat = new THREE.MeshStandardMaterial({
-    map: getSidePennantTexture(),
+    map: getSidePennantTexture(sampledTrack.theme),
     roughness: 0.58,
     side: THREE.DoubleSide
   });
@@ -1325,7 +1369,12 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
       }
 
       const spanW = hw * 2 + 1.2;
-      const bannerTex = getGantryBannerTexture(cp.isFinish && !cp.isStart, spanW / 1.62);
+      const bannerTex = getGantryBannerTexture(
+        cp.isFinish && !cp.isStart,
+        spanW / 1.62,
+        sampledTrack.theme,
+        sampledTrack.name
+      );
       const bCacheKey = `${cp.isFinish && !cp.isStart ? 'f' : 's'}_${bannerTex?.uuid || 0}`;
       let bannerFaceMat = startBannerCache.get(bCacheKey);
       if (!bannerFaceMat) {

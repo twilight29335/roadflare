@@ -212,13 +212,79 @@ export function createHudController({
   let nitroHintTimerSec = 0;
   let emptyNitroWarnTimer = 0;
 
-  const touchButtons = elTouchControls
-    ? Array.from(elTouchControls.querySelectorAll('[data-touch-ctrl]'))
+  const elSteerPad = document.getElementById('touch-steer-pad');
+  const elSteerLeftBtn = elSteerPad?.querySelector('[data-touch-ctrl="left"]') || null;
+  const elSteerRightBtn = elSteerPad?.querySelector('[data-touch-ctrl="right"]') || null;
+  const actionButtons = elTouchControls
+    ? Array.from(elTouchControls.querySelectorAll('.touch-action-pad [data-touch-ctrl]'))
     : [];
   const touchBtnClearers = [];
   let elTouchNitroBtn = null;
 
-  for (const btn of touchButtons) {
+  // Steer pad tracks pointer coordinates across both arrows so sliding a thumb switches direction smoothly.
+  if (elSteerPad && elSteerLeftBtn && elSteerRightBtn) {
+    const steerPtrs = new Map();
+    const resolveSteerSide = (clientX) => {
+      const lRect = elSteerLeftBtn.getBoundingClientRect();
+      const rRect = elSteerRightBtn.getBoundingClientRect();
+      const midX = (lRect.right + rRect.left) * 0.5;
+      return clientX <= midX ? 'left' : 'right';
+    };
+    const syncSteerState = () => {
+      let wantLeft = false;
+      let wantRight = false;
+      for (const side of steerPtrs.values()) {
+        if (side === 'left') wantLeft = true;
+        else if (side === 'right') wantRight = true;
+      }
+      elSteerLeftBtn.classList.toggle('active', wantLeft);
+      elSteerRightBtn.classList.toggle('active', wantRight);
+      if (inputManager?.setTouchControl) {
+        inputManager.setTouchControl('left', wantLeft);
+        inputManager.setTouchControl('right', wantRight);
+      }
+    };
+
+    touchBtnClearers.push(() => {
+      steerPtrs.clear();
+      syncSteerState();
+    });
+
+    elSteerPad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      audioEngine?.unlockAndDecode?.();
+      steerPtrs.set(e.pointerId, resolveSteerSide(e.clientX));
+      if (elSteerPad.setPointerCapture) {
+        try {
+          elSteerPad.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore unsupported capture
+        }
+      }
+      syncSteerState();
+    });
+
+    elSteerPad.addEventListener('pointermove', (e) => {
+      if (!steerPtrs.has(e.pointerId)) return;
+      const nextSide = resolveSteerSide(e.clientX);
+      if (steerPtrs.get(e.pointerId) !== nextSide) {
+        steerPtrs.set(e.pointerId, nextSide);
+        syncSteerState();
+      }
+    });
+
+    const onSteerEnd = (e) => {
+      if (!steerPtrs.has(e.pointerId)) return;
+      steerPtrs.delete(e.pointerId);
+      syncSteerState();
+    };
+    elSteerPad.addEventListener('pointerup', onSteerEnd);
+    elSteerPad.addEventListener('pointercancel', onSteerEnd);
+    elSteerPad.addEventListener('lostpointercapture', onSteerEnd);
+    elSteerPad.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  for (const btn of actionButtons) {
     const ctrlName = btn.getAttribute('data-touch-ctrl');
     if (ctrlName === 'nitro') elTouchNitroBtn = btn;
     const activePtrs = new Set();
@@ -984,7 +1050,7 @@ export function createHudController({
             : overRev
               ? 'OVER-REV — FEATHER THROTTLE INTO GREEN'
               : tokens.dev === 'touch'
-                ? 'FEATHER GAS INTO GREEN LAUNCH ZONE'
+                ? 'HOLD / FEATHER N2O INTO GREEN LAUNCH ZONE'
                 : tokens.dev === 'gamepad'
                   ? 'FEATHER RT / A INTO GREEN LAUNCH ZONE'
                   : `HOLD / FEATHER ${tokens.gas} OR UP IN GREEN ZONE`
@@ -1000,7 +1066,7 @@ export function createHudController({
         setText(
           elControlsTip,
           tokens.dev === 'touch'
-            ? 'L / R STEER  ·  DRIFT CORNERS FOR N2O  ·  TAP N2O TO BOOST'
+            ? 'AUTO-GAS ON  ·  L / R STEER  ·  DRIFT/BRAKE IN CORNERS  ·  TAP N2O'
             : `${tokens.steer} STEER  ·  ${tokens.drift} DRIFT  ·  ${tokens.nitro} NITRO  ·  ${tokens.cam} CAMERA  ·  ${tokens.reset} RESET`
         );
       } else {
@@ -1148,7 +1214,7 @@ export function createHudController({
         if (!hasUsedDriftInSession && pst.upcomingTurnDir !== 0 && !pst.isDrifting) {
           coachText =
             tokens.dev === 'touch'
-              ? 'HOLD DRIFT WHILE TURNING TO CHARGE EXIT BOOST'
+              ? 'HOLD DRIFT/BRAKE WHILE TURNING TO DRIFT & CHARGE BOOST'
               : `HOLD ${tokens.drift} WHILE TURNING TO DRIFT & CHARGE N2O`;
         } else if (
           !hasUsedNitroInSession &&
@@ -1161,7 +1227,7 @@ export function createHudController({
           nitroHintTimerSec += dt;
           coachText =
             tokens.dev === 'touch'
-              ? 'N2O FULL — HOLD N2O ON STRAIGHTS FOR TOP SPEED!'
+              ? 'N2O FULL — TAP OR HOLD N2O ON STRAIGHTS FOR TOP SPEED!'
               : `N2O FULL — HOLD ${tokens.nitro} ON STRAIGHTS TO BOOST!`;
         }
       }

@@ -145,11 +145,13 @@ function enterShowroomMode() {
 
 // 3. Race Scene & HUD
 let sawTouchInteraction = false;
+function isCoarsePointerDevice() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return Boolean(window.matchMedia('(pointer: coarse)').matches);
+}
 function isTouchCapableDevice() {
   if (sawTouchInteraction) return true;
-  if (typeof window === 'undefined') return false;
-  if ('ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0) return true;
-  return Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  return isCoarsePointerDevice();
 }
 
 const hudController = createHudController({
@@ -186,10 +188,18 @@ function syncShowroomHintLabel(touchActive) {
   }
 }
 
+let initializedTouchDefault = false;
 function syncTouchControlsVisibility() {
   const pref = saveSystem.data.settings.touchControls || 'auto';
   const show = pref === 'on' ? true : pref === 'off' ? false : isTouchCapableDevice();
   hudController.setTouchControlsVisible(show);
+  inputManager.setTouchAutoAccelerate(show);
+  if (show && (pref === 'on' || !initializedTouchDefault) && inputManager.getActiveDevice() !== 'gamepad') {
+    inputManager.setActiveDevice('touch');
+  } else if (!show && inputManager.getActiveDevice() === 'touch') {
+    inputManager.setActiveDevice('keyboard');
+  }
+  initializedTouchDefault = true;
   syncShowroomHintLabel(show);
 }
 
@@ -215,6 +225,25 @@ window.addEventListener(
     if (!sawTouchInteraction) {
       sawTouchInteraction = true;
       inputManager.setActiveDevice('touch');
+      syncTouchControlsVisibility();
+    }
+  },
+  { passive: true }
+);
+
+window.addEventListener('keydown', () => {
+  if (sawTouchInteraction && !isCoarsePointerDevice()) {
+    sawTouchInteraction = false;
+    syncTouchControlsVisibility();
+  }
+});
+
+window.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType === 'mouse' && sawTouchInteraction && !isCoarsePointerDevice()) {
+      sawTouchInteraction = false;
+      inputManager.setActiveDevice('keyboard');
       syncTouchControlsVisibility();
     }
   },
@@ -875,6 +904,12 @@ function onFixedStep(dt) {
     return;
   }
 
+  const curRs = raceScene.getRaceSession();
+  const curPc = raceScene.getPlayerController();
+  inputManager.setRaceContext({
+    raceState: curRs?.sessionState?.raceState || 'RACING',
+    speedMps: curPc?.state?.forwardSpeedMps ?? 0
+  });
   inputManager.recomputeState();
   raceScene.updateFixed(dt, inputManager.state, {
     steeringSensitivity: saveSystem.data.settings.steeringSensitivity ?? 1.0

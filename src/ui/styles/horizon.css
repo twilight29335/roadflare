@@ -842,6 +842,8 @@ canvas {
 
 .track-card {
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   font-family: inherit;
   color: inherit;
   text-align: left;
@@ -958,9 +960,10 @@ canvas {
 
 .track-specs {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 4px 10px;
   font-size: 12.2px;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -968,7 +971,7 @@ canvas {
   color: #e2e8f0;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   padding-top: 8px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .diff-selector {
@@ -2690,72 +2693,61 @@ body.touch-controls-active .hud-lower-cues {
 }
 
 .touch-steer {
-  width: 78px;
-  height: 78px;
+  width: 82px;
+  height: 82px;
   font-size: 28px;
   border-top: 3px solid rgba(255, 90, 31, 0.72);
 }
 
-.touch-gas {
-  width: 84px;
-  height: 86px;
-  font-size: 16px;
-  background: rgba(22, 163, 74, 0.34);
-  border-color: rgba(74, 222, 128, 0.65);
-  border-bottom: 4px solid #22c55e;
-}
-
-.touch-gas.active {
-  background: rgba(34, 197, 94, 0.72);
-  border-color: #bbf7d0;
-}
-
-.touch-brake {
-  width: 72px;
-  height: 68px;
-  align-self: flex-end;
-  font-size: 13px;
-  background: rgba(220, 38, 38, 0.28);
-  border-color: rgba(248, 113, 113, 0.58);
-  border-bottom: 4px solid #ef4444;
-}
-
-.touch-brake.active {
-  background: rgba(239, 68, 68, 0.68);
-  border-color: #fecaca;
-}
-
-.touch-drift {
+.touch-drift-brake {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  width: 74px;
-  height: 46px;
-  font-size: 12px;
+  gap: 6px;
+  width: 90px;
+  height: 80px;
+  font-size: 13px;
   background: rgba(234, 179, 8, 0.24);
-  border-color: rgba(250, 204, 21, 0.58);
-  border-bottom: 3px solid #eab308;
+  border-color: rgba(250, 204, 21, 0.62);
+  border-bottom: 4px solid #eab308;
   color: #fef08a;
 }
 
-.touch-drift.active {
-  background: rgba(234, 179, 8, 0.65);
+.touch-drift-brake.active {
+  background: rgba(234, 179, 8, 0.68);
   border-color: #ffffff;
   color: #ffffff;
+}
+
+.touch-btn-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+}
+
+.touch-btn-stack b {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.touch-btn-stack small {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  opacity: 0.78;
 }
 
 .touch-nitro {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  width: 74px;
-  height: 46px;
-  font-size: 12px;
+  gap: 6px;
+  width: 90px;
+  height: 80px;
+  font-size: 15px;
   background: rgba(2, 132, 199, 0.34);
-  border-color: rgba(0, 229, 255, 0.68);
-  border-bottom: 3px solid #00e5ff;
+  border-color: rgba(0, 229, 255, 0.72);
+  border-bottom: 4px solid #00e5ff;
   color: #e0f2fe;
 }
 
@@ -2775,7 +2767,7 @@ body.touch-controls-active .hud-minimap-box {
 }
 
 body.touch-controls-active .hud-tach-cluster {
-  bottom: 168px;
+  bottom: 112px;
 }
 
 @media (max-width: 900px) {
@@ -2795,6 +2787,11 @@ body.touch-controls-active .hud-tach-cluster {
   .garage-panel {
     width: min(370px, 86vw);
   }
+  body.touch-controls-active .hud-touch-top-bar {
+    top: 66px;
+    left: 10px;
+    transform: none;
+  }
   body.touch-controls-active .hud-minimap-box {
     bottom: 108px;
     left: 10px;
@@ -2802,7 +2799,7 @@ body.touch-controls-active .hud-tach-cluster {
     transform-origin: bottom left;
   }
   body.touch-controls-active .hud-tach-cluster {
-    bottom: 162px;
+    bottom: 108px;
     right: 10px;
     transform: scale(0.72);
     transform-origin: bottom right;
@@ -2814,17 +2811,14 @@ body.touch-controls-active .hud-tach-cluster {
     display: none;
   }
   .touch-steer {
-    width: 68px;
-    height: 68px;
+    width: 72px;
+    height: 72px;
     font-size: 24px;
   }
-  .touch-gas {
-    width: 74px;
-    height: 76px;
-  }
-  .touch-brake {
-    width: 64px;
-    height: 60px;
+  .touch-drift-brake,
+  .touch-nitro {
+    width: 78px;
+    height: 72px;
   }
 }
 
@@ -2843,22 +2837,14 @@ body.touch-controls-active .hud-tach-cluster {
     transform-origin: bottom left;
   }
   .touch-steer {
-    width: 68px;
-    height: 68px;
+    width: 72px;
+    height: 72px;
     font-size: 24px;
   }
-  .touch-drift,
+  .touch-drift-brake,
   .touch-nitro {
-    width: 72px;
-    height: 38px;
-  }
-  .touch-gas {
-    width: 76px;
-    height: 76px;
-  }
-  .touch-brake {
-    width: 66px;
-    height: 62px;
+    width: 78px;
+    height: 72px;
   }
 }
 
@@ -3031,10 +3017,10 @@ input:focus-visible {
   }
   .garage-panel {
     width: min(410px, 92vw);
-    top: 0;
-    bottom: 86px;
-    padding-top: 48px;
-    padding-bottom: 18px;
+    top: 40px;
+    bottom: 92px;
+    padding-top: 12px;
+    padding-bottom: 14px;
   }
   .garage-cam-bar {
     left: 12px;
@@ -3054,13 +3040,26 @@ input:focus-visible {
   .modal-frame {
     padding: 16px 16px;
     width: 100%;
+    max-width: 100%;
     max-height: 94vh;
+  }
+  .modal-body,
+  .track-cards-grid,
+  .track-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .track-specs {
+    flex-wrap: wrap;
+    white-space: normal;
+    gap: 4px 10px;
   }
   .diff-selector,
   .action-bar.spread,
   .action-bar-group,
   .results-xp-strip {
     flex-wrap: wrap;
+    max-width: 100%;
   }
   .res-xp-track {
     width: 100%;
@@ -3128,6 +3127,14 @@ input:focus-visible {
     top: 76px;
     width: 92vw;
   }
+  body.touch-controls-active .hud-touch-top-bar {
+    top: 66px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  body.touch-controls-active .hud-center-alerts {
+    top: 112px;
+  }
   .hud-intro-banner {
     padding: 6px 14px;
   }
@@ -3141,15 +3148,15 @@ input:focus-visible {
     width: 90vw;
   }
   body.touch-controls-active .hud-lower-cues {
-    bottom: 304px;
+    bottom: 244px;
   }
   body.touch-controls-active .hud-minimap-box {
-    bottom: 102px;
+    bottom: 100px;
     left: 6px;
     transform: scale(0.66);
   }
   body.touch-controls-active .hud-tach-cluster {
-    bottom: 162px;
+    bottom: 100px;
     right: 6px;
     transform: scale(0.62);
   }
@@ -3693,10 +3700,30 @@ body.kb-gp-nav .track-card:focus {
     padding-top: 3px;
   }
 
+  .garage-panel {
+    width: min(330px, 44vw);
+    padding: 12px 16px;
+    gap: 8px;
+  }
+  .garage-cam-bar {
+    left: calc(min(330px, 44vw) + 12px);
+    right: 12px;
+    bottom: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    transform: none;
+    padding: 5px 8px;
+  }
+  .garage-cam-bar .cam-bar-label {
+    display: none;
+  }
+
   .hud-touch-top-bar {
     top: 8px;
-    left: 52%;
-    gap: 6px;
+    left: auto;
+    right: 206px;
+    transform: none;
+    gap: 5px;
   }
   .hud-touch-util-btn {
     min-height: 34px;

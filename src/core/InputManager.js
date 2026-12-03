@@ -45,6 +45,9 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
   let bindings = { ...DEFAULT_KEY_BINDINGS, ...(initialBindings || {}) };
   let activeDevice = 'keyboard';
   let rebindCaptureActive = false;
+  let touchAutoGasEnabled = false;
+  let touchDriftLatched = false;
+  let raceContext = { raceState: 'RACING', speedMps: 0 };
 
   const touchState = {
     left: false,
@@ -52,6 +55,7 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
     throttle: false,
     brake: false,
     handbrake: false,
+    driftBrake: false,
     nitro: false,
     lookBack: false
   };
@@ -77,8 +81,10 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
     touchState.throttle = false;
     touchState.brake = false;
     touchState.handbrake = false;
+    touchState.driftBrake = false;
     touchState.nitro = false;
     touchState.lookBack = false;
+    touchDriftLatched = false;
   }
 
   let prevPadPause = false;
@@ -125,17 +131,35 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
       return;
     }
 
-    const up = isActionKeyPressed('throttle', 'ArrowUp') || touchState.throttle;
-    const down = isActionKeyPressed('brake', 'ArrowDown') || touchState.brake;
+    const touchAutoGas = touchAutoGasEnabled && activeDevice === 'touch';
+    const isCountdown = raceContext.raceState === 'COUNTDOWN';
+    const steerDirTouch = (touchState.right ? 1 : 0) - (touchState.left ? 1 : 0);
+    if (!touchState.driftBrake || raceContext.speedMps <= 6.0) {
+      touchDriftLatched = false;
+    } else if (steerDirTouch !== 0 && raceContext.speedMps > 8.5) {
+      touchDriftLatched = true;
+    }
+    const touchWantsDrift =
+      touchState.driftBrake &&
+      (touchDriftLatched || (steerDirTouch !== 0 && raceContext.speedMps > 8.5));
+    const touchWantsBrake =
+      touchState.brake || (touchState.driftBrake && !touchWantsDrift);
+
+    const up =
+      isActionKeyPressed('throttle', 'ArrowUp') ||
+      touchState.throttle ||
+      (touchAutoGas && (isCountdown ? touchState.nitro : !touchWantsBrake));
+    const down = isActionKeyPressed('brake', 'ArrowDown') || touchWantsBrake;
     const left = isActionKeyPressed('steerLeft', 'ArrowLeft') || touchState.left;
     const right = isActionKeyPressed('steerRight', 'ArrowRight') || touchState.right;
 
-    let throttle = up ? 1 : 0;
+    let throttle = up ? (touchAutoGas && touchWantsDrift && !isCountdown ? 0.65 : 1) : 0;
     let brake = down ? 1 : 0;
     let steer = (right ? 1 : 0) - (left ? 1 : 0);
-    let handbrake = isActionKeyPressed('handbrake') || touchState.handbrake;
+    let handbrake = isActionKeyPressed('handbrake') || touchState.handbrake || touchWantsDrift;
     let nitro =
-      isActionKeyPressed('nitro', bindings.nitro === 'ShiftLeft' ? 'ShiftRight' : null) || touchState.nitro;
+      isActionKeyPressed('nitro', bindings.nitro === 'ShiftLeft' ? 'ShiftRight' : null) ||
+      (touchState.nitro && !(touchAutoGas && isCountdown));
     let lookBack = isActionKeyPressed('lookBack', 'KeyQ') || touchState.lookBack;
 
     const gp = pollGamepad();
@@ -264,9 +288,18 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
     recomputeState,
     getActiveDevice: () => activeDevice,
     setActiveDevice(dev) {
-      if (dev === 'keyboard' || dev === 'gamepad' || dev === 'touch') {
+      if ((dev === 'keyboard' || dev === 'gamepad' || dev === 'touch') && activeDevice !== dev) {
         activeDevice = dev;
+        recomputeState();
       }
+    },
+    setTouchAutoAccelerate(enabled) {
+      touchAutoGasEnabled = Boolean(enabled);
+      recomputeState();
+    },
+    setRaceContext({ raceState = 'RACING', speedMps = 0 } = {}) {
+      raceContext.raceState = raceState || 'RACING';
+      raceContext.speedMps = typeof speedMps === 'number' && Number.isFinite(speedMps) ? speedMps : 0;
     },
     getBindings: () => ({ ...bindings }),
     setKeyBindings(nextBindings) {

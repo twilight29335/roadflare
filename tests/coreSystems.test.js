@@ -83,7 +83,7 @@ describe('CollisionSystem car-to-car response', () => {
 });
 
 describe('SaveSystem session isolation & settings persistence', () => {
-  it('starts with only the first track open, keeps all cars unlocked, keeps progress in-memory only, and persists only settings', () => {
+  it('starts with all tracks, Cup, cars, and paints open, keeps session records in-memory only, and persists only settings', () => {
     const mem = new Map();
     const fakeStore = {
       getItem: (k) => mem.get(k) ?? null,
@@ -92,9 +92,11 @@ describe('SaveSystem session isolation & settings persistence', () => {
 
     const save = createSaveSystem(fakeStore);
     expect(save.isTrackUnlocked('greenvale-circuit')).toBe(true);
-    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(false);
-    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(false);
+    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
+    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(true);
+    expect(save.isCupUnlocked()).toBe(true);
     expect(save.isCarUnlocked('atlas-4x4')).toBe(true);
+    expect(save.isPaintUnlocked('champ-gold')).toBe(true);
 
     save.updateSettings({ masterVolume: 0.6, steeringSensitivity: 1.25, speedLinesEnabled: false });
     save.selectCar('spectre-vanta');
@@ -105,9 +107,9 @@ describe('SaveSystem session isolation & settings persistence', () => {
       bestLapSec: 36.2
     });
     expect(save.data.tracks['greenvale-circuit'].bestTimeSec).toBeCloseTo(112.4, 2);
-    expect(save.data.career.cupPoints).toBeGreaterThan(0);
+    expect(save.data.career.cupPoints).toBe(0);
 
-    // Reload from fakeStore: settings persist, but gameplay progress resets cleanly for a fresh session
+    // Reload from fakeStore: settings persist, but gameplay records reset cleanly for a fresh session
     const save2 = createSaveSystem(fakeStore);
     expect(save2.data.settings.masterVolume).toBeCloseTo(0.6, 2);
     expect(save2.data.settings.steeringSensitivity).toBeCloseTo(1.25, 2);
@@ -177,54 +179,24 @@ describe('WorldDisposal texture safety & WheelRig canonical rigging', () => {
   });
 });
 
-describe('Session track progression', () => {
-  const race = (save, trackId, rank, mode = 'race') =>
-    save.recordRaceResult({ trackId, rank, totalTimeSec: 120, bestLapSec: 40, mode });
-
-  it('unlocks the next track after a podium finish and reports it once', () => {
+describe('Play-only track and cup availability', () => {
+  it('keeps all tracks and Roadflare Cup selectable immediately without unlock progression', () => {
     const save = createSaveSystem(null);
-    const outcome = race(save, 'greenvale-circuit', 3);
-    expect(outcome.newlyUnlockedTrackId).toBe('harbor-town-sprint');
-    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
-    expect(race(save, 'greenvale-circuit', 1).newlyUnlockedTrackId).toBeNull();
-  });
-
-  it('does not unlock anything for 4th place or a time attack run', () => {
-    const save = createSaveSystem(null);
-    expect(race(save, 'greenvale-circuit', 4).newlyUnlockedTrackId).toBeNull();
-    expect(race(save, 'greenvale-circuit', 1, 'time-attack').newlyUnlockedTrackId).toBeNull();
-    expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(false);
-    expect(save.selectTrack('harbor-town-sprint')).toBe(false);
-  });
-
-  it('opens the Roadflare Cup only once all three tracks are unlocked', () => {
-    const save = createSaveSystem(null);
-    expect(save.isCupUnlocked()).toBe(false);
-    race(save, 'greenvale-circuit', 2);
-    const last = race(save, 'harbor-town-sprint', 1);
-    expect(last.newlyUnlockedTrackId).toBe('redrock-canyon-gp');
-    expect(last.cupNewlyUnlocked).toBe(true);
     expect(save.isCupUnlocked()).toBe(true);
-  });
+    expect(save.selectTrack('harbor-town-sprint')).toBe(true);
+    expect(save.selectTrack('redrock-canyon-gp')).toBe(true);
 
-  it('quick play opens every event for the session and survives a session reset', () => {
-    const save = createSaveSystem(null);
-    save.setQuickPlayUnlockAll(true);
-    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(true);
-    expect(save.isCupUnlocked()).toBe(true);
-    save.resetSession();
-    expect(save.isCupUnlocked()).toBe(true);
-    save.setQuickPlayUnlockAll(false);
-    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(false);
-  });
-
-  it('starts locked again on a fresh launch', () => {
-    const mem = new Map();
-    const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-    const save = createSaveSystem(store);
-    race(save, 'greenvale-circuit', 1);
-    save.save();
-    expect(createSaveSystem(store).isTrackUnlocked('harbor-town-sprint')).toBe(false);
+    const outcome = save.recordRaceResult({
+      trackId: 'greenvale-circuit',
+      rank: 1,
+      totalTimeSec: 105,
+      bestLapSec: 34,
+      mode: 'race'
+    });
+    expect(outcome.newlyUnlockedTrackId).toBeNull();
+    expect(outcome.cupNewlyUnlocked).toBe(false);
+    expect(outcome.pointsGained).toBe(0);
+    expect(outcome.leveledUp).toBe(false);
   });
 });
 

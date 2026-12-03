@@ -230,10 +230,10 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
 
   // Pass 2: Natural, cohesive sunlit biome vertex colors (multiplies cleanly with Grass004 & sandstone_cracks)
   const normAttr = geo.getAttribute('normal');
-  const colGrassA = new THREE.Color(isDesert ? 0xd98752 : 0x629d44);
-  const colGrassB = isDesert ? new THREE.Color(0xebb27e) : new THREE.Color(0x82bd58);
-  const colMeadowWarm = new THREE.Color(0xa6bd5b);
-  const colRock = new THREE.Color(isDesert ? 0xb54b28 : 0x767a75);
+  const colGrassA = new THREE.Color(isDesert ? 0xd98752 : 0x64a145);
+  const colGrassB = isDesert ? new THREE.Color(0xebb27e) : new THREE.Color(0x88c25b);
+  const colMeadowWarm = new THREE.Color(0xb0c65e);
+  const colRock = new THREE.Color(isDesert ? 0xb54b28 : 0x868a80);
   const colShoulder = new THREE.Color(isDesert ? 0xe0a26c : 0x7ea856);
   const colTownSlate = new THREE.Color(0x88919e);
   const colDesertStrata = new THREE.Color(0x99381b);
@@ -260,8 +260,8 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
     const elevShade = THREE.MathUtils.clamp((y - avgTrackY) * 0.0032, -0.05, 0.09) + (macroPatch - 0.5) * 0.05;
     if (elevShade !== 0) tmpCol.offsetHSL(0, 0, elevShade);
 
-    // Steep slopes blend cleanly to cliff rock / red sandstone strata
-    const rockMask = smoothstep(0.88, 0.66, ny);
+    // Steep slopes blend cleanly to cliff rock / red sandstone strata (keep grassy hills lush green)
+    const rockMask = isDesert ? smoothstep(0.88, 0.66, ny) : smoothstep(0.79, 0.56, ny);
     tmpCol.lerp(colRock, rockMask);
 
     if (isDesert) {

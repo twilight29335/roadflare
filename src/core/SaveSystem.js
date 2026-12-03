@@ -157,9 +157,9 @@ export function createDefaultSaveData() {
     selectedTrackId: 'greenvale-circuit',
     selectedDifficulty: 'pro',
     unlockedCars: [...ALL_CAR_IDS],
-    // Tracks open in order: a podium finish on one unlocks the next (session only).
-    unlockedTracks: [DEFAULT_TRACK_ORDER[0]],
-    quickPlayUnlockAll: false,
+    // Play-only mode: every track, Cup, and paint is open from the start.
+    unlockedTracks: Object.keys(TRACK_DEFINITIONS),
+    quickPlayUnlockAll: true,
     // Rival id -> { theirWins, yourWins } for races this session (not saved).
     headToHead: {},
     // Track id -> { totalTimeSec, carId, samples: [...] } for Time Attack PB ghosts (session only).
@@ -177,8 +177,7 @@ export function createDefaultSaveData() {
     tracks: {
       'greenvale-circuit': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
       'harbor-town-sprint': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
-      'redrock-canyon-gp': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
-      'greenvale-circuit-rev': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' }
+      'redrock-canyon-gp': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' }
     },
     settings: createDefaultSettings()
   };
@@ -309,47 +308,8 @@ export function createSaveSystem(storage = null) {
       rec.medal = earnedMedal;
     }
 
-    const medalFpFallback = earnedMedal === 'gold' ? 220 : earnedMedal === 'silver' ? 165 : earnedMedal === 'bronze' ? 125 : 85;
-    const baseByRank = mode === 'time-attack' ? medalFpFallback : [0, 240, 180, 145, 110, 85, 65][rank] || 65;
-    const diffMult = mode === 'time-attack' ? 1.0 : difficultyId === 'ace' ? 1.45 : difficultyId === 'rookie' ? 1.0 : 1.2;
-    const raceFinishFp = Math.round(baseByRank * diffMult);
-    const recordFp = (isNewBest ? 45 : 0) + (isNewMedal ? 35 : 0);
-    const overtakeFp = Math.min(8, cleanOvertakes) * 15;
-    const nearMissFp = Math.min(6, nearMisses) * 10;
-    const sectorFp = Math.min(12, cleanSectors) * 12;
-    const cleanRaceBonus = wallHits === 0 ? 40 : 0;
-    const driftMasterBonus = driftBoosts >= 2 ? 30 : 0;
-    const launchBonus = perfectLaunch ? 25 : 0;
-    const speedTrapBonus = speedTrapBeaten > 0 ? Math.min(3, speedTrapBeaten) * 20 : 0;
-    const bonusFp = cleanRaceBonus + driftMasterBonus + launchBonus + speedTrapBonus;
-    const pointsGained = raceFinishFp + recordFp + overtakeFp + nearMissFp + sectorFp + bonusFp;
-
-    data.career.cupPoints = (data.career.cupPoints || 0) + pointsGained;
-    data.career.totalRaces = (data.career.totalRaces || 0) + 1;
-    data.career.cleanOvertakes = (data.career.cleanOvertakes || 0) + Math.max(0, cleanOvertakes);
-    data.career.nearMisses = (data.career.nearMisses || 0) + Math.max(0, nearMisses);
-    data.career.cleanSectors = (data.career.cleanSectors || 0) + Math.max(0, cleanSectors);
-    if (typeof topSpeedKmh === 'number' && topSpeedKmh > (data.career.topSpeedKmh || 0)) {
-      data.career.topSpeedKmh = Math.round(topSpeedKmh);
-    }
-
-    const driverProfile = getDriverProfile(data.career.cupPoints);
-    const leveledUp = driverProfile.level > prevProfile.level;
-
-    let newlyUnlockedTrackId = null;
-    if (mode !== 'time-attack' && rank <= PODIUM_RANK) {
-      const nextTrackId = DEFAULT_TRACK_ORDER[DEFAULT_TRACK_ORDER.indexOf(trackId) + 1];
-      if (nextTrackId && !data.unlockedTracks.includes(nextTrackId)) {
-        data.unlockedTracks.push(nextTrackId);
-        newlyUnlockedTrackId = nextTrackId;
-      }
-      // Bonus reverse trial unlocks alongside Harbor Town after a Greenvale podium
-      for (const def of Object.values(TRACK_DEFINITIONS)) {
-        if (def.unlockAfterTrackId === trackId && !data.unlockedTracks.includes(def.id)) {
-          data.unlockedTracks.push(def.id);
-        }
-      }
-    }
+    const driverProfile = getDriverProfile(0);
+    const leveledUp = false;
 
     return {
       isNewBest,
@@ -357,54 +317,35 @@ export function createSaveSystem(storage = null) {
       medal: earnedMedal,
       bestMedal: rec.medal,
       isNewMedal,
-      pointsGained,
-      fpBreakdown: {
-        raceFinishFp,
-        recordFp,
-        overtakeFp,
-        nearMissFp,
-        sectorFp,
-        bonusFp,
-        cleanRaceBonus,
-        driftMasterBonus,
-        launchBonus,
-        speedTrapBonus
-      },
+      pointsGained: 0,
+      fpBreakdown: null,
       leveledUp,
       driverProfile,
-      newlyUnlockedTrackId,
-      cupNewlyUnlocked: Boolean(newlyUnlockedTrackId) && isCupUnlocked(),
+      newlyUnlockedTrackId: null,
+      cupNewlyUnlocked: false,
       newlyUnlockedCarId: null
     };
   }
 
   function isTrackUnlocked(trackId) {
-    return data.quickPlayUnlockAll || data.unlockedTracks.includes(trackId);
+    return Boolean(TRACK_DEFINITIONS[trackId]);
   }
 
   function isCupUnlocked() {
-    return DEFAULT_TRACK_ORDER.every(isTrackUnlocked);
+    return true;
   }
 
   function recordCupCompletion(finalCupRank) {
-    const prevProfile = getDriverProfile(data.career.cupPoints || 0);
-    let cupBonusFp = 0;
     if (finalCupRank === 1) {
       data.career.cupWins = (data.career.cupWins || 0) + 1;
-      cupBonusFp = 300;
-      data.career.cupPoints = (data.career.cupPoints || 0) + cupBonusFp;
-    } else if (finalCupRank <= 3) {
-      cupBonusFp = 150;
-      data.career.cupPoints = (data.career.cupPoints || 0) + cupBonusFp;
     }
     if (data.career.bestCupRank === null || finalCupRank < data.career.bestCupRank) {
       data.career.bestCupRank = finalCupRank;
     }
-    const nextProfile = getDriverProfile(data.career.cupPoints);
     return {
-      ...nextProfile,
-      cupBonusFp,
-      leveledUp: nextProfile.level > prevProfile.level
+      ...getDriverProfile(0),
+      cupBonusFp: 0,
+      leveledUp: false
     };
   }
 
@@ -471,17 +412,7 @@ export function createSaveSystem(storage = null) {
   }
 
   function isPaintUnlocked(paintId) {
-    const paint = PAINT_BY_ID[paintId];
-    if (!paint || !paint.unlockReq) return true;
-    const req = paint.unlockReq;
-    const profile = getDriverProfile(data.career?.cupPoints || 0);
-    const goldCount = Object.values(data.tracks || {}).filter(
-      (t) => t.medal === 'gold' || (t.wins || 0) > 0
-    ).length;
-    if (req.minLevel && profile.level < req.minLevel) return false;
-    if (req.minGolds && goldCount < req.minGolds) return false;
-    if (req.cupWin && (data.career?.cupWins || 0) < req.cupWin) return false;
-    return true;
+    return Boolean(PAINT_BY_ID[paintId]);
   }
 
   return {

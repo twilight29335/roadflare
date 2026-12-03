@@ -237,21 +237,13 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     });
     expect(res.medal).toBe('gold');
     expect(res.isNewMedal).toBe(true);
-    expect(res.pointsGained).toBeGreaterThan(350);
-    expect(res.fpBreakdown).toBeDefined();
-    expect(
-      res.fpBreakdown.raceFinishFp +
-        res.fpBreakdown.recordFp +
-        res.fpBreakdown.overtakeFp +
-        res.fpBreakdown.nearMissFp +
-        res.fpBreakdown.sectorFp
-    ).toBe(res.pointsGained);
-    expect(res.leveledUp).toBe(true);
-    expect(res.driverProfile.level).toBeGreaterThanOrEqual(2);
+    expect(res.pointsGained).toBe(0);
+    expect(res.leveledUp).toBe(false);
 
     const afterCup = save.recordCupCompletion(1);
     expect(save.data.career.cupWins).toBe(1);
-    expect(getDriverProfile(afterCup.cupPoints).cupPoints).toBeGreaterThan(650);
+    expect(afterCup.cupBonusFp).toBe(0);
+    expect(getDriverProfile(afterCup.cupPoints).cupPoints).toBe(0);
   });
 
   it('awards High-Speed Close Pass (+5% N2O & +10 CP), smooths terrain past 86m, and honors Camera Shake toggle', () => {
@@ -325,9 +317,8 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
       nearMisses: 3,
       topSpeedKmh: 258
     });
-    expect(out.pointsGained).toBeGreaterThan(200);
-    expect(save.data.career.nearMisses).toBe(3);
-    expect(save.data.career.topSpeedKmh).toBe(258);
+    expect(out.pointsGained).toBe(0);
+    expect(save.data.tracks['redrock-canyon-gp'].bestTimeSec).toBeCloseTo(120.0, 2);
 
     const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.2, 1000);
     const chase = createChaseCameraController({ camera: cam });
@@ -372,22 +363,13 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     superCtrl.updateFixed(1 / 60, { throttle: 1, brake: 0, steer: 0 });
     expect(Math.abs(superCtrl.state.upcomingTurnDir)).toBe(1);
 
-    // Prestige paint unlocking: locked at LV.1, unlocks at LV.2
+    // All paints are available from the start in play-only mode
     const mem = new Map();
     const save = createSaveSystem({
       getItem: (k) => mem.get(k) ?? null,
       setItem: (k, v) => mem.set(k, v)
     });
     expect(save.isPaintUnlocked('crimson')).toBe(true);
-    expect(save.isPaintUnlocked('champ-gold')).toBe(false);
-    expect(save.selectPaint('champ-gold')).toBe(false);
-    save.recordRaceResult({
-      trackId: 'greenvale-circuit',
-      rank: 1,
-      totalTimeSec: 104.0,
-      difficultyId: 'pro',
-      cleanSectors: 5
-    });
     expect(save.isPaintUnlocked('champ-gold')).toBe(true);
     expect(save.selectPaint('champ-gold')).toBe(true);
 
@@ -478,7 +460,7 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     expect(session.sessionState.rivalProxLeft).toBeGreaterThan(0.3);
   });
 
-  it('downshifts responsively under braking, supports drift-exit throttle grace window, and awards Clean Race / Drift Master bonuses', () => {
+  it('downshifts responsively under braking and supports drift-exit throttle grace window', () => {
     // 1. Gearbox downshift from 6th gear at ~108 km/h (30 m/s)
     const gb = createGearbox({ maxForwardSpeedMps: 66 });
     let st = gb.update({ forwardSpeedMps: 65, speedMps: 65, throttle: 1, dt: 0.05 });
@@ -503,23 +485,6 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
     for (let i = 0; i < 8; i++) ctrl.updateFixed(1 / 60, { throttle: 0, brake: 0, steer: 0, handbrake: false });
     ctrl.updateFixed(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: false });
     expect(ctrl.state.driftExitBoostTimer).toBeGreaterThan(0.4);
-
-    // 3. Clean Race / Drift Master / Perfect Launch bonus CP
-    const mem = new Map();
-    const save = createSaveSystem({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) });
-    const res = save.recordRaceResult({
-      trackId: 'harbor-town-sprint',
-      rank: 1,
-      totalTimeSec: 45.2,
-      difficultyId: 'pro',
-      wallHits: 0,
-      driftBoosts: 2,
-      perfectLaunch: true
-    });
-    expect(res.fpBreakdown.cleanRaceBonus).toBe(40);
-    expect(res.fpBreakdown.driftMasterBonus).toBe(30);
-    expect(res.fpBreakdown.launchBonus).toBe(25);
-    expect(res.fpBreakdown.bonusFp).toBe(95);
   });
 
   it('triggers Speed Trap telemetry & +6% N2O bonus and runs solo Time Attack mode cleanly', () => {

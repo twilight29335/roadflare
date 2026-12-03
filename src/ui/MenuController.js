@@ -30,9 +30,9 @@ const WEATHER_CHIPS = {
 };
 
 const DIFFICULTY_DESCRIPTIONS = {
-  rookie: 'Forgiving rival pace & wider corner margins · 1.0× Cup Points (3-Event Cup +300 CP)',
-  pro: 'Balanced 6-car pack battles & slipstream drafting · 1.2× Cup Points (3-Event Cup +300 CP)',
-  ace: 'Relentless apex pace & aggressive overtakes · 1.45× Cup Points (3-Event Cup +300 CP)'
+  rookie: 'Forgiving rival pace & wider corner margins',
+  pro: 'Balanced 6-car pack battles & slipstream drafting',
+  ace: 'Relentless apex pace & aggressive overtakes'
 };
 
 const REBINDABLE_ACTIONS = [
@@ -296,10 +296,6 @@ export function createMenuController({
     const elDot = document.getElementById('menu-paint-dot');
     const elTrophies = document.getElementById('menu-trophy-pips');
     const elCareer = document.getElementById('menu-career-stats');
-    const elDrvLvl = document.getElementById('menu-driver-lvl');
-    const elDrvTitle = document.getElementById('menu-driver-title');
-    const elDrvFp = document.getElementById('menu-driver-fp');
-    const elDrvXpFill = document.getElementById('menu-driver-xp-fill');
     const elQuickLbl = document.getElementById('menu-quick-race-label');
     const elQuickTrack = document.getElementById('menu-quick-race-track');
 
@@ -308,14 +304,6 @@ export function createMenuController({
     if (elQuickTrack && activeTrack) {
       elQuickTrack.textContent = activeTrack.name.replace(/\s+(Circuit|Sprint|GP)$/i, '');
     }
-
-    const profile = saveSystem.getDriverProfile
-      ? saveSystem.getDriverProfile()
-      : { level: 1, title: 'Rookie Contender', cupPoints: 0, progressPct: 0 };
-    if (elDrvLvl) elDrvLvl.textContent = `LV.${profile.level}`;
-    if (elDrvTitle) elDrvTitle.textContent = `Lv.${profile.level} ${profile.title}`;
-    if (elDrvFp) elDrvFp.textContent = `${profile.cupPoints} CP`;
-    if (elDrvXpFill) elDrvXpFill.style.width = `${profile.progressPct}%`;
 
     if (elCar) elCar.textContent = car.name;
     if (elSub) {
@@ -664,13 +652,10 @@ export function createMenuController({
 
     const cupBtn = document.getElementById('btn-track-cup');
     if (cupBtn) {
-      const cupOpen = saveSystem.isCupUnlocked();
-      cupBtn.disabled = !cupOpen;
-      cupBtn.classList.toggle('locked', !cupOpen);
-      cupBtn.title = cupOpen
-        ? '3-Round Championship Series (Greenvale → Harbor Town → Redrock) · +300 CP Cup Bonus'
-        : 'Unlock all three events to enter the Roadflare Cup';
-      cupBtn.querySelector('span').innerHTML = cupOpen ? 'Roadflare Cup' : `${ICO.lock} Roadflare Cup`;
+      cupBtn.disabled = false;
+      cupBtn.classList.remove('locked');
+      cupBtn.title = '3-Round Championship Series (Greenvale → Harbor Town → Redrock)';
+      cupBtn.querySelector('span').innerHTML = 'Roadflare Cup';
     }
 
     grid.querySelectorAll('.track-card').forEach((card) => {
@@ -758,7 +743,6 @@ export function createMenuController({
     setChk('set-speed-lines', s.speedLinesEnabled !== false);
     setChk('set-driving-hints', s.drivingHints !== false);
     setChk('set-fair-rivals', s.fairRivals !== false);
-    setChk('set-quickplay-unlock', saveSystem.data.quickPlayUnlockAll);
     setChk('set-reduced-motion', Boolean(s.reducedMotion));
 
     const speedUnitSel = document.getElementById('set-speed-unit');
@@ -777,11 +761,6 @@ export function createMenuController({
     const titleEl = document.getElementById('results-title');
     const subEl = document.getElementById('results-subtitle');
     const kpiEl = document.getElementById('results-kpi-strip');
-    const resLvlEl = document.getElementById('res-driver-lvl');
-    const resTitleEl = document.getElementById('res-driver-title');
-    const resXpFillEl = document.getElementById('res-driver-xp-fill');
-    const resFpEl = document.getElementById('res-driver-fp');
-    const fpBreakEl = document.getElementById('results-fp-breakdown');
     const unlockEl = document.getElementById('results-unlock-banner');
     const bodyEl = document.getElementById('results-standings-body');
     const cupThEl = document.getElementById('results-cup-th');
@@ -857,9 +836,6 @@ export function createMenuController({
           : 'TIME TRIAL'
         : `${medalStr} · P${summary.playerRank}/${summary.totalRacers}`;
       const topSpeedVal = formatSpeedValue(summary.topSpeedKmh || summary.avgSpeedKmh || 185, speedUnit);
-      const fpGain = progressionOutcome?.pointsGained
-        ? `+${progressionOutcome.pointsGained} CP`
-        : `${formatSpeedValue(summary.avgSpeedKmh || 178, speedUnit)} ${unitLabel}`;
       kpiEl.innerHTML = `
         <div class="res-kpi-card">
           <span class="k">${isTimeAttack ? 'Time attack' : 'Result'}</span>
@@ -874,48 +850,10 @@ export function createMenuController({
           <span class="v">${thirdKpiVal}</span>
         </div>
         <div class="res-kpi-card">
-          <span class="k">Top speed · points</span>
-          <span class="v">${topSpeedVal} ${unitLabel} · ${fpGain}</span>
+          <span class="k">Top speed</span>
+          <span class="v">${topSpeedVal} ${unitLabel}</span>
         </div>
       `;
-    }
-
-    const prof = progressionOutcome?.driverProfile || (saveSystem.getDriverProfile ? saveSystem.getDriverProfile() : null);
-    if (prof) {
-      if (resLvlEl) resLvlEl.textContent = `Lv.${prof.level}`;
-      if (resTitleEl) {
-        resTitleEl.textContent = prof.nextTitle
-          ? `${prof.title} · next rank at ${prof.nextMinPoints} CP`
-          : `${prof.title} (top rank)`;
-      }
-      if (resXpFillEl) resXpFillEl.style.width = `${prof.progressPct}%`;
-      if (resFpEl) resFpEl.textContent = `${prof.cupPoints} CP`;
-    }
-
-    if (fpBreakEl) {
-      const bd = progressionOutcome?.fpBreakdown;
-      if (bd) {
-        // Three grouped lines; the individual driving bonuses are listed in the tooltip.
-        const drivingParts = [
-          ['Clean passes', bd.overtakeFp],
-          ['Close passes', bd.nearMissFp],
-          ['Clean sectors', bd.sectorFp],
-          ['Clean race', bd.cleanRaceBonus],
-          ['Drift master', bd.driftMasterBonus],
-          ['Perfect launch', bd.launchBonus],
-          ['Speed trap', bd.speedTrapBonus]
-        ].filter(([, pts]) => pts > 0);
-        const drivingTotal = drivingParts.reduce((sum, [, pts]) => sum + pts, 0);
-        const drivingTip = drivingParts.map(([label, pts]) => `${label} +${pts}`).join(' · ');
-        const chips = [`<span>Race Finish <b>+${bd.raceFinishFp}</b></span>`];
-        if (drivingTotal > 0) chips.push(`<span class="bonus" title="${drivingTip}">Driving Bonuses <b>+${drivingTotal}</b></span>`);
-        const recordsTotal = (bd.recordFp || 0) + (bd.cupBonusFp || 0);
-        if (recordsTotal > 0) chips.push(`<span>Records, Medals &amp; Cup <b>+${recordsTotal}</b></span>`);
-        fpBreakEl.innerHTML = chips.join('');
-        fpBreakEl.classList.remove('hidden');
-      } else {
-        fpBreakEl.classList.add('hidden');
-      }
     }
 
     const cupBoardEl = document.getElementById('results-cup-standings');
@@ -947,17 +885,10 @@ export function createMenuController({
 
     if (unlockEl) {
       const msgs = [];
-      const unlockedTrack = TRACK_DEFINITIONS[progressionOutcome?.newlyUnlockedTrackId];
-      if (unlockedTrack) {
-        msgs.push(`New event unlocked: ${unlockedTrack.name}`);
-      }
-      if (progressionOutcome?.cupNewlyUnlocked) {
-        msgs.push('Roadflare Cup unlocked');
-      }
       if (isCupFinale && cupSummary.playerCupRank === 1) {
-        msgs.push('Cup won (+300 CP)');
+        msgs.push('Roadflare Cup Champion');
       } else if (isCupFinale && cupSummary.playerCupRank <= 3) {
-        msgs.push(`Cup podium, P${cupSummary.playerCupRank} (+150 CP)`);
+        msgs.push(`Cup podium — P${cupSummary.playerCupRank}`);
       }
       if (progressionOutcome?.isNewBest) {
         const savedDelta =
@@ -968,9 +899,6 @@ export function createMenuController({
       }
       if (progressionOutcome?.isNewMedal && progressionOutcome.medal !== 'none') {
         msgs.push(`${progressionOutcome.medal.charAt(0).toUpperCase()}${progressionOutcome.medal.slice(1)} medal`);
-      }
-      if (progressionOutcome?.leveledUp && progressionOutcome.driverProfile) {
-        msgs.push(`Rank up: Lv.${progressionOutcome.driverProfile.level} ${progressionOutcome.driverProfile.title}`);
       }
       const targets = TRACK_DEFINITIONS[summary.trackId]?.targetTimesSec;
       if (targets && progressionOutcome?.medal !== 'gold' && typeof summary.playerTimeSec === 'number') {
@@ -1320,10 +1248,6 @@ export function createMenuController({
     wireCheckbox('set-speed-lines', 'speedLinesEnabled');
     wireCheckbox('set-driving-hints', 'drivingHints');
     wireCheckbox('set-fair-rivals', 'fairRivals');
-    document.getElementById('set-quickplay-unlock')?.addEventListener('change', (e) => {
-      audioEngine.playUiClick();
-      saveSystem.setQuickPlayUnlockAll(e.target.checked);
-    });
     wireCheckbox('set-reduced-motion', 'reducedMotion');
 
     document.getElementById('set-speed-unit')?.addEventListener('change', (e) => {

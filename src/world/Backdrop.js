@@ -185,10 +185,12 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
   const rockDiff = cloneRepeat('rock-diff', 42, 7);
   const rockNor = cloneRepeat('rock-nor', 42, 7);
   const rockRough = cloneRepeat('rock-rough', 42, 7);
+  const hillGrassDiff = !isDesert ? cloneRepeat('grass-diff', 56, 10) : null;
+  const hillGrassNor = !isDesert ? cloneRepeat('grass-nor', 56, 10) : null;
 
   /**
    * Builds a 9-row 3D elliptical radial heightfield massif ring with eroded ridges,
-   * mid-slope spurs, rock PBR textures, and grounded natural biome colors.
+   * mid-slope spurs, biome PBR textures, and grounded natural colors.
    */
   function buildSculptedMassifRing({
     rxStart,
@@ -200,7 +202,8 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     footHex,
     midHex,
     peakHex,
-    strataHex
+    strataHex,
+    useGrassMap = false
   }) {
     const segU = 224;
     const segV = 8;
@@ -311,10 +314,16 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
         tmpCol.copy(midCol).lerp(peakCol, (hNorm - 0.45) / 0.55);
       }
 
-      const cliffMask = THREE.MathUtils.smoothstep(0.86, 0.45, ny);
-      tmpCol.lerp(strCol, cliffMask * 0.55);
+      const cliffMask = THREE.MathUtils.smoothstep(useGrassMap ? 0.76 : 0.86, 0.42, ny);
+      tmpCol.lerp(strCol, cliffMask * (useGrassMap ? 0.38 : 0.55));
 
-      if (isDesert) {
+      if (useGrassMap) {
+        const px = positions[i * 3 + 0];
+        const pz = positions[i * 3 + 2];
+        const grove = noise2(px * 0.0085 + seedOffset, pz * 0.0085 - seedOffset);
+        // Variegated sunlit pasture & deep pine-grove patches across the hillsides
+        tmpCol.offsetHSL((grove - 0.5) * 0.04, (grove - 0.45) * 0.14, (grove - 0.5) * 0.09);
+      } else if (isDesert) {
         const band = Math.sin(h * 0.28) * 0.5 + 0.5;
         tmpCol.lerp(strCol, band * 0.28);
       }
@@ -327,12 +336,12 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
 
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      color: isDesert ? 0xf0d2b6 : 0xd9e3dc,
-      map: rockDiff,
-      normalMap: rockNor,
-      normalScale: new THREE.Vector2(0.26, 0.26),
-      roughnessMap: rockRough,
-      roughness: 0.92,
+      color: isDesert ? 0xf0d2b6 : useGrassMap ? 0xeaf4e2 : 0xd9e3dc,
+      map: useGrassMap && hillGrassDiff ? hillGrassDiff : rockDiff,
+      normalMap: useGrassMap && hillGrassNor ? hillGrassNor : rockNor,
+      normalScale: new THREE.Vector2(useGrassMap ? 0.22 : 0.26, useGrassMap ? 0.22 : 0.26),
+      roughnessMap: useGrassMap ? null : rockRough,
+      roughness: 0.94,
       metalness: 0.01,
       fog: true,
       side: THREE.DoubleSide
@@ -347,12 +356,13 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     rzStart: baseRz - 42,
     rxEnd: baseRx + 215,
     rzEnd: baseRz + 215,
-    maxHeight: isDesert ? 124 : 102,
+    maxHeight: isDesert ? 124 : 96,
     seedOffset: 3.7,
-    footHex: isDesert ? 0xc2633c : 0x426f3b,
-    midHex: isDesert ? 0xde7d4e : 0x4f7a4b,
-    peakHex: isDesert ? 0xf2ac78 : 0x6a8970,
-    strataHex: isDesert ? 0x994225 : 0x4c585e
+    footHex: isDesert ? 0xc2633c : isTown ? 0x5c8b48 : 0x5f9442,
+    midHex: isDesert ? 0xde7d4e : isTown ? 0x507d4b : 0x4b7c3e,
+    peakHex: isDesert ? 0xf2ac78 : isTown ? 0x6f9668 : 0x739c57,
+    strataHex: isDesert ? 0x994225 : 0x66736c,
+    useGrassMap: !isDesert
   });
   foothillRing.name = 'FoothillMountainRing';
   group.add(foothillRing);
@@ -363,12 +373,13 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     rzStart: baseRz + 135,
     rxEnd: baseRx + 540,
     rzEnd: baseRz + 540,
-    maxHeight: isDesert ? 196 : 178,
+    maxHeight: isDesert ? 196 : 172,
     seedOffset: 11.4,
-    footHex: isDesert ? 0xc46b46 : isTown ? 0x4a6b7e : 0x466d5c,
-    midHex: isDesert ? 0xdf885d : 0x5f7d92,
-    peakHex: isDesert ? 0xf5bc8f : 0x859eb4,
-    strataHex: isDesert ? 0xa34b2b : 0x4b5c6b
+    footHex: isDesert ? 0xc46b46 : isTown ? 0x4f787d : 0x4d7956,
+    midHex: isDesert ? 0xdf885d : isTown ? 0x618799 : 0x5e837a,
+    peakHex: isDesert ? 0xf5bc8f : 0x8aa4b8,
+    strataHex: isDesert ? 0xa34b2b : 0x566977,
+    useGrassMap: false
   });
   distantRing.name = 'DistantMountainRing';
   group.add(distantRing);

@@ -41,22 +41,22 @@ describe('UI/UX Accessibility, Remappable Controls & Cup Progression Polish', ()
     expect(reloaded.data.settings.keyBindings.handbrake).toBe('KeyJ');
     expect(reloaded.data.settings.keyBindings.reset).toBe('KeyR');
 
-    // Resetting settings to defaults preserves in-session race records & cup points
+    // Resetting settings to defaults preserves in-session race records
     reloaded.recordRaceResult({
       trackId: 'greenvale-circuit',
       rank: 1,
       totalTimeSec: 105.0
     });
-    const fpBefore = reloaded.data.career.cupPoints;
-    expect(fpBefore).toBeGreaterThan(200);
+    const bestBefore = reloaded.data.tracks['greenvale-circuit'].bestTimeSec;
+    expect(bestBefore).toBeCloseTo(105.0, 2);
 
     reloaded.resetSettingsToDefaults();
     expect(reloaded.data.settings.speedUnit).toBe('kmh');
     expect(reloaded.data.settings.keyBindings).toEqual(DEFAULT_KEY_BINDINGS);
-    expect(reloaded.data.career.cupPoints).toBe(fpBefore);
+    expect(reloaded.data.tracks['greenvale-circuit'].bestTimeSec).toBeCloseTo(bestBefore, 2);
   });
 
-  it('returns accurate Cup Finale bonus CP and rank-up flag from recordCupCompletion', () => {
+  it('records Cup completion without awarding CP or level progression', () => {
     const save = createSaveSystem({ getItem: () => null, setItem: () => {} });
     const raceOut = save.recordRaceResult({
       trackId: 'redrock-canyon-gp',
@@ -64,13 +64,13 @@ describe('UI/UX Accessibility, Remappable Controls & Cup Progression Polish', ()
       totalTimeSec: 96.0,
       difficultyId: 'rookie'
     });
-    expect(raceOut.driverProfile.level).toBe(1);
+    expect(raceOut.pointsGained).toBe(0);
+    expect(raceOut.leveledUp).toBe(false);
 
-    // Winning the Cup (+300 CP) pushes total above 300 CP (LV.2 Club Racer)
     const cupOut = save.recordCupCompletion(1);
-    expect(cupOut.cupBonusFp).toBe(300);
-    expect(cupOut.level).toBeGreaterThanOrEqual(2);
-    expect(cupOut.leveledUp).toBe(true);
+    expect(cupOut.cupBonusFp).toBe(0);
+    expect(cupOut.leveledUp).toBe(false);
+    expect(save.data.career.cupWins).toBe(1);
   });
 
   it('formats key codes and KM/H vs MPH speed values accurately', () => {
@@ -133,6 +133,82 @@ describe('UI/UX Accessibility, Remappable Controls & Cup Progression Polish', ()
       expect(im.state.throttle).toBe(0);
       expect(im.state.handbrake).toBe(false);
       expect(onFocusLost).toHaveBeenCalledTimes(1);
+
+      im.dispose();
+    } finally {
+      globalThis.window = origWindow;
+    }
+  });
+
+  it('supports mobile auto-accelerate, countdown N2O rev, combined drift/brake, and keyboard override in InputManager', () => {
+    const listeners = new Map();
+    const origWindow = globalThis.window;
+    globalThis.window = {
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type) => listeners.delete(type)
+    };
+
+    try {
+      const im = createInputManager();
+      im.setTouchAutoAccelerate(true);
+      im.setActiveDevice('touch');
+
+      // During countdown: idle by default, N2O revs throttle for launch without consuming nitro
+      im.setRaceContext({ raceState: 'COUNTDOWN', speedMps: 0 });
+      im.recomputeState();
+      expect(im.state.throttle).toBe(0);
+      expect(im.state.nitro).toBe(false);
+
+      im.setTouchControl('nitro', true);
+      expect(im.state.throttle).toBe(1);
+      expect(im.state.nitro).toBe(false);
+      im.setTouchControl('nitro', false);
+
+      // During racing: auto-accelerates without touching Gas; N2O activates alongside auto-gas
+      im.setRaceContext({ raceState: 'RACING', speedMps: 25 });
+      im.recomputeState();
+      expect(im.state.throttle).toBe(1);
+      expect(im.state.brake).toBe(0);
+
+      im.setTouchControl('nitro', true);
+      expect(im.state.throttle).toBe(1);
+      expect(im.state.nitro).toBe(true);
+      im.setTouchControl('nitro', false);
+
+      // Combined drift/brake: straight -> brake (throttle 0); steering at speed -> handbrake drift
+      im.setTouchControl('driftBrake', true);
+      expect(im.state.brake).toBe(1);
+      expect(im.state.handbrake).toBe(false);
+      expect(im.state.throttle).toBe(0);
+
+      im.setTouchControl('left', true);
+      expect(im.state.steer).toBe(-1);
+      expect(im.state.handbrake).toBe(true);
+      expect(im.state.brake).toBe(0);
+      expect(im.state.throttle).toBeCloseTo(0.65, 2);
+
+      // Releasing steer momentarily mid-drift stays latched in drift instead of slamming brakes
+      im.setTouchControl('left', false);
+      expect(im.state.steer).toBe(0);
+      expect(im.state.handbrake).toBe(true);
+      expect(im.state.brake).toBe(0);
+
+      // Slowing below threshold switches back to brake/reverse
+      im.setRaceContext({ raceState: 'RACING', speedMps: 4 });
+      im.recomputeState();
+      expect(im.state.brake).toBe(1);
+      expect(im.state.handbrake).toBe(false);
+      expect(im.state.throttle).toBe(0);
+
+      im.clearTouchControls();
+
+      // Keyboard input immediately disables touch auto-gas
+      const keydown = listeners.get('keydown');
+      const keyup = listeners.get('keyup');
+      keydown({ code: 'KeyA', repeat: false, preventDefault: () => {} });
+      expect(im.getActiveDevice()).toBe('keyboard');
+      expect(im.state.throttle).toBe(0);
+      keyup({ code: 'KeyA' });
 
       im.dispose();
     } finally {

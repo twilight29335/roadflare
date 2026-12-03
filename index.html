@@ -89,13 +89,6 @@
               <span class="paint-dot-badge" id="menu-paint-dot"></span>
               <div class="val" id="menu-current-car">Apex V12</div>
             </div>
-            <div class="menu-driver-rank">
-              <span id="menu-driver-title">Rookie Contender</span>
-              <span id="menu-driver-fp">0 CP</span>
-            </div>
-            <div class="driver-xp-track">
-              <div class="driver-xp-fill" id="menu-driver-xp-fill"></div>
-            </div>
           </div>
         </aside>
         <div class="drag-hint" id="menu-drag-hint">Drag to rotate · <kbd>Space</kbd> to rev</div>
@@ -290,10 +283,6 @@
                   <input type="checkbox" id="set-fair-rivals" class="setting-checkbox" checked />
                 </div>
                 <div class="setting-row">
-                  <label for="set-quickplay-unlock" title="Opens every event and the Roadflare Cup for this session without earning them">Unlock All Events (Quick Play)</label>
-                  <input type="checkbox" id="set-quickplay-unlock" class="setting-checkbox" />
-                </div>
-                <div class="setting-row">
                   <label for="set-postfx">Bloom &amp; SMAA Anti-Aliasing</label>
                   <input type="checkbox" id="set-postfx" class="setting-checkbox" checked />
                 </div>
@@ -330,7 +319,7 @@
                 <button type="button" class="race-btn compact" id="btn-settings-defaults" title="Restore default audio, display, and key settings without losing race progress">
                   <span>Default Settings</span>
                 </button>
-                <button type="button" class="race-btn compact danger-btn" id="btn-settings-reset" title="Clear in-session medals, records, and Cup Points">
+                <button type="button" class="race-btn compact danger-btn" id="btn-settings-reset" title="Clear in-session medals and lap/race records">
                   <span>Reset Session</span>
                 </button>
               </div>
@@ -380,13 +369,6 @@
             <div class="modal-body results-body">
               <div class="results-subtitle" id="results-subtitle"></div>
               <div class="results-kpi-strip" id="results-kpi-strip"></div>
-              <div class="results-xp-strip" id="results-xp-strip">
-                <span class="driver-lvl-pill" id="res-driver-lvl">LV.1</span>
-                <span class="driver-rank-title" id="res-driver-title">Rookie Contender</span>
-                <div class="driver-xp-track res-xp-track"><div class="driver-xp-fill" id="res-driver-xp-fill"></div></div>
-                <span class="driver-fp-val" id="res-driver-fp">0 CP</span>
-              </div>
-              <div class="results-fp-breakdown hidden" id="results-fp-breakdown"></div>
               <div class="results-cup-standings hidden" id="results-cup-standings"></div>
               <div class="unlock-banner hidden" id="results-unlock-banner"></div>
 
@@ -437,7 +419,7 @@
               <div class="howto-section">
                 <div class="howto-card">
                   <div class="howto-title">Racing</div>
-                  <p>Race five rivals on three tracks: laps at Greenvale and Redrock Canyon, and a one-way sprint through Harbor Town. Finish in the <strong>top 3</strong> to unlock the next track. Once all three are open, you can enter the <strong>Roadflare Cup</strong>. <strong>Time Attack</strong> lets you race a ghost car on your own. All 8 cars are available in the <strong>Garage</strong>, and <strong>Settings → Unlock All Events</strong> opens everything for a quick game.</p>
+                  <p>Race five rivals on all three tracks: laps at Greenvale and Redrock Canyon, plus a one-way sprint through Harbor Town. Enter the 3-round <strong>Roadflare Cup</strong> or set hotlaps in <strong>Time Attack</strong>. All tracks, cars, and paints are open right away—just pick your ride and race.</p>
                 </div>
 
                 <div class="howto-card">
@@ -458,7 +440,7 @@
                     <div><kbd>Space</kbd> Drift · <kbd>Shift</kbd> Nitro</div>
                     <div><kbd>C</kbd> Camera · <kbd>R</kbd> Reset · <kbd>P</kbd> Pause</div>
                   </div>
-                  <p class="howto-sub">Keys can be changed in <strong>Settings</strong>. Touch pedals and USB/Bluetooth gamepads work automatically.</p>
+                  <p class="howto-sub">Keys can be changed in <strong>Settings</strong>. Mobile touch uses auto-gas (Steer, Drift/Brake, N2O) and USB/Bluetooth gamepads work automatically.</p>
                 </div>
               </div>
             </div>
@@ -620,20 +602,16 @@
           </div>
         </div>
 
-        <!-- Mobile / Tablet Multi-Touch Driving Controls -->
+        <!-- Mobile / Tablet Multi-Touch Driving Controls (Familiar 4-Button Auto-Gas Layout) -->
         <div class="hud-touch-controls hidden" id="hud-touch-controls">
-          <div class="touch-steer-pad">
+          <div class="touch-steer-pad" id="touch-steer-pad">
             <button type="button" class="touch-btn touch-steer" data-touch-ctrl="left" aria-label="Steer Left"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
             <button type="button" class="touch-btn touch-steer" data-touch-ctrl="right" aria-label="Steer Right"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
           </div>
           <div class="touch-action-pad">
-            <div class="touch-aux-row">
-              <button type="button" class="touch-btn touch-drift" data-touch-ctrl="handbrake" aria-label="Drift"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="3 18 9 18 14 11"/><polyline points="5 12 9 7 19 7"/><polyline points="15 3 19 7 15 11"/></svg> <span>DRIFT</span></button>
-              <button type="button" class="touch-btn touch-nitro" data-touch-ctrl="nitro" aria-label="Nitro Boost"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="13 3 4 13 11 13 11 21 20 11 13 11 13 3"/></svg> <span>N2O</span></button>
-            </div>
             <div class="touch-pedal-row">
-              <button type="button" class="touch-btn touch-brake" data-touch-ctrl="brake" aria-label="Brake or Reverse">BRAKE</button>
-              <button type="button" class="touch-btn touch-gas" data-touch-ctrl="throttle" aria-label="Gas">GAS</button>
+              <button type="button" class="touch-btn touch-drift-brake" data-touch-ctrl="driftBrake" aria-label="Drift or Brake"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="3 18 9 18 14 11"/><polyline points="5 12 9 7 19 7"/><polyline points="15 3 19 7 15 11"/></svg> <span class="touch-btn-stack"><b>DRIFT</b><small>BRAKE</small></span></button>
+              <button type="button" class="touch-btn touch-nitro" data-touch-ctrl="nitro" aria-label="Nitro Boost"><svg class="ui-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="13 3 4 13 11 13 11 21 20 11 13 11 13 3"/></svg> <span>N2O</span></button>
             </div>
           </div>
         </div>

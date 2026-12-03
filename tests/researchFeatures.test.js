@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { TRACK_DEFINITIONS, ALL_TRACK_LIST } from '../src/track/TrackDefinitions.js';
 import { buildSampledTrack } from '../src/track/TrackSampler.js';
-import { buildCarvedTerrain } from '../src/world/TerrainBuilder.js';
 import { createSaveSystem } from '../src/core/SaveSystem.js';
 import { ASSET_MANIFEST, DEFERRED_TOWN_MODEL_KEYS } from '../src/core/AssetManager.js';
 import { buildCountdownGoalLine } from '../src/ui/HudController.js';
@@ -72,30 +71,16 @@ describe('Research backlog features & handling tuning', () => {
     }
   });
 
-  it('defines Reverse Greenvale cleanly from forward control points with zero terrain clipping', () => {
-    const fwd = TRACK_DEFINITIONS['greenvale-circuit'];
-    const rev = TRACK_DEFINITIONS['greenvale-circuit-rev'];
-    expect(rev).toBeTruthy();
-    expect(ALL_TRACK_LIST.some((t) => t.id === 'greenvale-circuit-rev')).toBe(true);
-    expect(rev.controlPoints[0].pos).toEqual(fwd.controlPoints[0].pos);
-    expect(rev.controlPoints[1].pos).toEqual(fwd.controlPoints[fwd.controlPoints.length - 1].pos);
-    expect(rev.controlPoints[2].bank).toBeCloseTo(-fwd.controlPoints[fwd.controlPoints.length - 2].bank, 6);
-    expect(rev.speedTrap.u).toBeCloseTo(1 - fwd.speedTrap.u, 6);
-
-    const sampled = buildSampledTrack(rev, { spacingMeters: 2.0 });
-    expect(sampled.totalLengthMeters).toBeGreaterThan(1500);
-    const terrain = buildCarvedTerrain(sampled, rev, null);
-    for (let i = 0; i < sampled.samples.length; i += 8) {
-      const s = sampled.samples[i];
-      const h = terrain.getHeightAt(s.position.x, s.position.z);
-      expect(h).toBeLessThanOrEqual(s.position.y + 0.08);
-    }
-
+  it('lists the three distinct playable tracks cleanly', () => {
+    expect(ALL_TRACK_LIST.map((t) => t.id)).toEqual([
+      'greenvale-circuit',
+      'harbor-town-sprint',
+      'redrock-canyon-gp'
+    ]);
     const save = createSaveSystem();
-    expect(save.isTrackUnlocked('greenvale-circuit-rev')).toBe(false);
-    save.recordRaceResult({ trackId: 'greenvale-circuit', rank: 2, totalTimeSec: 112 });
+    expect(save.isTrackUnlocked('greenvale-circuit')).toBe(true);
     expect(save.isTrackUnlocked('harbor-town-sprint')).toBe(true);
-    expect(save.isTrackUnlocked('greenvale-circuit-rev')).toBe(true);
+    expect(save.isTrackUnlocked('redrock-canyon-gp')).toBe(true);
   });
 
   it('defers only valid Harbor Town models and never defers playable cars', () => {

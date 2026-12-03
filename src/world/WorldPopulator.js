@@ -604,9 +604,14 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
 
   {
     const paddockGroup = new THREE.Group();
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.56 });
-    const canopyAltMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.56 });
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.58, roughness: 0.36 });
+    const canopyPrimaryHex =
+      theme === 'desert' ? 0xc2410c : theme === 'town' ? 0x0284c7 : 0x166534;
+    const canopyAltHex =
+      theme === 'desert' ? 0xe8d1ae : theme === 'town' ? 0xf8fafc : 0xf4efe1;
+    const legHex = theme === 'desert' ? 0x4a2e1d : theme === 'town' ? 0x94a3b8 : 0x1e293b;
+    const canopyMat = new THREE.MeshStandardMaterial({ color: canopyPrimaryHex, roughness: 0.62 });
+    const canopyAltMat = new THREE.MeshStandardMaterial({ color: canopyAltHex, roughness: 0.62 });
+    const legMat = new THREE.MeshStandardMaterial({ color: legHex, metalness: 0.48, roughness: 0.42 });
     const offsets =
       theme === 'desert'
         ? [-20, -10, 0, 10, 20]
@@ -1309,13 +1314,18 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     }
   }
 
-  // 3B. HARBOR TOWN SPRINT: Grand Civic Hall (front entrance facing player) & Fountain Plaza + Marina Fleet + Lighthouse
+  // 3B. HARBOR TOWN SPRINT: Mediterranean Civic Piazza & Fountain Square + Marina Fleet + Lighthouse
   const townNearDetailGroup = new THREE.Group();
   townNearDetailGroup.name = 'HarborTownNearDetails';
   const townMidDetailGroup = new THREE.Group();
   townMidDetailGroup.name = 'HarborTownMidDetails';
+  const townNorthZoneGroup = new THREE.Group();
+  townNorthZoneGroup.name = 'HarborTownNorthZone';
+  const townSouthZoneGroup = new THREE.Group();
+  townSouthZoneGroup.name = 'HarborTownSouthZone';
+  let marinaGroup = null;
   if (theme === 'town') {
-    group.add(townNearDetailGroup, townMidDetailGroup);
+    group.add(townNearDetailGroup, townMidDetailGroup, townNorthZoneGroup, townSouthZoneGroup);
     const finCp = sampledTrack.checkpoints[sampledTrack.checkpoints.length - 1];
     const finS = sampledTrack.getSampleAtDistance(finCp.distanceMeters + 22);
     const yawFin = Math.atan2(-finS.flatTangent.x, -finS.flatTangent.z);
@@ -1403,33 +1413,71 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       }
     }
 
-    // Grand Civic Hall Landmark (`library-large`) with its front entrance facing approaching racers (`rotY: yawFin`)
-    const libGltf = assetManager?.getModel('library-large');
-    if (libGltf) {
+    // Cohesive Mediterranean Civic Piazza framing the Harbor Town Finish Gate vista
+    {
       const endS = sampledTrack.samples[sampledTrack.samples.length - 1];
-      const lx = endS.position.x + endS.flatTangent.x * 24.0;
-      const lz = endS.position.z + endS.flatTangent.z * 24.0;
+      const lx = endS.position.x + endS.flatTangent.x * 20.0;
+      const lz = endS.position.z + endS.flatTangent.z * 20.0;
       const ly = endS.position.y + 0.10;
+      const faceYaw = yawFin; // Front facades & balconies facing approaching racers down the finish straight
 
       const plazaSlab = new THREE.Mesh(
-        new THREE.BoxGeometry(54, 0.45, 38),
+        new THREE.BoxGeometry(66, 0.45, 48),
         new THREE.MeshStandardMaterial({
-          color: 0xcbd5e1,
-          map: assetManager?.getTexture('concrete-diff') || null,
-          roughness: 0.82
+          color: 0xd6d3c8,
+          map: assetManager?.getTexture('cobble-diff') || assetManager?.getTexture('concrete-diff') || null,
+          roughness: 0.84
         })
       );
       plazaSlab.position.set(lx, ly - 0.12, lz);
       plazaSlab.rotation.y = yawFin;
       plazaSlab.receiveShadow = true;
-      group.add(plazaSlab);
+      townSouthZoneGroup.add(plazaSlab);
 
-      addInstancedBatch(
-        group,
-        libGltf,
-        [{ x: lx, y: ly + 0.12, z: lz, rotY: yawFin, sx: 9.2 }],
-        { castShadow: true, receiveShadow: true, name: 'Inst_TownCivicHall', tintHex: 0xf0e8da, tintStrength: 0.25 }
-      );
+      // Curved arc of matching Quaternius coastal facades closing the horizon behind the finish line
+      const piazzaSpecs = [
+        { key: 'q-bldg-center4', fwd: 10.0, lat: 0.0, rotOff: 0.0, sx: 4.35 },
+        { key: 'q-bldg-columns2', fwd: 4.0, lat: -15.5, rotOff: 0.32, sx: 3.75 },
+        { key: 'q-bldg-balcony3', fwd: 4.0, lat: 15.5, rotOff: -0.32, sx: 3.75 },
+        { key: 'q-bldg-wide2', fwd: -5.5, lat: -26.5, rotOff: 0.65, sx: 3.55 },
+        { key: 'q-bldg-gable2', fwd: -5.5, lat: 26.5, rotOff: -0.65, sx: 3.65 }
+      ];
+      for (const spec of piazzaSpecs) {
+        const bx = lx + endS.flatTangent.x * spec.fwd + endS.flatRight.x * spec.lat;
+        const bz = lz + endS.flatTangent.z * spec.fwd + endS.flatRight.z * spec.lat;
+        if (buckets[spec.key]) {
+          buckets[spec.key].push({ x: bx, y: ly + 0.08, z: bz, rotY: faceYaw + spec.rotOff, sx: spec.sx });
+        }
+      }
+
+      // Coastal palms & lush oaks framing the Civic Piazza silhouette
+      for (const [pIdx, pSpec] of [
+        { fwd: -2.0, lat: -10.5, key: 'q-palm-1', sx: 4.4 },
+        { fwd: -2.0, lat: 10.5, key: 'q-palm-2', sx: 4.5 },
+        { fwd: 8.0, lat: -22.0, key: 'q-oak-1', sx: 4.6 },
+        { fwd: 8.0, lat: 22.0, key: 'q-oak-2', sx: 4.6 },
+        { fwd: 16.0, lat: -9.0, key: 'q-pine-1', sx: 4.8 },
+        { fwd: 16.0, lat: 9.0, key: 'q-pine-2', sx: 4.8 }
+      ].entries()) {
+        const px = lx + endS.flatTangent.x * pSpec.fwd + endS.flatRight.x * pSpec.lat;
+        const pz = lz + endS.flatTangent.z * pSpec.fwd + endS.flatRight.z * pSpec.lat;
+        if (buckets[pSpec.key]) {
+          buckets[pSpec.key].push({ x: px, y: ly + 0.05, z: pz, rotY: pIdx * 1.1, sx: pSpec.sx });
+        }
+      }
+
+      // Coastal stone civic tower rising behind the center plaza facade as a skyline anchor
+      const piazzaTowerGltf = assetManager?.getModel('tower');
+      if (piazzaTowerGltf) {
+        const tx = lx + endS.flatTangent.x * 22.0;
+        const tz = lz + endS.flatTangent.z * 22.0;
+        addInstancedBatch(
+          townSouthZoneGroup,
+          piazzaTowerGltf,
+          [{ x: tx, y: ly, z: tz, rotY: faceYaw, sx: 6.2 }],
+          { castShadow: false, receiveShadow: true, name: 'Inst_CivicPiazzaTower', tintHex: 0xefe5d2, tintStrength: 0.45 }
+        );
+      }
     }
 
     // Overhead fair bunting across narrow Town Boulevards
@@ -1478,7 +1526,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   }
 
   if (trackDef.hasHarborWater) {
-    const marinaGroup = new THREE.Group();
+    marinaGroup = new THREE.Group();
     marinaGroup.name = 'HarborMarinaDistrict';
 
     // Granite Waterfront Seawall & Promenade Balustrade
@@ -1812,15 +1860,36 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   }
 
   // =========================================================================
-  // 4. MULTI-TIERED MOTORSPORT GRANDSTANDS (Grounded on Flattened Terraces)
+  // 4. MULTI-TIERED MOTORSPORT GRANDSTANDS (Biome-themed per track & Grounded on Flattened Terraces)
   // =========================================================================
   {
-    const standMat = new THREE.MeshStandardMaterial({ color: 0x243044, roughness: 0.62, metalness: 0.22 });
-    const tierStepMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
-    const seatOrangeMat = new THREE.MeshStandardMaterial({ color: 0xe04812, roughness: 0.55 });
-    const seatCyanMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.55 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xdbe3ec, roughness: 0.42, metalness: 0.24 });
-    const steelPillarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.65, roughness: 0.34 });
+    const standMat = new THREE.MeshStandardMaterial({
+      color: theme === 'desert' ? 0x7c4a32 : theme === 'town' ? 0x1e3a5f : 0x243044,
+      roughness: theme === 'desert' ? 0.82 : 0.62,
+      metalness: theme === 'desert' ? 0.08 : 0.22
+    });
+    const tierStepMat = new THREE.MeshStandardMaterial({
+      color: theme === 'desert' ? 0xa88264 : 0x475569,
+      roughness: 0.76
+    });
+    const seatOrangeMat = new THREE.MeshStandardMaterial({
+      color: theme === 'desert' ? 0xd97706 : theme === 'town' ? 0x0284c7 : 0xe04812,
+      roughness: 0.58
+    });
+    const seatCyanMat = new THREE.MeshStandardMaterial({
+      color: theme === 'desert' ? 0x9a3412 : theme === 'town' ? 0x38bdf8 : 0x15803d,
+      roughness: 0.58
+    });
+    const roofMat = new THREE.MeshStandardMaterial({
+      color: theme === 'desert' ? 0xefe2cc : theme === 'town' ? 0xf1f5f9 : 0xdbe3ec,
+      roughness: theme === 'desert' ? 0.72 : 0.42,
+      metalness: theme === 'desert' ? 0.08 : 0.24
+    });
+    const steelPillarMat = new THREE.MeshStandardMaterial({
+      color: theme === 'desert' ? 0x4a2e1d : theme === 'town' ? 0x64748b : 0x0f172a,
+      metalness: 0.58,
+      roughness: 0.38
+    });
 
     const finDist = sampledTrack.checkpoints[sampledTrack.checkpoints.length - 1].distanceMeters;
     const standOffsets =
@@ -2160,14 +2229,17 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     const gltf = assetManager?.getModel(modelKey);
     if (!gltf) continue;
 
-    // Tall scenery (trees, palms, buildings, lamps, cacti) casts shadows so it sits on the ground.
-    // Low ground clutter stays out of the shadow pass to keep its triangle count down.
+    // Tall scenery (trees, palms, buildings, cacti) casts shadows so it sits on the ground.
+    // Thin poles, small stalls, and low ground clutter stay out of the shadow pass to cut draw calls & tris.
     // Casting batches use shadowCells, so the shadow pass only draws the cells near the player.
     const cast =
       !modelKey.startsWith('q-rock-') &&
       !modelKey.startsWith('car-') &&
       !modelKey.startsWith('q-bush') &&
       !modelKey.startsWith('q-grass') &&
+      !modelKey.startsWith('q-streetlight') &&
+      !modelKey.startsWith('q-market') &&
+      modelKey !== 'q-gazebo' &&
       modelKey !== 'q-wheat' &&
       modelKey !== 'q-rock-moss' &&
       modelKey !== 'q-wood-log' &&
@@ -2280,6 +2352,44 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       continue;
     }
 
+    // Spatial Z-zone splitting for Harbor Town buildings & street props so distant halves of town cull cleanly
+    const isTownZoneSplittable =
+      theme === 'town' &&
+      (modelKey.startsWith('q-bldg-') ||
+        modelKey.startsWith('q-streetlight') ||
+        modelKey.startsWith('q-palm-') ||
+        modelKey.startsWith('car-') ||
+        modelKey === 'bench' ||
+        modelKey === 'q-crate');
+
+    if (isTownZoneSplittable) {
+      const northTown = list.filter((t) => t.z > -1080);
+      const southTown = list.filter((t) => t.z <= -1080);
+      const batchOpts = {
+        castShadow: cast,
+        shadowCells: true,
+        receiveShadow: true,
+        stripBelowY,
+        tintHex,
+        tintStrength,
+        wallTintHex,
+        wallTintStrength,
+        unifyStreetlightMetal,
+        overrideMap: null,
+        overrideNormalMap: null,
+        windSwayUniform: swayStrength > 0 ? windUniform : null,
+        windSwayStrength: swayStrength,
+        smoothNormals
+      };
+      if (northTown.length > 0) {
+        addInstancedBatch(townNorthZoneGroup, gltf, northTown, { ...batchOpts, name: `Inst_${bucketKey}_TN` });
+      }
+      if (southTown.length > 0) {
+        addInstancedBatch(townSouthZoneGroup, gltf, southTown, { ...batchOpts, name: `Inst_${bucketKey}_TS` });
+      }
+      continue;
+    }
+
     const targetBatchParent = isTownStreetDetail
       ? townNearDetailGroup
       : isTownMidDetail
@@ -2312,11 +2422,15 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     crowdUniform.value = animClock;
 
     if (theme === 'town' && camera) {
-      // Distance LOD chunking (`AGENT_RULES.md` §9.2.3): cull street-level micro-props & secondary facades
-      // north on the ridge overlook, and cull distant northern rural forest behind downtown skyline at the Harbor
-      townNearDetailGroup.visible = camera.position.z < -260;
-      townMidDetailGroup.visible = camera.position.z < -160;
-      townNorthRuralGroup.visible = camera.position.z > -760;
+      // Distance LOD & spatial zone culling (`AGENT_RULES.md` §9.2.3):
+      // hide downtown/marina behind the northern highland ridge, and cull behind-camera town districts
+      const cz = camera.position.z;
+      townNearDetailGroup.visible = cz < -400;
+      townMidDetailGroup.visible = cz < -260;
+      townNorthZoneGroup.visible = cz < -340 && cz > -1340;
+      townSouthZoneGroup.visible = cz < -760;
+      townNorthRuralGroup.visible = cz > -780;
+      if (marinaGroup) marinaGroup.visible = cz < -420;
     }
 
     for (let i = 0; i < animatedTurbines.length; i++) {

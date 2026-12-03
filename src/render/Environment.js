@@ -13,12 +13,12 @@ export const ENVIRONMENT_THEMES = Object.freeze({
     fogNear: 310,
     fogFar: 1520,
     sunColor: 0xfff3d6,
-    sunIntensity: 2.15,
-    sunOffset: new THREE.Vector3(78, 86, -62),
+    sunIntensity: 2.6,
+    sunOffset: new THREE.Vector3(78, 72, -62),
     hemiSky: 0xc2e2ff,
     hemiGround: 0x5c7c48,
-    hemiIntensity: 0.80,
-    envIntensity: 0.82,
+    hemiIntensity: 0.55,
+    envIntensity: 0.70,
     exposure: 1.00
   },
   town: {
@@ -28,12 +28,12 @@ export const ENVIRONMENT_THEMES = Object.freeze({
     fogNear: 295,
     fogFar: 1460,
     sunColor: 0xfff5e0,
-    sunIntensity: 2.08,
-    sunOffset: new THREE.Vector3(-68, 82, -66),
+    sunIntensity: 2.5,
+    sunOffset: new THREE.Vector3(-68, 70, -66),
     hemiSky: 0xc4e5ff,
     hemiGround: 0x677280,
-    hemiIntensity: 0.80,
-    envIntensity: 0.82,
+    hemiIntensity: 0.55,
+    envIntensity: 0.70,
     exposure: 1.00
   },
   desert: {
@@ -47,8 +47,8 @@ export const ENVIRONMENT_THEMES = Object.freeze({
     sunOffset: new THREE.Vector3(114, 50, -56),
     hemiSky: 0xffdfb8,
     hemiGround: 0xa15534,
-    hemiIntensity: 0.84,
-    envIntensity: 0.82,
+    hemiIntensity: 0.62,
+    envIntensity: 0.72,
     exposure: 1.00
   },
   garage: {
