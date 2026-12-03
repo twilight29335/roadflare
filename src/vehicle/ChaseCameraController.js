@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { clamp, wrapAngleRad, expDampFactor } from '../core/MathUtils.js';
+import { CAMERA_CONFIG } from '../config/GameConfig.js';
 
 const _desiredPos = new THREE.Vector3();
 const _desiredLook = new THREE.Vector3();
@@ -6,16 +8,17 @@ const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _camRight = new THREE.Vector3();
 const _shakeOut = { x: 0, y: 0, roll: 0 };
+const _camProjOut = {};
 
-export const CAMERA_MODES = Object.freeze(['chase-near', 'chase-far', 'hood']);
-export const SHAKE_TRAUMA_DECAY_PER_SEC = 1.6;
+export const CAMERA_MODES = CAMERA_CONFIG.modes;
+export const SHAKE_TRAUMA_DECAY_PER_SEC = CAMERA_CONFIG.shakeTraumaDecayPerSec;
 
 /**
  * Pure smooth trauma-based shake function (frame-rate independent).
  * Shake amplitude scales with trauma^2 so light grazes stay subtle while heavy impacts punch.
  */
 export function computeShakeOffset(trauma, timeSec, out = { x: 0, y: 0, roll: 0 }) {
-  const t = THREE.MathUtils.clamp(trauma || 0, 0, 1);
+  const t = clamp(trauma || 0, 0, 1);
   const s = t * t;
   if (s <= 1e-6) {
     out.x = 0;
@@ -40,6 +43,7 @@ export function computeShakeOffset(trauma, timeSec, out = { x: 0, y: 0, roll: 0 
 export function createChaseCameraController({ camera }) {
   let targetCar = null;
   let targetController = null;
+  let activeTrack = null;
   let mode = 'chase-near';
   let shakeEnabled = true;
   let trauma = 0;
@@ -60,10 +64,15 @@ export function createChaseCameraController({ camera }) {
   let targetOrbitPitch = null;
   let autoSpin = true;
 
-  function setTarget(carWrapper, vehicleController) {
+  function setTarget(carWrapper, vehicleController, sampledTrack = null) {
     targetCar = carWrapper;
     targetController = vehicleController;
+    if (sampledTrack !== null) activeTrack = sampledTrack;
     snapToTarget();
+  }
+
+  function setTrack(sampledTrack) {
+    activeTrack = sampledTrack || null;
   }
 
   function setMode(newMode) {
@@ -87,17 +96,17 @@ export function createChaseCameraController({ camera }) {
 
   function addShake(amount) {
     if (!shakeEnabled) return;
-    trauma = THREE.MathUtils.clamp(trauma + amount, 0, 1.0);
+    trauma = clamp(trauma + amount, 0, 1.0);
   }
 
   function getShakeTrauma() {
     return trauma;
   }
 
-  // A quick field-of-view punch (drift boost release). Off with the camera shake setting.
+  // A quick field-of-view punch (drift boost release or heavy impact compress). Off with camera shake setting.
   function addFovKick(amount) {
     if (!shakeEnabled) return;
-    fovKick = Math.min(1.0, fovKick + amount);
+    fovKick = clamp(fovKick + amount, -0.6, 1.0);
   }
 
   function snapToTarget() {
@@ -127,6 +136,7 @@ export function createChaseCameraController({ camera }) {
     const st = targetController.state;
     const pos = targetCar.carPhysicsRoot.position;
     const yaw = st.renderYawRad ?? st.headingYawRad;
+    // UNITY: Right-handed -Z forward -> in Unity, use transform.forward (+Z) and transform.right (+X) from smoothed target rotation.
     _fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
 
@@ -134,14 +144,18 @@ export function createChaseCameraController({ camera }) {
       upshiftKick = 1.0;
     }
     upshiftKick = Math.max(0, upshiftKick - dt * 5.2);
-    fovKick = Math.max(0, fovKick - dt * 3.2);
+    if (fovKick > 0) {
+      fovKick = Math.max(0, fovKick - dt * 3.2);
+    } else if (fovKick < 0) {
+      fovKick = Math.min(0, fovKick + dt * 4.5);
+    }
 
-    const speedNorm = THREE.MathUtils.clamp(st.speedMps / 65.0, 0, 1.2);
+    const speedNorm = clamp(st.speedMps / 65.0, 0, 1.2);
     const boostAdd = st.isBoosting ? 1.0 : 0.0;
 
     // Pre-Race Grid Sweep during 3..2..1 Countdown (sweeps from ¾ side grid angle into behind-car view)
     if (raceState === 'COUNTDOWN' && countdownSeconds > 0.01 && !lookBack) {
-      const u = THREE.MathUtils.clamp(countdownSeconds / 3.0, 0, 1); // 1.0 at start -> 0.0 at GO!
+      const u = clamp(countdownSeconds / 3.0, 0, 1); // 1.0 at start -> 0.0 at GO!
       const sweepEase = u * u * (3 - 2 * u);
       const sideAngle = sweepEase * 0.44; // Hero grid angle sweeping cleanly without cropping left-lane grid cars
       const camYaw = yaw + sideAngle;
@@ -158,9 +172,9 @@ export function createChaseCameraController({ camera }) {
         pos.y + 1.12 + sweepEase * 0.35,
         pos.z + _fwd.z * (13.4 - sweepEase * 6.8)
       );
-      smoothPos.lerp(_desiredPos, 1.0 - Math.exp(-9.0 * dt));
-      smoothLook.lerp(_desiredLook, 1.0 - Math.exp(-11.0 * dt));
-      currentRoll += (0 - currentRoll) * Math.min(1, dt * 8);
+      smoothPos.lerp(_desiredPos, expDampFactor(9.0, dt));
+      smoothLook.lerp(_desiredLook, expDampFactor(11.0, dt));
+      currentRoll += (0 - currentRoll) * expDampFactor(8.0, dt);
     } else if (mode === 'hood' && !lookBack) {
       _desiredPos.set(
         pos.x + _fwd.x * 0.45,
@@ -174,15 +188,15 @@ export function createChaseCameraController({ camera }) {
       );
       smoothPos.copy(_desiredPos);
       smoothLook.copy(_desiredLook);
-      const targetRoll = THREE.MathUtils.clamp(-st.roadRollRad * 0.45 - st.bodyRollRad * 0.25, -0.09, 0.09);
-      currentRoll += (targetRoll - currentRoll) * Math.min(1, dt * 10);
+      const targetRoll = clamp(-st.roadRollRad * 0.45 - st.bodyRollRad * 0.25, -0.09, 0.09);
+      currentRoll += (targetRoll - currentRoll) * expDampFactor(10.0, dt);
     } else {
-      const backDist = mode === 'chase-far' ? 7.45 : 5.85;
-      const height = mode === 'chase-far' ? 2.68 : 2.08;
+      const backDist = mode === 'chase-far' ? CAMERA_CONFIG.chaseFarBackDistM : CAMERA_CONFIG.chaseNearBackDistM;
+      const height = mode === 'chase-far' ? CAMERA_CONFIG.chaseFarHeightM : CAMERA_CONFIG.chaseNearHeightM;
       const dirSign = lookBack ? -1 : 1;
 
-      const driftSwing = lookBack ? 0 : THREE.MathUtils.clamp(-st.lateralSpeedMps * 0.125, -1.4, 1.4);
-      const steerLookOffset = lookBack ? 0 : THREE.MathUtils.clamp(-st.steerAngleRad * 3.15, -1.6, 1.6);
+      const driftSwing = lookBack ? 0 : clamp(-st.lateralSpeedMps * 0.125, -1.4, 1.4);
+      const steerLookOffset = lookBack ? 0 : clamp(-st.steerAngleRad * 3.15, -1.6, 1.6);
       const pullBack = backDist + speedNorm * 0.58 + boostAdd * 0.74 - upshiftKick * 0.24;
 
       _desiredPos.set(
@@ -191,21 +205,37 @@ export function createChaseCameraController({ camera }) {
         pos.z - _fwd.z * pullBack * dirSign + _right.z * driftSwing
       );
 
+      // Keep chase camera inside street/barrier corridor so narrow Harbor Town walls never clip view (`C-01`)
+      if (!lookBack && (activeTrack?.projectWorldPositionInto || activeTrack?.projectWorldPosition)) {
+        const camProj = activeTrack.projectWorldPositionInto
+          ? activeTrack.projectWorldPositionInto(_desiredPos.x, _desiredPos.z, st.sampleIndex, _camProjOut)
+          : activeTrack.projectWorldPosition(_desiredPos.x, _desiredPos.z, st.sampleIndex);
+        const maxCamLat = Math.max(2.2, camProj.widthMeters * 0.5 + camProj.boundaryOffsetMeters - 0.45);
+        const absCamLat = Math.abs(camProj.lateralOffsetMeters);
+        if (absCamLat > maxCamLat) {
+          const side = Math.sign(camProj.lateralOffsetMeters);
+          const clampedLat = side * maxCamLat;
+          _desiredPos.x = camProj.closestPointX + camProj.sample.flatRight.x * clampedLat;
+          _desiredPos.z = camProj.closestPointZ + camProj.sample.flatRight.z * clampedLat;
+          _desiredPos.y += Math.min(0.85, (absCamLat - maxCamLat) * 0.45);
+        }
+      }
+
       _desiredLook.set(
         pos.x + _fwd.x * 13.4 * dirSign + _right.x * steerLookOffset,
         pos.y + 1.12 + Math.sin(st.roadPitchRad) * 5.2,
         pos.z + _fwd.z * 13.4 * dirSign + _right.z * steerLookOffset
       );
 
-      const posDamp = lookBack ? 1.0 : 1.0 - Math.exp(-11.2 * dt);
-      const lookDamp = lookBack ? 1.0 : 1.0 - Math.exp(-14.8 * dt);
+      const posDamp = lookBack ? 1.0 : expDampFactor(11.2, dt);
+      const lookDamp = lookBack ? 1.0 : expDampFactor(14.8, dt);
       smoothPos.lerp(_desiredPos, posDamp);
       smoothLook.lerp(_desiredLook, lookDamp);
 
       const targetRoll = lookBack
         ? 0
-        : THREE.MathUtils.clamp(-st.roadRollRad * 0.28 - st.bodyRollRad * 0.20, -0.065, 0.065);
-      currentRoll += (targetRoll - currentRoll) * Math.min(1, dt * 8.5);
+        : clamp(-st.roadRollRad * 0.28 - st.bodyRollRad * 0.20, -0.065, 0.065);
+      currentRoll += (targetRoll - currentRoll) * expDampFactor(8.5, dt);
     }
 
     shakeTimeSec += dt;
@@ -236,9 +266,9 @@ export function createChaseCameraController({ camera }) {
       camera.rotateZ(totalRoll);
     }
 
-    const baseFov = mode === 'hood' ? 68 : 60;
+    const baseFov = mode === 'hood' ? CAMERA_CONFIG.baseFovHoodDeg : CAMERA_CONFIG.baseFovChaseDeg;
     const targetFov = baseFov + speedNorm * 10.8 + boostAdd * 8.2 + upshiftKick * 1.8;
-    currentFov += (targetFov - currentFov) * Math.min(1, dt * 7.0);
+    currentFov += (targetFov - currentFov) * expDampFactor(7.0, dt);
     // The kick is added after smoothing so it snaps in instead of easing in
     const shownFov = currentFov + fovKick * 5.0;
     if (Math.abs(camera.fov - shownFov) > 0.05) {
@@ -249,12 +279,10 @@ export function createChaseCameraController({ camera }) {
 
   function updateShowroom(dt, { isGarage = false } = {}) {
     if (targetOrbitYaw !== null) {
-      let diff = targetOrbitYaw - orbitYaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      orbitYaw += diff * Math.min(1, dt * 6.5);
+      const diff = wrapAngleRad(targetOrbitYaw - orbitYaw);
+      orbitYaw += diff * expDampFactor(6.5, dt);
       if (targetOrbitPitch !== null) {
-        orbitPitch += (targetOrbitPitch - orbitPitch) * Math.min(1, dt * 6.5);
+        orbitPitch += (targetOrbitPitch - orbitPitch) * expDampFactor(6.5, dt);
       }
       if (Math.abs(diff) < 0.01) {
         targetOrbitYaw = null;
@@ -265,7 +293,7 @@ export function createChaseCameraController({ camera }) {
     }
 
     const targetDist = isGarage ? 7.15 : 6.65;
-    orbitDist += (targetDist - orbitDist) * Math.min(1, dt * 4.5);
+    orbitDist += (targetDist - orbitDist) * expDampFactor(4.5, dt);
 
     const sinY = Math.sin(orbitYaw);
     const cosY = Math.cos(orbitYaw);
@@ -283,13 +311,13 @@ export function createChaseCameraController({ camera }) {
     const cz = cosY * cosP * orbitDist + shiftZ;
 
     camera.up.set(0, 1, 0);
-    camera.position.lerp(_desiredPos.set(cx, cy, cz), Math.min(1, dt * 7.0));
+    camera.position.lerp(_desiredPos.set(cx, cy, cz), expDampFactor(7.0, dt));
     _desiredLook.set(shiftX, 0.78, shiftZ);
-    smoothLook.lerp(_desiredLook, Math.min(1, dt * 7.0));
+    smoothLook.lerp(_desiredLook, expDampFactor(7.0, dt));
     camera.lookAt(smoothLook);
 
     if (Math.abs(camera.fov - 44) > 0.1) {
-      camera.fov += (44 - camera.fov) * Math.min(1, dt * 6);
+      camera.fov += (44 - camera.fov) * expDampFactor(6.0, dt);
       camera.updateProjectionMatrix();
     }
   }
@@ -331,13 +359,13 @@ export function createChaseCameraController({ camera }) {
       pos.z + Math.cos(yaw) * radius
     );
     _desiredLook.set(pos.x, pos.y + 0.85, pos.z);
-    smoothPos.lerp(_desiredPos, 1.0 - Math.exp(-5.0 * dt));
-    smoothLook.lerp(_desiredLook, 1.0 - Math.exp(-9.0 * dt));
+    smoothPos.lerp(_desiredPos, expDampFactor(5.0, dt));
+    smoothLook.lerp(_desiredLook, expDampFactor(9.0, dt));
     camera.up.set(0, 1, 0);
     camera.position.copy(smoothPos);
     camera.lookAt(smoothLook);
     if (Math.abs(camera.fov - 52) > 0.1) {
-      camera.fov += (52 - camera.fov) * Math.min(1, dt * 4.5);
+      camera.fov += (52 - camera.fov) * expDampFactor(4.5, dt);
       camera.updateProjectionMatrix();
     }
   }
@@ -347,7 +375,7 @@ export function createChaseCameraController({ camera }) {
     targetOrbitYaw = null;
     targetOrbitPitch = null;
     orbitYaw -= deltaX * 0.008;
-    orbitPitch = THREE.MathUtils.clamp(orbitPitch + deltaY * 0.005, 0.06, 0.70);
+    orbitPitch = clamp(orbitPitch + deltaY * 0.005, 0.06, 0.70);
   }
 
   function resumeAutoOrbit() {
@@ -357,6 +385,7 @@ export function createChaseCameraController({ camera }) {
 
   return {
     setTarget,
+    setTrack,
     setMode,
     getMode: () => mode,
     cycleMode,
@@ -365,7 +394,9 @@ export function createChaseCameraController({ camera }) {
     getShakeTrauma,
     addFovKick,
     snapToTarget,
+    reset: snapToTarget,
     updateRace,
+    lateUpdate: updateRace,
     updateFinishOrbit,
     updateShowroom,
     setShowroomPreset,

@@ -144,6 +144,7 @@ export function createGarageStage({ assetManager } = {}) {
   const cloneRepeat = (src, rx, ry) => {
     if (!src) return null;
     const t = src.clone();
+    t.userData.ownedByScene = true;
     t.repeat.set(rx, ry);
     t.needsUpdate = true;
     return t;
@@ -408,6 +409,7 @@ export function createGarageStage({ assetManager } = {}) {
       list.push({ mesh: ch, matrix: m4.clone(), recv: ch.receiveShadow });
     });
 
+    const removedGeos = new Set();
     for (const [mat, items] of buckets.entries()) {
       if (items.length < 2) continue;
       const positions = [];
@@ -438,7 +440,10 @@ export function createGarageStage({ assetManager } = {}) {
         }
         vOff += pos.count;
         g.dispose();
-        if (it.mesh.parent) it.mesh.parent.remove(it.mesh);
+        if (it.mesh.parent) {
+          removedGeos.add(it.mesh.geometry);
+          it.mesh.parent.remove(it.mesh);
+        }
       }
       const mg = new THREE.BufferGeometry();
       mg.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -448,6 +453,15 @@ export function createGarageStage({ assetManager } = {}) {
       const merged = new THREE.Mesh(mg, mat);
       merged.receiveShadow = recv;
       group.add(merged);
+    }
+    if (removedGeos.size > 0) {
+      const keptGeos = new Set();
+      group.traverse((ch) => {
+        if (ch.isMesh && ch.geometry) keptGeos.add(ch.geometry);
+      });
+      for (const geo of removedGeos) {
+        if (!keptGeos.has(geo)) geo.dispose();
+      }
     }
   }
 

@@ -1,29 +1,40 @@
-import * as THREE from 'three';
+import { clamp, lerp, wrapAngleRad, expDampFactor, vec3Create } from '../core/MathUtils.js';
+import { AI_TUNING_CONFIG } from '../config/GameConfig.js';
 import { AI_DIFFICULTY_LEVELS } from './AiPersonalities.js';
-import { buildRacingLine, DEFAULT_LINE_GRIP_MPS2 } from './RacingLine.js';
+import { buildRacingLine, DEFAULT_LINE_GRIP_MPS2, findClearestResetLane } from './RacingLine.js';
+
+export const AI_STATES = Object.freeze({
+  LAUNCH: 'LAUNCH',
+  RACING: 'RACING',
+  OVERTAKING: 'OVERTAKING',
+  DRAFTING: 'DRAFTING',
+  DEFENDING: 'DEFENDING',
+  BRAKING: 'BRAKING',
+  RECOVERING: 'RECOVERING'
+});
 
 // >1 makes up for tyre slip: the car's path curves a little less than its heading does.
-const AI_STEER_GAIN = 1.15;
+const AI_STEER_GAIN = AI_TUNING_CONFIG.steerGain;
 // Cars whose cornering limit (at ~145 km/h, with this margin) is below the shared racing line's
 // plan get their own, slower corner speeds instead of sliding wide at their limit.
-const CORNER_REF_SPEED_MPS = 40;
-const AI_CORNER_GRIP_MARGIN = 0.85;
+const CORNER_REF_SPEED_MPS = AI_TUNING_CONFIG.cornerRefSpeedMps;
+const AI_CORNER_GRIP_MARGIN = AI_TUNING_CONFIG.cornerGripMargin;
 
 const _lookSample = {
-  position: new THREE.Vector3(),
-  tangent: new THREE.Vector3(),
-  flatTangent: new THREE.Vector3(),
-  right: new THREE.Vector3(),
-  flatRight: new THREE.Vector3(),
-  up: new THREE.Vector3()
+  position: vec3Create(),
+  tangent: vec3Create(),
+  flatTangent: vec3Create(),
+  right: vec3Create(),
+  flatRight: vec3Create(),
+  up: vec3Create()
 };
 
 /**
- * Upgraded AI Rival Controller:
+ * Upgraded AI Rival Controller (Zero Three.js dependency, `B-03`, `I-02`, `I-04`):
  * - Follows precomputed apex-clipping `RacingLine` + smooth look-ahead steering
  * - Dynamic lane-shift overtaking when approaching a car ahead
  * - Fair difficulty scaling + subtle rubber-banding (never blatantly cheats)
- * - Automatic stuck recovery
+ * - Safe multi-lane stuck recovery
  */
 
 /**
@@ -34,11 +45,11 @@ const _lookSample = {
 export function computeRubberBand(gapMeters, diff, fairRivals = true) {
   if (gapMeters < -40) {
     if (fairRivals) return 1.0;
-    const behindFrac = THREE.MathUtils.clamp((-gapMeters - 40) / 90, 0, 1);
+    const behindFrac = clamp((-gapMeters - 40) / 90, 0, 1);
     return 1.0 + diff.rubberBandUp * behindFrac;
   }
   if (gapMeters > 35) {
-    const aheadFrac = THREE.MathUtils.clamp((gapMeters - 35) / 85, 0, 1);
+    const aheadFrac = clamp((gapMeters - 35) / 85, 0, 1);
     return 1.0 - diff.rubberBandDown * aheadFrac;
   }
   return 1.0;
@@ -49,7 +60,7 @@ export function createAiRivalController({
   vehicleController
 }) {
   const aiState = {
-    behaviorState: 'RACING',
+    behaviorState: AI_STATES.RACING,
     targetSpeedMps: 50,
     dynamicOffset: profile.preferredOffset || 0,
     committedAvoidLane: null,
@@ -84,19 +95,20 @@ export function createAiRivalController({
 
   function reset(difficultyId = 'pro') {
     const diff = AI_DIFFICULTY_LEVELS[difficultyId] || AI_DIFFICULTY_LEVELS.pro;
-    const skillFactor = THREE.MathUtils.clamp((1.05 - (profile.skill || 1.0)) * 4.5, 0.15, 1.0);
-    aiState.behaviorState = 'RACING';
+    const skillFactor = clamp((1.05 - (profile.skill || 1.0)) * 4.5, 0.15, 1.0);
+    aiState.launchReactionTimer = (diff.reactionDelayMax ?? 0.22) * (0.35 + skillFactor * 0.65);
+    aiState.behaviorState = aiState.launchReactionTimer > 0 ? AI_STATES.LAUNCH : AI_STATES.RACING;
     aiState.dynamicOffset = vehicleController.state.lateralOffsetMeters || profile.preferredOffset || 0;
     aiState.committedAvoidLane = null;
     aiState.laneHoldTimer = 0;
     aiState.launchLaneHoldTimer = 1.6;
     aiState.stuckTimer = 0;
-    aiState.launchReactionTimer = (diff.reactionDelayMax ?? 0.22) * (0.35 + skillFactor * 0.65);
     aiState.isUsingNitro = false;
     aiState.tacticalCue = null;
   }
 
   function updateFixed(dt, { sampledTrack, racingLine, allRacers, selfRacer, playerRacer, difficultyId = 'pro', fairRivals = true }) {
+    if (!Number.isFinite(dt) || dt <= 0) return;
     const diff = AI_DIFFICULTY_LEVELS[difficultyId] || AI_DIFFICULTY_LEVELS.pro;
     const vst = vehicleController.state;
     const N = sampledTrack.samples.length;
@@ -104,6 +116,7 @@ export function createAiRivalController({
 
     if (aiState.launchReactionTimer > 0) {
       aiState.launchReactionTimer = Math.max(0, aiState.launchReactionTimer - dt);
+      aiState.behaviorState = AI_STATES.LAUNCH;
       input.throttle = 0.18;
       input.brake = 0;
       input.steer = 0;
@@ -119,11 +132,14 @@ export function createAiRivalController({
       aiState.laneHoldTimer = Math.max(0, aiState.laneHoldTimer - dt);
     }
 
-    // 1. Stuck recovery check
-    if (vst.speedMps < 2.2) {
+    // 1. Stuck recovery check (uses safest unoccupied lane instead of blind centerline spawn)
+    if (vst.speedMps < AI_TUNING_CONFIG.stuckSpeedThresholdMps) {
       aiState.stuckTimer += dt;
-      if (aiState.stuckTimer > 2.6) {
-        vehicleController.placeAtTrackDistance(vst.routeDistanceMeters + 4, 0);
+      if (aiState.stuckTimer > AI_TUNING_CONFIG.stuckTimeoutSec) {
+        const recoverDist = vst.routeDistanceMeters + 4;
+        const safeLat = findClearestResetLane(sampledTrack, recoverDist, allRacers, selfRacer);
+        vehicleController.placeAtTrackDistance(recoverDist, safeLat);
+        aiState.behaviorState = AI_STATES.RECOVERING;
         aiState.stuckTimer = 0;
         return;
       }
@@ -173,14 +189,14 @@ export function createAiRivalController({
 
     if (blockedAhead) {
       if (aiState.laneHoldTimer > 0 && aiState.committedAvoidLane !== null) {
-        avoidShift = THREE.MathUtils.clamp(aiState.committedAvoidLane, -maxSafeLat, maxSafeLat);
+        avoidShift = clamp(aiState.committedAvoidLane, -maxSafeLat, maxSafeLat);
       } else {
         // Score 5 candidate track lanes across the asphalt width and pick the clearest corridor
-        const rawCandidates = [0.0, -3.4, 3.4, -5.6, 5.6];
+        const rawCandidates = AI_TUNING_CONFIG.overtakeCandidateLanesMeters;
         let bestCand = 0.0;
         let bestScore = -1e9;
-        for (const rawCand of rawCandidates) {
-          const candLat = THREE.MathUtils.clamp(rawCand, -maxSafeLat, maxSafeLat);
+        for (let cIdx = 0; cIdx < rawCandidates.length; cIdx++) {
+          const candLat = clamp(rawCandidates[cIdx], -maxSafeLat, maxSafeLat);
           let laneClearance = 40.0;
           for (let i = 0; i < allRacers.length; i++) {
             const other = allRacers[i];
@@ -207,7 +223,7 @@ export function createAiRivalController({
         aiState.laneHoldTimer = 0.65;
       }
       urgentAvoid = minAheadDist < 15.0;
-      aiState.behaviorState = 'OVERTAKING';
+      aiState.behaviorState = AI_STATES.OVERTAKING;
     } else if (aiState.laneHoldTimer <= 0) {
       aiState.committedAvoidLane = null;
     }
@@ -217,7 +233,7 @@ export function createAiRivalController({
     aiState.tacticalCue = null;
     if (profile.defendInside && playerRacer && Math.abs(selfRacer.totalProgressMeters - playerRacer.totalProgressMeters) < 18) {
       const pLat = playerRacer.controller.state.lateralOffsetMeters || 0;
-      tacticalOffset = THREE.MathUtils.lerp(tacticalOffset, pLat * 0.55, 0.55);
+      tacticalOffset = lerp(tacticalOffset, pLat * 0.55, 0.55);
       const aheadOfPlayer = selfRacer.totalProgressMeters - playerRacer.totalProgressMeters;
       if (aheadOfPlayer > 1.5 && aheadOfPlayer < 16.0 && vst.speedMps > 20) {
         aiState.tacticalCue = 'defend';
@@ -242,19 +258,19 @@ export function createAiRivalController({
         }
       }
     }
-    const desiredOffset = THREE.MathUtils.clamp(
+    const desiredOffset = clamp(
       avoidShift !== null
         ? avoidShift
         : aiState.launchLaneHoldTimer > 0
-          ? THREE.MathUtils.lerp(tacticalOffset, vst.lateralOffsetMeters, aiState.launchLaneHoldTimer / 1.6)
+          ? lerp(tacticalOffset, vst.lateralOffsetMeters, aiState.launchLaneHoldTimer / 1.6)
           : tacticalOffset,
       -maxSafeLat,
       maxSafeLat
     );
-    aiState.dynamicOffset += (desiredOffset - aiState.dynamicOffset) * Math.min(1, dt * (urgentAvoid ? 11.0 : 3.8));
+    aiState.dynamicOffset += (desiredOffset - aiState.dynamicOffset) * expDampFactor(urgentAvoid ? 12.15 : 3.93, dt);
 
     // 3. Look-ahead target point on spline (tightens when dodging a close/stalled car ahead, zero allocations)
-    const baseLookAhead = THREE.MathUtils.clamp(12.0 + vst.speedMps * 0.42, 12.0, 38.0);
+    const baseLookAhead = clamp(12.0 + vst.speedMps * 0.42, 12.0, 38.0);
     const lookAheadMeters = urgentAvoid
       ? Math.min(baseLookAhead, Math.max(6.2, minAheadDist * 0.62))
       : baseLookAhead;
@@ -265,9 +281,7 @@ export function createAiRivalController({
     const toTargetX = tx - myPos.x;
     const toTargetZ = tz - myPos.z;
     const desiredYaw = Math.atan2(-toTargetX, -toTargetZ);
-    let yawErr = desiredYaw - vst.headingYawRad;
-    while (yawErr > Math.PI) yawErr -= Math.PI * 2;
-    while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+    const yawErr = wrapAngleRad(desiredYaw - vst.headingYawRad);
 
     // Pure pursuit: the yaw rate that arcs the car onto the look-ahead point is v * 2 sin(err) / distance.
     // Dividing by what this car can yaw at full lock gives a steering input matched to the car, so it
@@ -277,9 +291,9 @@ export function createAiRivalController({
     if (maxYawRate > 0.05 && vst.speedMps > 3) {
       const targetDist = Math.max(1, Math.hypot(toTargetX, toTargetZ));
       const neededYawRate = (vst.speedMps * 2 * Math.sin(yawErr)) / targetDist;
-      input.steer = THREE.MathUtils.clamp((-neededYawRate / maxYawRate) * AI_STEER_GAIN, -1, 1);
+      input.steer = clamp((-neededYawRate / maxYawRate) * AI_STEER_GAIN, -1, 1);
     } else {
-      input.steer = THREE.MathUtils.clamp(-yawErr * 2.25, -1, 1);
+      input.steer = clamp(-yawErr * 2.25, -1, 1);
     }
 
     // 4. Target speed from RacingLine + Difficulty + Fair Rubber-banding
@@ -298,7 +312,7 @@ export function createAiRivalController({
       // Match AI pace bracket smoothly to player's vehicle class (so Trucks/SUVs/Buggies & Hypercars all race fairly)
       const pBase = playerRacer.controller?.getBaseMaxSpeedMps?.() || 65.0;
       const myBase = vehicleController.getBaseMaxSpeedMps?.() || 65.0;
-      classMatch = THREE.MathUtils.clamp(THREE.MathUtils.lerp(1.0, pBase / Math.max(40, myBase), 0.55), 0.86, 1.05);
+      classMatch = clamp(lerp(1.0, pBase / Math.max(40, myBase), 0.55), 0.86, 1.05);
     }
 
     const biomeAffinity = profile.biomeSkill?.[sampledTrack.theme] || 1.0;
@@ -315,17 +329,17 @@ export function createAiRivalController({
 
     if (vst.speedMps > targetSpeed + 1.2) {
       input.throttle = 0;
-      input.brake = THREE.MathUtils.clamp((vst.speedMps - targetSpeed) / 11.0, 0.25, 1.0);
+      input.brake = clamp((vst.speedMps - targetSpeed) / 11.0, 0.25, 1.0);
       input.nitro = false;
       aiState.isUsingNitro = false;
-      aiState.behaviorState = 'BRAKING';
+      aiState.behaviorState = AI_STATES.BRAKING;
     } else {
-      input.throttle = closestOverlapDist < 10.5 ? THREE.MathUtils.clamp((targetSpeed - vst.speedMps) * 0.35 + 0.32, 0.15, 1.0) : 1.0;
+      input.throttle = closestOverlapDist < 10.5 ? clamp((targetSpeed - vst.speedMps) * 0.35 + 0.32, 0.15, 1.0) : 1.0;
       input.brake = 0;
       // Use nitro competitively on straightaways with hysteresis latch (eliminates rapid ON/OFF flickering)
       const isStraight = Math.abs(curSample.curvature) < 0.0045 && Math.abs(yawErr) < 0.14;
       const competitiveBoost =
-        rubberBand > 1.0 || aiState.behaviorState === 'OVERTAKING' || Math.abs(gapMeters) < 52;
+        rubberBand > 1.0 || aiState.behaviorState === AI_STATES.OVERTAKING || Math.abs(gapMeters) < 52;
       if (!aiState.isUsingNitro) {
         if (closestOverlapDist >= 12.0 && isStraight && competitiveBoost && vst.nitroAmount >= 55) {
           aiState.isUsingNitro = true;
@@ -334,7 +348,14 @@ export function createAiRivalController({
         aiState.isUsingNitro = false;
       }
       input.nitro = aiState.isUsingNitro;
-      if (!avoidShift) aiState.behaviorState = 'RACING';
+      if (!avoidShift) {
+        aiState.behaviorState =
+          aiState.tacticalCue === 'defend'
+            ? AI_STATES.DEFENDING
+            : draftingAhead || aiState.tacticalCue === 'draft'
+              ? AI_STATES.DRAFTING
+              : AI_STATES.RACING;
+      }
     }
     // Aggressive street/rally AI kicks a controlled apex drift flick into tight hairpins
     input.handbrake =
@@ -354,7 +375,9 @@ export function createAiRivalController({
     carWrapper,
     vehicleController,
     aiState,
+    init: reset,
     reset,
-    updateFixed
+    updateFixed,
+    fixedUpdate: updateFixed
   };
 }

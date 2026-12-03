@@ -1,3 +1,5 @@
+import { GAME_EVENTS } from './EventBus.js';
+
 /**
  * Game State Machine controlling screen & simulation lifecycle.
  * States: BOOT -> LOADING -> MAIN_MENU <-> GARAGE / TRACK_SELECT / SETTINGS / CREDITS
@@ -49,7 +51,7 @@ export function createGameStateMachine(eventBus = null) {
     }
 
     if (eventBus) {
-      eventBus.emit('state:changed', { from: prevState, to: current, payload });
+      eventBus.emit(GAME_EVENTS.STATE_CHANGED, { from: prevState, to: current, payload });
     }
     return current;
   }

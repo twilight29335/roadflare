@@ -292,7 +292,6 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
   const texPrefix = isDesert ? 'sand' : isMountain ? 'rock' : 'grass';
   const terrainDiff = assetManager?.getTexture(`${texPrefix}-diff`);
   const terrainNor = assetManager?.getTexture(`${texPrefix}-nor`);
-  const terrainRough = assetManager?.getTexture(`${texPrefix}-rough`);
   const cliffRockDiff = assetManager?.getTexture('rock-diff');
 
   const cloudUniforms = {
@@ -313,6 +312,7 @@ export function buildCarvedTerrain(sampledTrack, trackDef, assetManager) {
   });
 
   // Single-draw-call multi-scale UV anti-tiling + tri-planar cliff rock blend + drifting sunlit cloud dapple
+  // UNITY: Rebuild in URP Shader Graph (World-Space UV Triplanar + Dual-Scale Detail + Cloud Shadow Multiply; see UNITY_PORTING_GUIDE.md).
   if (terrainDiff) {
     mat.customProgramCacheKey = () => `horizon_terrain_v3_${texPrefix}_${cliffRockDiff ? 1 : 0}`;
     mat.onBeforeCompile = (shader) => {

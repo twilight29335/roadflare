@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roadflare — Offline Synth Audio Exporter (Unity WAV)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --panel: #141a24;
+      --border: #253042;
+      --accent: #ff4e2a;
+      --accent-soft: #ff9c42;
+      --text: #eef3fb;
+      --muted: #93a1b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    main { max-width: 960px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.5rem; letter-spacing: 0.02em; }
+    p.sub { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+    label { font-size: 0.88rem; color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
+    select, button {
+      font: inherit;
+      color: var(--text);
+      background: #1b2433;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button:hover { filter: brightness(1.1); }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-title { font-weight: 600; font-size: 0.95rem; }
+    .card-meta { font-size: 0.78rem; color: var(--muted); }
+    .card-actions { display: flex; gap: 8px; margin-top: auto; }
+    .card-actions button { flex: 1; font-size: 0.84rem; padding: 6px 10px; }
+    #status { margin-left: auto; font-size: 0.85rem; color: var(--accent-soft); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Roadflare Offline Synth Audio Exporter</h1>
+    <p class="sub">
+      Dev-only OfflineAudioContext renderer. Bakes AudioEngine.js procedural music loops and synth SFX into
+      16-bit PCM RIFF <code>.wav</code> files for Unity AudioClips or Safari fallback stems.
+    </p>
+
+    <div class="toolbar">
+      <label>
+        Sample Rate
+        <select id="sampleRate">
+          <option value="44100">44,100 Hz</option>
+          <option value="48000" selected>48,000 Hz</option>
+        </select>
+      </label>
+      <button id="exportAll" class="primary">Export All (.wav)</button>
+      <span id="status">Ready</span>
+    </div>
+
+    <div id="cueGrid" class="grid"></div>
+  </main>
+
+  <script type="module">
+    const RACE_CHORDS = [
+      { bass: 55.0, arp: [220.0, 261.63, 329.63, 392.0, 440.0, 392.0, 329.63, 261.63] },
+      { bass: 43.65, arp: [174.61, 220.0, 261.63, 329.63, 349.23, 329.63, 261.63, 220.0] },
+      { bass: 65.41, arp: [261.63, 329.63, 392.0, 493.88, 523.25, 493.88, 392.0, 329.63] },
+      { bass: 49.0, arp: [196.0, 246.94, 293.66, 392.0, 440.0, 392.0, 293.66, 246.94] },
+      { bass: 55.0, arp: [220.0, 261.63, 329.63, 392.0, 523.25, 440.0, 392.0, 329.63] },
+      { bass: 43.65, arp: [174.61, 220.0, 261.63, 349.23, 440.0, 349.23, 261.63, 220.0] },
+      { bass: 73.42, arp: [293.66, 349.23, 440.0, 523.25, 587.33, 523.25, 440.0, 349.23] },
+      { bass: 82.41, arp: [329.63, 392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 392.0] }
+    ];
+
+    const MENU_CHORDS = [
+      [220.0, 261.63, 329.63, 493.88],
+      [174.61, 220.0, 261.63, 329.63],
+      [196.0, 246.94, 293.66, 392.0],
+      [164.81, 246.94, 329.63, 392.0]
+    ];
+
+    function createNoiseBuffer(ctx, seed = 0x51a9c3, seconds = 1.0) {
+      const length = Math.floor(ctx.sampleRate * seconds);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let s = seed >>> 0;
+      for (let i = 0; i < length; i++) {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        data[i] = (s / 0xffffffff) * 2 - 1;
+      }
+      return buffer;
+    }
+
+    function synthVoice(ctx, dest, {
+      when,
+      freq,
+      dur,
+      type = 'triangle',
+      gainVal = 0.14,
+      filterHz = 2200,
+      detuneCents = 0,
+      maxEndTime = Infinity
+    }) {
+      const stopAt = Math.min(maxEndTime, when + dur + 0.02);
+      if (stopAt <= when + 0.015) return;
+      const osc = ctx.createOscillator();
+      const flt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, when);
+      if (detuneCents !== 0) osc.detune.setValueAtTime(detuneCents, when);
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(filterHz, when);
+      g.gain.setValueAtTime(0.0008, when);
+      g.gain.linearRampToValueAtTime(gainVal, Math.min(stopAt - 0.005, when + 0.012));
+      g.gain.exponentialRampToValueAtTime(0.0008, Math.min(stopAt, when + dur));
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(dest);
+      osc.start(when);
+      osc.stop(stopAt);
+    }
+
+    function kickVoice(ctx, dest, when, gainVal = 0.22) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(148, when);
+      osc.frequency.exponentialRampToValueAtTime(44, when + 0.11);
+      g.gain.setValueAtTime(gainVal, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + 0.19);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(when);
+      osc.stop(when + 0.21);
+    }
+
+    function noisePercVoice(ctx, dest, noiseBuffer, when, { dur = 0.08, hpHz = 2800, gainVal = 0.07 } = {}) {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'highpass';
+      flt.frequency.setValueAtTime(hpHz, when);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gainVal, when);
+      g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(dest);
+      src.start(when);
+      src.stop(when + dur + 0.02);
+    }
+
+    function renderRaceMusic(musicIntensity = 0) {
+      const stepDur = 60 / 126 / 4;
+      const totalSteps = 128;
+      const duration = totalSteps * stepDur;
+      return {
+        duration,
+        render(ctx, dest) {
+          const noise = createNoiseBuffer(ctx);
+          for (let step = 0; step < totalSteps; step++) {
+            const when = step * stepDur;
+            const bar = Math.floor(step / 16) % RACE_CHORDS.length;
+            const posInBar = step % 16;
+            const chord = RACE_CHORDS[bar];
+
+            if (posInBar % 4 === 0) {
+              kickVoice(ctx, dest, when, 0.21);
+            } else if (posInBar === 14 && bar % 2 === 1) {
+              kickVoice(ctx, dest, when, 0.12);
+            }
+
+            if (posInBar === 4 || posInBar === 12 || (bar === 7 && (posInBar === 14 || posInBar === 15))) {
+              noisePercVoice(ctx, dest, noise, when, { dur: 0.11, hpHz: 1650, gainVal: 0.085 });
+            }
+
+            if (posInBar % 2 === 1) {
+              noisePercVoice(ctx, dest, noise, when, { dur: posInBar % 4 === 2 ? 0.065 : 0.035, hpHz: 6200, gainVal: 0.038 });
+            }
+
+            if (posInBar % 2 === 0 || posInBar === 3 || posInBar === 11) {
+              const oct = posInBar % 4 === 2 ? 2.0 : 1.0;
+              synthVoice(ctx, dest, {
+                when,
+                freq: chord.bass * oct,
+                dur: 0.16,
+                type: 'sawtooth',
+                gainVal: 0.11,
+                filterHz: 520 + musicIntensity * 240,
+                detuneCents: 6,
+                maxEndTime: duration
+              });
+            }
+
+            const arpNote = chord.arp[posInBar % chord.arp.length];
+            synthVoice(ctx, dest, {
+              when,
+              freq: arpNote,
+              dur: 0.14,
+              type: 'triangle',
+              gainVal: posInBar % 4 === 0 ? 0.068 : 0.045,
+              filterHz: 2300 + musicIntensity * 900,
+              maxEndTime: duration
+            });
+
+            if (musicIntensity > 0.5 && (posInBar === 0 || posInBar === 6 || posInBar === 10)) {
+              synthVoice(ctx, dest, {
+                when,
+                freq: arpNote * 2.0,
+                dur: 0.16,
+                type: 'sine',
+                gainVal: 0.042,
+                filterHz: 3600,
+                maxEndTime: duration
+              });
+            }
+          }
+        }
+      };
+    }
+
+    function renderMenuMusic() {
+      const stepDur = 60 / 94 / 2;
+      const totalSteps = 32;
+      const duration = totalSteps * stepDur;
+      return {
+        duration,
+        render(ctx, dest) {
+          for (let step = 0; step < totalSteps; step++) {
+            const when = step * stepDur;
+            const bar = Math.floor(step / 8) % MENU_CHORDS.length;
+            const posInBar = step % 8;
+            const notes = MENU_CHORDS[bar];
+
+            if (posInBar === 0) {
+              for (let i = 0; i < notes.length; i++) {
+                synthVoice(ctx, dest, {
+                  when,
+                  freq: notes[i],
+                  dur: 2.35,
+                  type: 'sine',
+                  gainVal: 0.042,
+                  filterHz: 1100,
+                  detuneCents: i % 2 === 0 ? 5 : -5,
+                  maxEndTime: duration
+                });
+              }
+              synthVoice(ctx, dest, {
+                when,
+                freq: notes[0] * 0.5,
+                dur: 1.9,
+                type: 'triangle',
+                gainVal: 0.075,
+                filterHz: 320,
+                maxEndTime: duration
+              });
+            }
+
+            if (posInBar === 2 || posInBar === 5) {
+              const bellFreq = notes[(posInBar + bar) % notes.length] * 2;
+              synthVoice(ctx, dest, {
+                when,
+                freq: bellFreq,
+                dur: 0.65,
+                type: 'sine',
+                gainVal: 0.03,
+                filterHz: 2600,
+                maxEndTime: duration
+              });
+            }
+          }
+        }
+      };
+    }
+
+    const AUDIO_CUES = [
+      {
+        id: 'race-music-loop',
+        title: 'Race Music Loop (Base)',
+        meta: '126 BPM • 8 bars (15.24s exact loop)',
+        ...renderRaceMusic(0)
+      },
+      {
+        id: 'race-music-final-lap',
+        title: 'Race Music Loop (Final Lap)',
+        meta: '126 BPM • 8 bars + octave sparkle',
+        ...renderRaceMusic(1)
+      },
+      {
+        id: 'menu-music-loop',
+        title: 'Menu Showroom Loop',
+        meta: '94 BPM • 4 bars (10.21s exact loop)',
+        ...renderMenuMusic()
+      },
+      {
+        id: 'countdown-3',
+        title: 'Countdown 3',
+        meta: 'SFX • 415.3 Hz triangle (0.22s)',
+        duration: 0.22,
+        render(ctx, dest) { synthVoice(ctx, dest, { when: 0, freq: 415.3, dur: 0.18, type: 'triangle', gainVal: 0.28, filterHz: 2400 }); }
+      },
+      {
+        id: 'countdown-2',
+        title: 'Countdown 2',
+        meta: 'SFX • 493.88 Hz triangle (0.22s)',
+        duration: 0.22,
+        render(ctx, dest) { synthVoice(ctx, dest, { when: 0, freq: 493.88, dur: 0.18, type: 'triangle', gainVal: 0.28, filterHz: 2400 }); }
+      },
+      {
+        id: 'countdown-1',
+        title: 'Countdown 1',
+        meta: 'SFX • 587.33 Hz triangle (0.22s)',
+        duration: 0.22,
+        render(ctx, dest) { synthVoice(ctx, dest, { when: 0, freq: 587.33, dur: 0.18, type: 'triangle', gainVal: 0.28, filterHz: 2400 }); }
+      },
+      {
+        id: 'countdown-go',
+        title: 'Countdown GO',
+        meta: 'SFX • Dual 880/1318.5 Hz (0.42s)',
+        duration: 0.42,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 880, dur: 0.38, type: 'sawtooth', gainVal: 0.24, filterHz: 2800 });
+          synthVoice(ctx, dest, { when: 0, freq: 1318.5, dur: 0.34, type: 'triangle', gainVal: 0.17, filterHz: 3200 });
+        }
+      },
+      {
+        id: 'overtake',
+        title: 'Overtake Chime',
+        meta: 'SFX • 587.3 -> 880 Hz (0.26s)',
+        duration: 0.26,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 587.33, dur: 0.11, type: 'triangle', gainVal: 0.18, filterHz: 2600 });
+          synthVoice(ctx, dest, { when: 0.07, freq: 880.0, dur: 0.16, type: 'triangle', gainVal: 0.21, filterHz: 3000 });
+        }
+      },
+      {
+        id: 'near-miss',
+        title: 'Near Miss Whoosh',
+        meta: 'SFX • Filtered noise sweep + harmonic (0.30s)',
+        duration: 0.30,
+        render(ctx, dest) {
+          const noise = createNoiseBuffer(ctx);
+          const src = ctx.createBufferSource();
+          src.buffer = noise;
+          const flt = ctx.createBiquadFilter();
+          flt.type = 'bandpass';
+          flt.Q.setValueAtTime(2.4, 0);
+          flt.frequency.setValueAtTime(1450, 0);
+          flt.frequency.exponentialRampToValueAtTime(360, 0.24);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, 0);
+          g.gain.linearRampToValueAtTime(0.24, 0.045);
+          g.gain.exponentialRampToValueAtTime(0.001, 0.26);
+          src.connect(flt);
+          flt.connect(g);
+          g.connect(dest);
+          src.start(0);
+          src.stop(0.28);
+          synthVoice(ctx, dest, { when: 0.02, freq: 659.25, dur: 0.09, type: 'triangle', gainVal: 0.13, filterHz: 2800 });
+          synthVoice(ctx, dest, { when: 0.08, freq: 987.77, dur: 0.14, type: 'triangle', gainVal: 0.16, filterHz: 3200 });
+        }
+      },
+      {
+        id: 'drift-tier-1',
+        title: 'Drift Tier 1 Ready',
+        meta: 'SFX • 587.3 -> 784 Hz (0.22s)',
+        duration: 0.22,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 587.33, dur: 0.08, type: 'sine', gainVal: 0.16, filterHz: 3000 });
+          synthVoice(ctx, dest, { when: 0.055, freq: 783.99, dur: 0.13, type: 'triangle', gainVal: 0.19, filterHz: 3400 });
+        }
+      },
+      {
+        id: 'drift-tier-2',
+        title: 'Drift Tier 2 Ready',
+        meta: 'SFX • 784 -> 1174.7 Hz (0.22s)',
+        duration: 0.22,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 783.99, dur: 0.08, type: 'sine', gainVal: 0.16, filterHz: 3000 });
+          synthVoice(ctx, dest, { when: 0.055, freq: 1174.66, dur: 0.13, type: 'triangle', gainVal: 0.19, filterHz: 3400 });
+        }
+      },
+      {
+        id: 'slingshot-burst',
+        title: 'Slingshot Burst',
+        meta: 'SFX • 392 -> 587.3 Hz (0.31s)',
+        duration: 0.31,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 392.0, dur: 0.14, type: 'triangle', gainVal: 0.18, filterHz: 2600 });
+          synthVoice(ctx, dest, { when: 0.06, freq: 587.33, dur: 0.22, type: 'triangle', gainVal: 0.21, filterHz: 3200 });
+        }
+      },
+      {
+        id: 'suspension-thump',
+        title: 'Suspension Thump',
+        meta: 'SFX • 68 Hz sine sub-punch (0.14s)',
+        duration: 0.14,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 68, dur: 0.11, type: 'sine', gainVal: 0.24, filterHz: 240 });
+        }
+      },
+      {
+        id: 'speed-trap',
+        title: 'Speed Trap',
+        meta: 'SFX • 1046.5 -> 1174.7 Hz (0.23s)',
+        duration: 0.23,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 1046.5, dur: 0.065, type: 'sine', gainVal: 0.16, filterHz: 3400 });
+          synthVoice(ctx, dest, { when: 0.06, freq: 1174.66, dur: 0.14, type: 'triangle', gainVal: 0.19, filterHz: 3600 });
+        }
+      },
+      {
+        id: 'speed-trap-record',
+        title: 'Speed Trap New Best',
+        meta: 'SFX • 1046.5 -> 1568 Hz (0.23s)',
+        duration: 0.23,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 1046.5, dur: 0.065, type: 'sine', gainVal: 0.16, filterHz: 3400 });
+          synthVoice(ctx, dest, { when: 0.06, freq: 1567.98, dur: 0.14, type: 'triangle', gainVal: 0.19, filterHz: 3600 });
+        }
+      },
+      {
+        id: 'rank-up',
+        title: 'Position Rank Up',
+        meta: 'SFX • D major arpeggio (0.50s)',
+        duration: 0.50,
+        render(ctx, dest) {
+          [587.33, 739.99, 880.0, 1174.66].forEach((f, idx) => {
+            synthVoice(ctx, dest, { when: idx * 0.075, freq: f, dur: 0.24, type: 'triangle', gainVal: 0.18, filterHz: 3200 });
+          });
+        }
+      },
+      {
+        id: 'finish-fanfare-podium',
+        title: 'Finish Fanfare (Podium)',
+        meta: 'SFX • 5-note C major fanfare (0.80s)',
+        duration: 0.80,
+        render(ctx, dest) {
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+            synthVoice(ctx, dest, { when: idx * 0.105, freq: f, dur: 0.34, type: 'triangle', gainVal: 0.24, filterHz: 2900 });
+          });
+        }
+      },
+      {
+        id: 'finish-fanfare-other',
+        title: 'Finish Fanfare (Non-Podium)',
+        meta: 'SFX • 3-note cadence (0.60s)',
+        duration: 0.60,
+        render(ctx, dest) {
+          [392.0, 349.23, 329.63].forEach((f, idx) => {
+            synthVoice(ctx, dest, { when: idx * 0.105, freq: f, dur: 0.34, type: 'triangle', gainVal: 0.22, filterHz: 2900 });
+          });
+        }
+      },
+      {
+        id: 'ui-back',
+        title: 'UI Back',
+        meta: 'SFX • 330 Hz triangle (0.11s)',
+        duration: 0.11,
+        render(ctx, dest) { synthVoice(ctx, dest, { when: 0, freq: 330, dur: 0.085, type: 'triangle', gainVal: 0.14, filterHz: 1600 }); }
+      },
+      {
+        id: 'ui-error',
+        title: 'UI Error',
+        meta: 'SFX • 220 -> 174.6 Hz sawtooth (0.21s)',
+        duration: 0.21,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 220, dur: 0.08, type: 'sawtooth', gainVal: 0.14, filterHz: 900 });
+          synthVoice(ctx, dest, { when: 0.065, freq: 174.61, dur: 0.12, type: 'sawtooth', gainVal: 0.14, filterHz: 780 });
+        }
+      },
+      {
+        id: 'empty-nitro',
+        title: 'Empty Nitro Warning',
+        meta: 'SFX • 196 -> 146.8 Hz triangle (0.18s)',
+        duration: 0.18,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 196, dur: 0.075, type: 'triangle', gainVal: 0.16, filterHz: 1100 });
+          synthVoice(ctx, dest, { when: 0.06, freq: 146.83, dur: 0.095, type: 'triangle', gainVal: 0.14, filterHz: 900 });
+        }
+      },
+      {
+        id: 'exhaust-burble',
+        title: 'Exhaust Liftoff Burble',
+        meta: 'SFX • Dual sawtooth pops (0.15s)',
+        duration: 0.15,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0, freq: 92, dur: 0.065, type: 'sawtooth', gainVal: 0.18, filterHz: 480 });
+          synthVoice(ctx, dest, { when: 0.055, freq: 78, dur: 0.07, type: 'sawtooth', gainVal: 0.15, filterHz: 420 });
+        }
+      },
+      {
+        id: 'turbo-flutter',
+        title: 'Turbo Wastegate Flutter',
+        meta: 'SFX • 1850 -> 1420 Hz sine (0.15s)',
+        duration: 0.15,
+        render(ctx, dest) {
+          synthVoice(ctx, dest, { when: 0.02, freq: 1850, dur: 0.045, type: 'sine', gainVal: 0.14, filterHz: 3400 });
+          synthVoice(ctx, dest, { when: 0.07, freq: 1420, dur: 0.045, type: 'sine', gainVal: 0.10, filterHz: 2900 });
+        }
+      }
+    ];
+
+    function encodeWavPcm16(audioBuffer) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const numFrames = audioBuffer.length;
+      const bytesPerSample = 2;
+      const blockAlign = numChannels * bytesPerSample;
+      const dataSize = numFrames * blockAlign;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      const writeAscii = (offset, text) => {
+        for (let i = 0; i < text.length; i++) {
+          view.setUint8(offset + i, text.charCodeAt(i));
+        }
+      };
+
+      writeAscii(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeAscii(8, 'WAVE');
+      writeAscii(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * blockAlign, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, 16, true);
+      writeAscii(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      const channels = [];
+      for (let ch = 0; ch < numChannels; ch++) {
+        channels.push(audioBuffer.getChannelData(ch));
+      }
+
+      let offset = 44;
+      for (let i = 0; i < numFrames; i++) {
+        for (let ch = 0; ch < numChannels; ch++) {
+          const sample = Math.max(-1, Math.min(1, channels[ch][i]));
+          const int16 = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+          view.setInt16(offset, int16, true);
+          offset += 2;
+        }
+      }
+
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    async function renderCueBuffer(cue, sampleRate) {
+      const length = Math.max(1, Math.round(cue.duration * sampleRate));
+      const offline = new OfflineAudioContext(2, length, sampleRate);
+      const master = offline.createGain();
+      master.gain.value = 1.0;
+      master.connect(offline.destination);
+      cue.render(offline, master);
+      return offline.startRendering();
+    }
+
+    let previewCtx = null;
+    async function previewCue(cue) {
+      const sampleRate = Number(document.getElementById('sampleRate').value) || 48000;
+      const status = document.getElementById('status');
+      status.textContent = `Rendering ${cue.id}...`;
+      const buffer = await renderCueBuffer(cue, sampleRate);
+      if (!previewCtx) previewCtx = new AudioContext();
+      if (previewCtx.state === 'suspended') await previewCtx.resume();
+      const src = previewCtx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(previewCtx.destination);
+      src.start();
+      status.textContent = `Playing ${cue.id} (${buffer.duration.toFixed(2)}s)`;
+    }
+
+    async function downloadCue(cue) {
+      const sampleRate = Number(document.getElementById('sampleRate').value) || 48000;
+      const status = document.getElementById('status');
+      status.textContent = `Encoding ${cue.id}.wav...`;
+      const buffer = await renderCueBuffer(cue, sampleRate);
+      const blob = encodeWavPcm16(buffer);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cue.id}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      status.textContent = `Saved ${cue.id}.wav (${(blob.size / 1024).toFixed(1)} KB)`;
+    }
+
+    const grid = document.getElementById('cueGrid');
+    for (const cue of AUDIO_CUES) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-title">${cue.title}</div>
+        <div class="card-meta">${cue.meta}</div>
+        <div class="card-actions">
+          <button type="button" data-action="preview">Preview</button>
+          <button type="button" data-action="download" class="primary">Download .wav</button>
+        </div>
+      `;
+      card.querySelector('[data-action="preview"]').addEventListener('click', () => previewCue(cue));
+      card.querySelector('[data-action="download"]').addEventListener('click', () => downloadCue(cue));
+      grid.appendChild(card);
+    }
+
+    document.getElementById('exportAll').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        for (const cue of AUDIO_CUES) {
+          await downloadCue(cue);
+          await new Promise((r) => setTimeout(r, 120));
+        }
+        document.getElementById('status').textContent = `Exported ${AUDIO_CUES.length} WAV stems`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

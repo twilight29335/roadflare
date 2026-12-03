@@ -2,9 +2,30 @@ import { getMinimapLayout } from '../track/TrackSampler.js';
 import { TRACK_DEFINITIONS } from '../track/TrackDefinitions.js';
 import { DEFAULT_TRACK_ORDER, PODIUM_RANK } from '../core/SaveSystem.js';
 import { formatKeyCode } from '../core/InputManager.js';
+import { VEHICLE_TUNING_CONFIG } from '../config/GameConfig.js';
 import { ICO } from './icons.js';
 
 export const KM_TO_MILES = 0.621371;
+
+const _minimapPt = { x: 0, y: 0 };
+const _ghostSample = {
+  position: { x: 0, y: 0, z: 0 },
+  tangent: { x: 0, y: 0, z: -1 },
+  flatTangent: { x: 0, y: 0, z: -1 },
+  right: { x: 1, y: 0, z: 0 },
+  flatRight: { x: 1, y: 0, z: 0 },
+  up: { x: 0, y: 1, z: 0 }
+};
+
+function restartCssAnimation(el, className) {
+  if (!el) return;
+  el.classList.remove(className);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => el.classList.add(className));
+  } else {
+    el.classList.add(className);
+  }
+}
 
 export function formatSpeedValue(kmh, speedUnit = 'kmh') {
   const val = typeof kmh === 'number' && Number.isFinite(kmh) ? Math.max(0, kmh) : 0;
@@ -32,7 +53,7 @@ export function buildCountdownGoalLine({
   mode = 'race',
   cupMeta = null,
   unlockedTracks = [],
-  quickPlayUnlockAll = false,
+  quickPlayUnlockAll = true,
   pbTimeSec = null
 } = {}) {
   if (!trackDef) return '';
@@ -201,6 +222,7 @@ export function createHudController({
   let speedLinesEnabled = true;
   let speedUnit = 'kmh';
   let drivingHintsEnabled = true;
+  let reducedMotionEnabled = false;
   let currentCamMode = 'chase-near';
   let lastDeviceKeySignature = '';
   let lastLapLabelLoop = null;
@@ -549,7 +571,7 @@ export function createHudController({
     syncDeviceChipLabels();
   }
 
-  function setHudPreferences({ speedUnit: nextUnit, drivingHints, speedLines } = {}) {
+  function setHudPreferences({ speedUnit: nextUnit, drivingHints, speedLines, reducedMotion } = {}) {
     if (nextUnit === 'kmh' || nextUnit === 'mph') {
       speedUnit = nextUnit;
       if (elSpeedUnit) elSpeedUnit.textContent = getSpeedUnitLabel(speedUnit);
@@ -566,6 +588,9 @@ export function createHudController({
     if (typeof speedLines === 'boolean') {
       setSpeedLinesEnabled(speedLines);
     }
+    if (typeof reducedMotion === 'boolean') {
+      reducedMotionEnabled = reducedMotion;
+    }
     lastDeviceKeySignature = '';
     syncDeviceChipLabels();
   }
@@ -573,9 +598,7 @@ export function createHudController({
   function triggerEmptyNitroWarning() {
     emptyNitroWarnTimer = 0.55;
     if (elNitroWrap) {
-      elNitroWrap.classList.remove('empty-warn');
-      void elNitroWrap.offsetWidth;
-      elNitroWrap.classList.add('empty-warn');
+      restartCssAnimation(elNitroWrap, 'empty-warn');
     }
   }
 
@@ -802,10 +825,8 @@ export function createHudController({
     if (elPosPlate) {
       setClass(elPosPlate, 'leader', !isTimeAttack && sst.playerRank === 1);
       setClass(elPosPlate, 'podium', !isTimeAttack && (sst.playerRank === 2 || sst.playerRank === 3));
-      if (!isTimeAttack && lastRank !== null && lastRank !== sst.playerRank) {
-        elPosPlate.classList.remove('rank-pop');
-        void elPosPlate.offsetWidth;
-        elPosPlate.classList.add('rank-pop');
+      if (!isTimeAttack && lastRank !== null && lastRank !== sst.playerRank && !reducedMotionEnabled) {
+        restartCssAnimation(elPosPlate, 'rank-pop');
       }
       lastRank = sst.playerRank;
     }
@@ -924,7 +945,10 @@ export function createHudController({
     if (elTachArc) {
       const dashLen = rpmNorm * TACH_MAX_DASH;
       setAttr(elTachArc, 'stroke-dasharray', `${dashLen.toFixed(1)} ${TACH_CIRCUMFERENCE.toFixed(1)}`);
-      const isLaunchSweet = sst.raceState === 'COUNTDOWN' && rpmNorm >= 0.54 && rpmNorm <= 0.88;
+      const isLaunchSweet =
+        sst.raceState === 'COUNTDOWN' &&
+        rpmNorm >= VEHICLE_TUNING_CONFIG.launchSweetSpotMinRpmNorm &&
+        rpmNorm <= VEHICLE_TUNING_CONFIG.launchSweetSpotMaxRpmNorm;
       setAttr(
         elTachArc,
         'stroke',
@@ -945,7 +969,9 @@ export function createHudController({
 
     if (shiftLeds.length > 0) {
       const activeLeds = Math.floor(Math.max(0, (rpmNorm - 0.36) / 0.58) * shiftLeds.length);
-      const isRedlineBlink = rpmNorm > 0.90 && Math.floor(performance.now() * 0.018) % 2 === 0;
+      const isRedlineBlink =
+        rpmNorm > 0.90 &&
+        (reducedMotionEnabled || Math.floor(performance.now() * 0.018) % 2 === 0);
       for (let i = 0; i < shiftLeds.length; i++) {
         const led = shiftLeds[i];
         const on = isRedlineBlink || i < activeLeds;
@@ -1016,9 +1042,9 @@ export function createHudController({
         if (txt !== lastCountdownDisplayed) {
           lastCountdownDisplayed = txt;
           setText(elCountdown, txt);
-          elCountdown.classList.remove('pop');
-          void elCountdown.offsetWidth;
-          elCountdown.classList.add('pop');
+          if (!reducedMotionEnabled) {
+            restartCssAnimation(elCountdown, 'pop');
+          }
         }
       } else if (sst.goBannerTimer > 0) {
         setClass(elCountdown, 'hidden', false);
@@ -1026,9 +1052,9 @@ export function createHudController({
         if (lastCountdownDisplayed !== 'GO!') {
           lastCountdownDisplayed = 'GO!';
           setText(elCountdown, 'GO!');
-          elCountdown.classList.remove('pop');
-          void elCountdown.offsetWidth;
-          elCountdown.classList.add('pop');
+          if (!reducedMotionEnabled) {
+            restartCssAnimation(elCountdown, 'pop');
+          }
         }
       } else {
         setClass(elCountdown, 'hidden', true);
@@ -1038,8 +1064,10 @@ export function createHudController({
     if (elLaunchMeter && elLaunchHint) {
       if (sst.raceState === 'COUNTDOWN') {
         setClass(elLaunchMeter, 'hidden', false);
-        const inZone = pst.rpmNorm >= 0.54 && pst.rpmNorm <= 0.88;
-        const overRev = pst.rpmNorm > 0.88;
+        const inZone =
+          pst.rpmNorm >= VEHICLE_TUNING_CONFIG.launchSweetSpotMinRpmNorm &&
+          pst.rpmNorm <= VEHICLE_TUNING_CONFIG.launchSweetSpotMaxRpmNorm;
+        const overRev = pst.rpmNorm > VEHICLE_TUNING_CONFIG.launchSweetSpotMaxRpmNorm;
         setClass(elLaunchMeter, 'ready', inZone);
         setClass(elLaunchMeter, 'overrev', overRev);
         setStyle(elLaunchNeedle, 'left', `${(rpmNorm * 100).toFixed(1)}%`);
@@ -1277,14 +1305,20 @@ export function createHudController({
         }
       }
       if (minimapGhostEl && activeSampledTrack && isTimeAttack) {
-        const gs = activeSampledTrack.getSampleAtDistance(sst.goldGhostDistanceMeters || 0);
-        const gp = minimapLayout.worldToMap(gs.position.x, gs.position.z);
+        const gs = activeSampledTrack.getSampleAtDistanceInto
+          ? activeSampledTrack.getSampleAtDistanceInto(sst.goldGhostDistanceMeters || 0, _ghostSample)
+          : activeSampledTrack.getSampleAtDistance(sst.goldGhostDistanceMeters || 0);
+        const gp = minimapLayout.worldToMapInto
+          ? minimapLayout.worldToMapInto(gs.position.x, gs.position.z, _minimapPt)
+          : minimapLayout.worldToMap(gs.position.x, gs.position.z);
         setAttr(minimapGhostEl, 'cx', gp.x.toFixed(1));
         setAttr(minimapGhostEl, 'cy', gp.y.toFixed(1));
       }
       if (minimapPlayerArrow) {
         const pPos = raceSession.racers[0].carWrapper.carPhysicsRoot.position;
-        const mp = minimapLayout.worldToMap(pPos.x, pPos.z);
+        const mp = minimapLayout.worldToMapInto
+          ? minimapLayout.worldToMapInto(pPos.x, pPos.z, _minimapPt)
+          : minimapLayout.worldToMap(pPos.x, pPos.z);
         const deg = (-pst.headingYawRad * 180) / Math.PI;
         setAttr(
           minimapPlayerArrow,
@@ -1296,7 +1330,9 @@ export function createHudController({
         const dot = minimapDots[i];
         if (!dot) continue;
         const pos = raceSession.racers[i].carWrapper.carPhysicsRoot.position;
-        const mp = minimapLayout.worldToMap(pos.x, pos.z);
+        const mp = minimapLayout.worldToMapInto
+          ? minimapLayout.worldToMapInto(pos.x, pos.z, _minimapPt)
+          : minimapLayout.worldToMap(pos.x, pos.z);
         setAttr(dot, 'cx', mp.x.toFixed(1));
         setAttr(dot, 'cy', mp.y.toFixed(1));
       }

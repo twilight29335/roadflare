@@ -128,6 +128,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     const src = assetManager?.getTexture(key);
     if (!src) return null;
     const t = src.clone();
+    t.userData.ownedByScene = true;
     t.repeat.set(rx, ry);
     t.needsUpdate = true;
     return t;
@@ -397,6 +398,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     let waterNormalMap = null;
     if (srcWaterNor) {
       waterNormalMap = srcWaterNor.clone();
+      waterNormalMap.userData.ownedByScene = true;
       waterNormalMap.wrapS = THREE.RepeatWrapping;
       waterNormalMap.wrapT = THREE.RepeatWrapping;
       waterNormalMap.repeat.set(36, 54);
@@ -416,6 +418,7 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     });
 
     if (waterNormalMap) {
+      // UNITY: Rebuild in URP Shader Graph (Vertex sine swell + dual-scrolling normal maps + Fresnel sky lerp; see UNITY_PORTING_GUIDE.md).
       waterMat.customProgramCacheKey = () => 'horizon_coastal_water_v2';
       waterMat.onBeforeCompile = (shader) => {
         shader.uniforms.uWaterTime = waterUniforms.uWaterTime;
@@ -488,54 +491,56 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
   }
 
   // Note: 2K Poly Haven Pure Sky HDRIs already provide photorealistic volumetric cumulus clouds;
-  // omitting the blocky rectangular platformer cloud cubes prevents sky clutter & arch clipping
-  const cloudInst = null;
-  const cloudStates = [];
+  // omitting blocky rectangular platformer cloud cubes prevents sky clutter & arch clipping.
 
   // =========================================================================
   // 4. COUNTY FAIR HOT-AIR BALLOONS (Striped 3D Envelopes + Gondola Baskets)
   // =========================================================================
   // Only the countryside has the county fair, and a few balloons read as scenery rather than clutter.
   const balloonCount = isDesert || isTown ? 0 : 3;
-  const envGeo = createBalloonEnvelopeGeometry();
-  const envMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.62,
-    metalness: 0.04,
-    emissive: 0x3b1806,
-    emissiveIntensity: 0.14
-  });
-  const balloonEnvInst = new THREE.InstancedMesh(envGeo, envMat, balloonCount);
-  balloonEnvInst.frustumCulled = false;
-  balloonEnvInst.name = 'FairBalloonEnvelopes';
-
-  const basketGeo = new THREE.BoxGeometry(1.35, 1.15, 1.35);
-  const basketMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.88 });
-  const balloonBasketInst = new THREE.InstancedMesh(basketGeo, basketMat, balloonCount);
-  balloonBasketInst.frustumCulled = false;
-  balloonBasketInst.name = 'FairBalloonBaskets';
-
   const balloonPalette = [0xff5a1f, 0x00b4d8, 0xf59e0b, 0xe11d48, 0x10b981, 0x8b5cf6, 0xf97316];
   const balloonStates = [];
+  let balloonEnvInst = null;
+  let balloonBasketInst = null;
 
-  for (let i = 0; i < balloonCount; i++) {
-    const ang = (i / balloonCount) * Math.PI * 2 + 0.85;
-    const rScale = 0.55 + (i % 3) * 0.18;
-    const st = {
-      ang,
-      rx: Math.max(340, baseRx * rScale),
-      rz: Math.max(340, baseRz * rScale),
-      baseY: avgTrackY + 82 + (i % 4) * 20,
-      scale: 2.35 + (i % 3) * 0.45,
-      phase: i * 1.37,
-      driftSpeed: 0.008 + (i % 3) * 0.003
-    };
-    balloonStates.push(st);
-    _col.setHex(balloonPalette[i % balloonPalette.length]);
-    balloonEnvInst.setColorAt(i, _col);
+  if (balloonCount > 0) {
+    const envGeo = createBalloonEnvelopeGeometry();
+    const envMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.62,
+      metalness: 0.04,
+      emissive: 0x3b1806,
+      emissiveIntensity: 0.14
+    });
+    balloonEnvInst = new THREE.InstancedMesh(envGeo, envMat, balloonCount);
+    balloonEnvInst.frustumCulled = false;
+    balloonEnvInst.name = 'FairBalloonEnvelopes';
+
+    const basketGeo = new THREE.BoxGeometry(1.35, 1.15, 1.35);
+    const basketMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.88 });
+    balloonBasketInst = new THREE.InstancedMesh(basketGeo, basketMat, balloonCount);
+    balloonBasketInst.frustumCulled = false;
+    balloonBasketInst.name = 'FairBalloonBaskets';
+
+    for (let i = 0; i < balloonCount; i++) {
+      const ang = (i / balloonCount) * Math.PI * 2 + 0.85;
+      const rScale = 0.55 + (i % 3) * 0.18;
+      const st = {
+        ang,
+        rx: Math.max(340, baseRx * rScale),
+        rz: Math.max(340, baseRz * rScale),
+        baseY: avgTrackY + 82 + (i % 4) * 20,
+        scale: 2.35 + (i % 3) * 0.45,
+        phase: i * 1.37,
+        driftSpeed: 0.008 + (i % 3) * 0.003
+      };
+      balloonStates.push(st);
+      _col.setHex(balloonPalette[i % balloonPalette.length]);
+      balloonEnvInst.setColorAt(i, _col);
+    }
+    if (balloonEnvInst.instanceColor) balloonEnvInst.instanceColor.needsUpdate = true;
+    group.add(balloonEnvInst, balloonBasketInst);
   }
-  if (balloonEnvInst.instanceColor) balloonEnvInst.instanceColor.needsUpdate = true;
-  group.add(balloonEnvInst, balloonBasketInst);
 
   // =========================================================================
   // 5. SOARING BIRD FLOCKS (Seagulls on Coast / Hawks over Valley & Canyon)
@@ -583,40 +588,29 @@ export function buildHorizonBackdrop(sampledTrack, trackDef, assetManager) {
     animTime += dt;
     waterUniforms.uWaterTime.value = animTime;
 
-    if (cloudInst) {
-      for (let i = 0; i < cloudStates.length; i++) {
-        const c = cloudStates[i];
-        c.ang += c.angSpeed * dt;
-        _dummy.position.set(cx + Math.cos(c.ang) * c.rx, c.y, cz + Math.sin(c.ang) * c.rz);
-        _dummy.rotation.set(0, c.rotY + c.ang, 0);
-        _dummy.scale.set(c.sx, c.sy, c.sz);
+    if (balloonEnvInst && balloonBasketInst) {
+      for (let i = 0; i < balloonStates.length; i++) {
+        const b = balloonStates[i];
+        b.ang += b.driftSpeed * dt;
+        const bx = cx + Math.cos(b.ang) * b.rx;
+        const bz = cz + Math.sin(b.ang) * b.rz;
+        const by = b.baseY + Math.sin(animTime * 0.85 + b.phase) * 2.6;
+        const swayZ = Math.sin(animTime * 0.65 + b.phase) * 0.04;
+
+        _dummy.position.set(bx, by, bz);
+        _dummy.rotation.set(0, b.ang * 2.0, swayZ);
+        _dummy.scale.setScalar(b.scale);
         _dummy.updateMatrix();
-        cloudInst.setMatrixAt(i, _dummy.matrix);
+        balloonEnvInst.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.position.set(bx, by - 1.15 * b.scale, bz);
+        _dummy.scale.setScalar(b.scale * 0.85);
+        _dummy.updateMatrix();
+        balloonBasketInst.setMatrixAt(i, _dummy.matrix);
       }
-      cloudInst.instanceMatrix.needsUpdate = true;
+      balloonEnvInst.instanceMatrix.needsUpdate = true;
+      balloonBasketInst.instanceMatrix.needsUpdate = true;
     }
-
-    for (let i = 0; i < balloonStates.length; i++) {
-      const b = balloonStates[i];
-      b.ang += b.driftSpeed * dt;
-      const bx = cx + Math.cos(b.ang) * b.rx;
-      const bz = cz + Math.sin(b.ang) * b.rz;
-      const by = b.baseY + Math.sin(animTime * 0.85 + b.phase) * 2.6;
-      const swayZ = Math.sin(animTime * 0.65 + b.phase) * 0.04;
-
-      _dummy.position.set(bx, by, bz);
-      _dummy.rotation.set(0, b.ang * 2.0, swayZ);
-      _dummy.scale.setScalar(b.scale);
-      _dummy.updateMatrix();
-      balloonEnvInst.setMatrixAt(i, _dummy.matrix);
-
-      _dummy.position.set(bx, by - 1.15 * b.scale, bz);
-      _dummy.scale.setScalar(b.scale * 0.85);
-      _dummy.updateMatrix();
-      balloonBasketInst.setMatrixAt(i, _dummy.matrix);
-    }
-    balloonEnvInst.instanceMatrix.needsUpdate = true;
-    balloonBasketInst.instanceMatrix.needsUpdate = true;
 
     for (let i = 0; i < birdStates.length; i++) {
       const bd = birdStates[i];

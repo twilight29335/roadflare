@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSeededRng, resolveSeedOverride } from '../core/SeededRng.js';
 
 const _dummy = new THREE.Object3D();
 const _col = new THREE.Color();
@@ -92,6 +93,7 @@ function getSoftSmokeTexture() {
  * - Asphalt drift skid marks (pooled ring-buffer quads)
  */
 export function createVfxManager({ scene, assetManager }) {
+  const rng = createSeededRng(resolveSeedOverride(0x3a91c5));
   const vfxGroup = new THREE.Group();
   vfxGroup.name = 'VfxPoolGroup';
   scene.add(vfxGroup);
@@ -114,6 +116,7 @@ export function createVfxManager({ scene, assetManager }) {
     depthWrite: false,
     side: THREE.DoubleSide
   });
+  // UNITY: Rebuild in URP VFX Graph / ParticleSystem (Color-over-Lifetime alpha fade on SmokePool; see UNITY_PORTING_GUIDE.md).
   smokeMat.customProgramCacheKey = () => 'horizon_soft_smoke_v1';
   smokeMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -229,9 +232,9 @@ export function createVfxManager({ scene, assetManager }) {
   const MOTE_COUNT = 120;
   const motePositions = new Float32Array(MOTE_COUNT * 3);
   for (let i = 0; i < MOTE_COUNT; i++) {
-    motePositions[i * 3 + 0] = (Math.random() - 0.5) * 44;
-    motePositions[i * 3 + 1] = Math.random() * 14;
-    motePositions[i * 3 + 2] = (Math.random() - 0.5) * 44;
+    motePositions[i * 3 + 0] = (rng() - 0.5) * 44;
+    motePositions[i * 3 + 1] = rng() * 14;
+    motePositions[i * 3 + 2] = (rng() - 0.5) * 44;
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
@@ -249,6 +252,7 @@ export function createVfxManager({ scene, assetManager }) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
+  // UNITY: Rebuild in URP VFX Graph / ParticleSystem (Camera-wrapped World-Space Box + Soft Distance Fade; see UNITY_PORTING_GUIDE.md).
   moteMat.customProgramCacheKey = () => 'horizon_air_motes_v3';
   moteMat.onBeforeCompile = (shader) => {
     shader.uniforms.uMoteTime = moteUniforms.uMoteTime;
@@ -324,14 +328,14 @@ export function createVfxManager({ scene, assetManager }) {
     smokeCursor = (smokeCursor + 1) % SMOKE_MAX;
     p.alive = true;
     p.age = 0;
-    p.life = 0.52 + Math.random() * 0.34;
-    p.x = x + (Math.random() - 0.5) * 0.35;
+    p.life = 0.52 + rng() * 0.34;
+    p.x = x + (rng() - 0.5) * 0.35;
     p.y = y + 0.2;
-    p.z = z + (Math.random() - 0.5) * 0.35;
-    p.vx = vx * 0.14 + (Math.random() - 0.5) * 1.1;
-    p.vy = 0.85 + Math.random() * 0.75;
-    p.vz = vz * 0.14 + (Math.random() - 0.5) * 1.1;
-    p.scale = 0.52 + Math.random() * 0.28;
+    p.z = z + (rng() - 0.5) * 0.35;
+    p.vx = vx * 0.14 + (rng() - 0.5) * 1.1;
+    p.vy = 0.85 + rng() * 0.75;
+    p.vz = vz * 0.14 + (rng() - 0.5) * 1.1;
+    p.scale = 0.52 + rng() * 0.28;
     p.baseHex = colorHex;
     smokeAlphaArr[idx] = 0.85;
     smokeAlphaAttr.needsUpdate = true;
@@ -349,15 +353,15 @@ export function createVfxManager({ scene, assetManager }) {
       sparkCursor = (sparkCursor + 1) % SPARK_MAX;
       p.alive = true;
       p.age = 0;
-      p.life = 0.22 + Math.random() * 0.25;
+      p.life = 0.22 + rng() * 0.25;
       p.gravity = 18.0;
       p.x = x;
       p.y = y;
       p.z = z;
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 4 + Math.random() * (9 + intensity * 8);
+      const ang = rng() * Math.PI * 2;
+      const spd = 4 + rng() * (9 + intensity * 8);
       p.vx = Math.cos(ang) * spd;
-      p.vy = 2.5 + Math.random() * 5.5;
+      p.vy = 2.5 + rng() * 5.5;
       p.vz = Math.sin(ang) * spd;
       p.sx = 1.0;
       p.sz = 1.0;
@@ -374,15 +378,15 @@ export function createVfxManager({ scene, assetManager }) {
       sparkCursor = (sparkCursor + 1) % SPARK_MAX;
       p.alive = true;
       p.age = 0;
-      p.life = 0.95 + Math.random() * 0.55;
+      p.life = 0.95 + rng() * 0.55;
       p.gravity = 7.5;
-      p.x = x + (Math.random() - 0.5) * 6.0;
-      p.y = y + 3.2 + Math.random() * 2.5;
-      p.z = z + (Math.random() - 0.5) * 6.0;
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 2.5 + Math.random() * 6.5;
+      p.x = x + (rng() - 0.5) * 6.0;
+      p.y = y + 3.2 + rng() * 2.5;
+      p.z = z + (rng() - 0.5) * 6.0;
+      const ang = rng() * Math.PI * 2;
+      const spd = 2.5 + rng() * 6.5;
       p.vx = Math.cos(ang) * spd;
-      p.vy = 4.5 + Math.random() * 5.5;
+      p.vy = 4.5 + rng() * 5.5;
       p.vz = Math.sin(ang) * spd;
       p.sx = 2.1;
       p.sz = 0.45;
@@ -407,17 +411,17 @@ export function createVfxManager({ scene, assetManager }) {
     sparkCursor = (sparkCursor + 1) % SPARK_MAX;
     p.alive = true;
     p.age = 0;
-    p.life = 0.11 + Math.random() * 0.07;
+    p.life = 0.11 + rng() * 0.07;
     p.gravity = 1.2;
-    p.x = x + (Math.random() - 0.5) * 0.24;
-    p.y = y + 0.34 + (Math.random() - 0.5) * 0.10;
-    p.z = z + (Math.random() - 0.5) * 0.24;
-    p.vx = backX * (7 + Math.random() * 5) + (Math.random() - 0.5) * 1.4;
-    p.vy = 0.3 + Math.random() * 0.8;
-    p.vz = backZ * (7 + Math.random() * 5) + (Math.random() - 0.5) * 1.4;
+    p.x = x + (rng() - 0.5) * 0.24;
+    p.y = y + 0.34 + (rng() - 0.5) * 0.10;
+    p.z = z + (rng() - 0.5) * 0.24;
+    p.vx = backX * (7 + rng() * 5) + (rng() - 0.5) * 1.4;
+    p.vy = 0.3 + rng() * 0.8;
+    p.vz = backZ * (7 + rng() * 5) + (rng() - 0.5) * 1.4;
     p.sx = 0.70;
     p.sz = 0.30;
-    _col.setHex(Math.random() > 0.35 ? 0x00e5ff : 0x38bdf8);
+    _col.setHex(rng() > 0.35 ? 0x00e5ff : 0x38bdf8);
     sparkInst.setColorAt(idx, _col);
     if (sparkInst.instanceColor) sparkInst.instanceColor.needsUpdate = true;
   }
@@ -428,16 +432,20 @@ export function createVfxManager({ scene, assetManager }) {
     sparkCursor = (sparkCursor + 1) % SPARK_MAX;
     p.alive = true;
     p.age = 0;
-    p.life = 0.14 + Math.random() * 0.08;
-    p.gravity = 6.5;
-    p.x = x;
-    p.y = y + 0.18;
-    p.z = z;
-    p.vx = backX * (5 + Math.random() * 4) + (Math.random() - 0.5) * 2.2;
-    p.vy = 1.2 + Math.random() * 1.6;
-    p.vz = backZ * (5 + Math.random() * 4) + (Math.random() - 0.5) * 2.2;
-    p.sx = 0.72;
-    p.sz = 0.42;
+    p.life = 0.22 + rng() * 0.10;
+    p.gravity = 5.8;
+    const sideX = -backZ;
+    const sideZ = backX;
+    const spread = (rng() - 0.5) * 6.5;
+    const backSpeed = 6.5 + rng() * 5.5;
+    p.x = x + sideX * ((rng() - 0.5) * 0.6);
+    p.y = y + 0.22;
+    p.z = z + sideZ * ((rng() - 0.5) * 0.6);
+    p.vx = backX * backSpeed + sideX * spread;
+    p.vy = 1.5 + rng() * 2.2;
+    p.vz = backZ * backSpeed + sideZ * spread;
+    p.sx = 1.35;
+    p.sz = 0.95;
     _col.setHex(tier >= 2 ? 0x00e5ff : 0xfacc15);
     sparkInst.setColorAt(idx, _col);
     if (sparkInst.instanceColor) sparkInst.instanceColor.needsUpdate = true;

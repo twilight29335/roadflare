@@ -5,6 +5,23 @@ const _tmpA = new THREE.Vector3();
 const _tmpB = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 
+function lerpVec3Into(outV, a, b, t, normalize = false) {
+  let x = a.x + (b.x - a.x) * t;
+  let y = a.y + (b.y - a.y) * t;
+  let z = a.z + (b.z - a.z) * t;
+  if (normalize) {
+    const len = Math.hypot(x, y, z);
+    if (len > 1e-8) {
+      x /= len;
+      y /= len;
+      z /= len;
+    }
+  }
+  outV.x = x;
+  outV.y = y;
+  outV.z = z;
+}
+
 /**
  * Spatial-hashed 3D Spline Track Sampler (supports closed circuit loops AND open sprints,
  * 3D elevation, banking, curvature, curbs, checkpoints, and O(1) terrain/prop distance queries).
@@ -107,6 +124,8 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     const crossY = tPrev.z * tNext.x - tPrev.x * tNext.z; // >0 = turning right? Check:
     // Let's verify: tPrev = (0,0,-1), turning right => tNext = (0.1, 0, -0.995)
     // tPrev.x*tNext.z - tPrev.z*tNext.x = 0 - (-1)*(0.1) = +0.1 (right turn -> negative curvature, left -> positive)
+    // UNITY: Right-handed Three.js uses -Z forward, +X right, +Y up (`curvature > 0` = left turn).
+    // In Unity left-handed (+Z forward, +X right), negate X on export or compute `yaw = Math.atan2(fwd.x, fwd.z)`.
     const rightSign = tPrev.x * tNext.z - tPrev.z * tNext.x;
     const dot = THREE.MathUtils.clamp(tPrev.x * tNext.x + tPrev.z * tNext.z, -1, 1);
     const angle = Math.acos(dot);
@@ -226,14 +245,21 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     const s0 = rawSamples[i0];
     const s1 = rawSamples[i1];
 
-    out.position.copy(s0.position).lerp(s1.position, frac);
-    out.tangent.copy(s0.tangent).lerp(s1.tangent, frac).normalize();
-    out.flatTangent.set(out.tangent.x, 0, out.tangent.z);
-    if (out.flatTangent.lengthSq() < 1e-6) out.flatTangent.set(0, 0, -1);
-    else out.flatTangent.normalize();
-    out.right.copy(s0.right).lerp(s1.right, frac).normalize();
-    out.flatRight.copy(s0.flatRight).lerp(s1.flatRight, frac).normalize();
-    out.up.copy(s0.up).lerp(s1.up, frac).normalize();
+    lerpVec3Into(out.position, s0.position, s1.position, frac);
+    lerpVec3Into(out.tangent, s0.tangent, s1.tangent, frac, true);
+    const ftLen = Math.hypot(out.tangent.x, out.tangent.z);
+    if (ftLen < 1e-3) {
+      out.flatTangent.x = 0;
+      out.flatTangent.y = 0;
+      out.flatTangent.z = -1;
+    } else {
+      out.flatTangent.x = out.tangent.x / ftLen;
+      out.flatTangent.y = 0;
+      out.flatTangent.z = out.tangent.z / ftLen;
+    }
+    lerpVec3Into(out.right, s0.right, s1.right, frac, true);
+    lerpVec3Into(out.flatRight, s0.flatRight, s1.flatRight, frac, true);
+    lerpVec3Into(out.up, s0.up, s1.up, frac, true);
 
     out.index = i0;
     out.distanceMeters = d;
@@ -259,11 +285,36 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     });
   }
 
+  const _fwdProj = { t: 0, px: 0, pz: 0, dSq: Infinity };
+  const _bwdProj = { t: 0, px: 0, pz: 0, dSq: Infinity };
+
+  function projectOnSegInto(x, z, a, b, outProj) {
+    const sx = b.position.x - a.position.x;
+    const sz = b.position.z - a.position.z;
+    const lenSq = sx * sx + sz * sz;
+    if (lenSq < 1e-6) {
+      outProj.t = 0;
+      outProj.px = a.position.x;
+      outProj.pz = a.position.z;
+      outProj.dSq = Infinity;
+      return;
+    }
+    const rawT = ((x - a.position.x) * sx + (z - a.position.z) * sz) / lenSq;
+    const ct = THREE.MathUtils.clamp(rawT, 0, 1);
+    const px = a.position.x + sx * ct;
+    const pz = a.position.z + sz * ct;
+    const dx = x - px;
+    const dz = z - pz;
+    outProj.t = ct;
+    outProj.px = px;
+    outProj.pz = pz;
+    outProj.dSq = dx * dx + dz * dz;
+  }
+
   /**
-   * Projects a 2D/3D world position onto the track centerline.
-   * If `hintIndex` is provided, searches a local window first (handles overlapping/nearby track sections accurately).
+   * Zero-allocation track projection into caller-provided `out` struct (`J-01`).
    */
-  function projectWorldPosition(x, z, hintIndex = -1) {
+  function projectWorldPositionInto(x, z, hintIndex = -1, out = {}) {
     let bestIdx = -1;
     let bestDistSq = Infinity;
 
@@ -324,42 +375,24 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
       }
     }
 
-    // Refine along the adjacent segment [bestIdx -> nextIdx]
     const s0 = rawSamples[bestIdx];
     const nextIdx = isLoop ? (bestIdx + 1) % N : Math.min(N - 1, bestIdx + 1);
     const prevIdx = isLoop ? (bestIdx - 1 + N) % N : Math.max(0, bestIdx - 1);
 
-    // Pick which neighbor segment (forward or backward) gives closer projection
     let segA = s0;
     let segB = rawSamples[nextIdx];
-    let t = 0;
-
-    function projectOnSeg(a, b) {
-      const sx = b.position.x - a.position.x;
-      const sz = b.position.z - a.position.z;
-      const lenSq = sx * sx + sz * sz;
-      if (lenSq < 1e-6) return { t: 0, px: a.position.x, pz: a.position.z, dSq: Infinity };
-      const rawT = ((x - a.position.x) * sx + (z - a.position.z) * sz) / lenSq;
-      const ct = THREE.MathUtils.clamp(rawT, 0, 1);
-      const px = a.position.x + sx * ct;
-      const pz = a.position.z + sz * ct;
-      const dx = x - px;
-      const dz = z - pz;
-      return { t: ct, px, pz, dSq: dx * dx + dz * dz };
-    }
-
-    const fwdProj = projectOnSeg(s0, rawSamples[nextIdx]);
-    const bwdProj = projectOnSeg(rawSamples[prevIdx], s0);
+    projectOnSegInto(x, z, s0, rawSamples[nextIdx], _fwdProj);
+    projectOnSegInto(x, z, rawSamples[prevIdx], s0, _bwdProj);
 
     let proj;
-    if (bwdProj.dSq < fwdProj.dSq && prevIdx !== bestIdx) {
+    if (_bwdProj.dSq < _fwdProj.dSq && prevIdx !== bestIdx) {
       segA = rawSamples[prevIdx];
       segB = s0;
-      proj = bwdProj;
+      proj = _bwdProj;
     } else {
-      proj = fwdProj;
+      proj = _fwdProj;
     }
-    t = proj.t;
+    const t = proj.t;
 
     const py = THREE.MathUtils.lerp(segA.position.y, segB.position.y, t);
     const rx = THREE.MathUtils.lerp(segA.flatRight.x, segB.flatRight.x, t);
@@ -379,27 +412,34 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
       distMeters = THREE.MathUtils.clamp(distMeters, 0, totalLengthMeters);
     }
 
-    return {
-      sampleIndex: segA.index,
-      sample: segA,
-      nextSample: segB,
-      t,
-      closestPointX: proj.px,
-      closestPointY: py,
-      closestPointZ: proj.pz,
-      roadSurfaceY,
-      lateralOffsetMeters,
-      distanceToCenter: Math.sqrt(proj.dSq),
-      routeDistanceMeters: distMeters,
-      normalizedU: distMeters / totalLengthMeters,
-      widthMeters: THREE.MathUtils.lerp(segA.widthMeters, segB.widthMeters, t),
-      shoulderWidthMeters: segA.shoulderWidthMeters,
-      boundaryOffsetMeters: segA.boundaryOffsetMeters,
-      bankRad,
-      slopeRad: THREE.MathUtils.lerp(segA.slopeRad, segB.slopeRad, t),
-      curvature: THREE.MathUtils.lerp(segA.curvature, segB.curvature, t),
-      zone: segA.zone
-    };
+    out.sampleIndex = segA.index;
+    out.sample = segA;
+    out.nextSample = segB;
+    out.t = t;
+    out.closestPointX = proj.px;
+    out.closestPointY = py;
+    out.closestPointZ = proj.pz;
+    out.roadSurfaceY = roadSurfaceY;
+    out.lateralOffsetMeters = lateralOffsetMeters;
+    out.distanceToCenter = Math.sqrt(proj.dSq);
+    out.routeDistanceMeters = distMeters;
+    out.normalizedU = distMeters / totalLengthMeters;
+    out.widthMeters = THREE.MathUtils.lerp(segA.widthMeters, segB.widthMeters, t);
+    out.shoulderWidthMeters = segA.shoulderWidthMeters;
+    out.boundaryOffsetMeters = segA.boundaryOffsetMeters;
+    out.bankRad = bankRad;
+    out.slopeRad = THREE.MathUtils.lerp(segA.slopeRad, segB.slopeRad, t);
+    out.curvature = THREE.MathUtils.lerp(segA.curvature, segB.curvature, t);
+    out.zone = segA.zone;
+    return out;
+  }
+
+  /**
+   * Projects a 2D/3D world position onto the track centerline.
+   * If `hintIndex` is provided, searches a local window first (handles overlapping/nearby track sections accurately).
+   */
+  function projectWorldPosition(x, z, hintIndex = -1) {
+    return projectWorldPositionInto(x, z, hintIndex, {});
   }
 
   /**
@@ -522,6 +562,7 @@ export function buildSampledTrack(trackDef, { spacingMeters = 2.0 } = {}) {
     getSampleAtDistance,
     getSampleAtDistanceInto,
     projectWorldPosition,
+    projectWorldPositionInto,
     queryNearestForTerrain
   };
 }
@@ -538,11 +579,14 @@ export function getMinimapLayout(sampledTrack, padding = 10) {
   const offsetX = padding + (drawSize - (spanX / span) * drawSize) * 0.5;
   const offsetZ = padding + (drawSize - (spanZ / span) * drawSize) * 0.5;
 
+  function worldToMapInto(x, z, out = { x: 0, y: 0 }) {
+    out.x = offsetX + ((x - minX) / span) * drawSize;
+    out.y = offsetZ + ((z - minZ) / span) * drawSize;
+    return out;
+  }
+
   function worldToMap(x, z) {
-    return {
-      x: offsetX + ((x - minX) / span) * drawSize,
-      y: offsetZ + ((z - minZ) / span) * drawSize
-    };
+    return worldToMapInto(x, z, { x: 0, y: 0 });
   }
 
   const step = Math.max(1, Math.floor(sampledTrack.samples.length / 160));
@@ -559,6 +603,7 @@ export function getMinimapLayout(sampledTrack, padding = 10) {
   return {
     points,
     isLoop: sampledTrack.isLoop,
-    worldToMap
+    worldToMap,
+    worldToMapInto
   };
 }

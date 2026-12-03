@@ -1,11 +1,11 @@
-import { buildRacingLine } from './RacingLine.js';
+import { buildRacingLine, findClearestResetLane } from './RacingLine.js';
 import { resolveCarCollisions } from '../physics/CollisionSystem.js';
+import { RACE_RULES_CONFIG, VEHICLE_TUNING_CONFIG } from '../config/GameConfig.js';
+import { GAME_EVENTS } from '../core/EventBus.js';
+import { clamp, wrapAngleRad } from '../core/MathUtils.js';
 
 function lerpAngleRad(a, b, t) {
-  let diff = b - a;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  return a + diff * t;
+  return a + wrapAngleRad(b - a) * t;
 }
 
 /**
@@ -99,6 +99,7 @@ export function createRaceSessionController({
   referenceBestTimeSec = null,
   referenceBestLapSec = null,
   personalBestGhost = null,
+  eventBus = null,
   onCountdownTick = null,
   onCheckpointPassed = null,
   onLapCompleted = null,
@@ -112,6 +113,10 @@ export function createRaceSessionController({
   onRaceFinished = null,
   getFairRivals = () => true
 }) {
+  function emitSessionEvent(eventName, callback, payload) {
+    if (eventBus) eventBus.emit(eventName, payload);
+    if (callback) callback(payload);
+  }
   let track = sampledTrack;
   let racingLine = buildRacingLine(track);
   let difficultyId = 'pro';
@@ -121,13 +126,14 @@ export function createRaceSessionController({
     personalBestGhost && Array.isArray(personalBestGhost.samples) && personalBestGhost.samples.length >= 2
       ? personalBestGhost
       : null;
-  const GHOST_SAMPLE_INTERVAL_SEC = 0.1;
+  const GHOST_SAMPLE_INTERVAL_SEC = RACE_RULES_CONFIG.ghostSampleIntervalSec;
+  const MAX_GHOST_SAMPLES = RACE_RULES_CONFIG.maxGhostSamples;
   let recordedGhostSamples = [];
   let nextGhostSampleSec = 0;
   const nearMissCooldownById = new Map();
   const rivalTacticCooldownById = new Map();
   let lastGlobalRivalTacticSec = -10;
-  const COLLISION_EVENT_REPEAT_SEC = 0.25;
+  const COLLISION_EVENT_REPEAT_SEC = RACE_RULES_CONFIG.collisionEventRepeatSec;
   const lastCollisionEventSecByPair = new Map();
 
   const sessionState = {
@@ -231,12 +237,15 @@ export function createRaceSessionController({
     const row = Math.floor(slotIndex / 2);
     const col = slotIndex % 2; // 0 = left, 1 = right
     const startLineDist = track.isLoop ? 0 : track.checkpoints[0].distanceMeters;
-    const staggerBack = 7.0 + row * 10.5 + col * 4.0;
+    const staggerBack =
+      RACE_RULES_CONFIG.gridStartOffsetMeters +
+      row * RACE_RULES_CONFIG.gridRowSpacingMeters +
+      col * RACE_RULES_CONFIG.gridColStaggerMeters;
     const dist = track.isLoop
       ? ((startLineDist - staggerBack) % track.totalLengthMeters + track.totalLengthMeters) %
         track.totalLengthMeters
       : Math.max(4, startLineDist - staggerBack);
-    const lat = col === 0 ? -3.1 : 3.1;
+    const lat = col === 0 ? -RACE_RULES_CONFIG.gridHalfLateralMeters : RACE_RULES_CONFIG.gridHalfLateralMeters;
     return { dist, lat, gridOffsetMeters: -staggerBack };
   }
 
@@ -251,7 +260,7 @@ export function createRaceSessionController({
     difficultyId = difficulty;
 
     sessionState.raceState = skipCountdown ? 'RACING' : 'COUNTDOWN';
-    sessionState.countdownSeconds = skipCountdown ? 0 : 3.0;
+    sessionState.countdownSeconds = skipCountdown ? 0 : RACE_RULES_CONFIG.countdownSeconds;
     sessionState.lastCountdownInt = 4;
     sessionState.goBannerTimer = skipCountdown ? 0.9 : 0;
     sessionState.finishCelebrationTimer = 0;
@@ -371,14 +380,12 @@ export function createRaceSessionController({
           sessionState.speedTrapBeaten += 1;
           if (playerController.addNitro) playerController.addNitro(6);
         }
-        if (onSpeedTrap) {
-          onSpeedTrap({
-            speedKmh,
-            targetKmh,
-            beatTarget,
-            label: track.speedTrap.label || 'SPEED TRAP'
-          });
-        }
+        emitSessionEvent(GAME_EVENTS.SPEED_TRAP, onSpeedTrap, {
+          speedKmh,
+          targetKmh,
+          beatTarget,
+          label: track.speedTrap.label || 'SPEED TRAP'
+        });
       }
     }
 
@@ -430,7 +437,11 @@ export function createRaceSessionController({
               }
               // The lap delta is shown in the split pill, so the toast stays short.
               showToast(isFinal ? 'FINAL LAP' : `LAP ${r.lap} / ${sessionState.totalLaps}`, 2.2);
-              if (onLapCompleted) onLapCompleted({ lap: r.lap, lastLapSec: lapTime, bestLapSec: r.bestLapSec });
+              emitSessionEvent(GAME_EVENTS.LAP_COMPLETED, onLapCompleted, {
+                lap: r.lap,
+                lastLapSec: lapTime,
+                bestLapSec: r.bestLapSec
+              });
             }
           }
         } else {
@@ -459,7 +470,11 @@ export function createRaceSessionController({
             }
             sessionState.sectorCleanFlag = true;
             showToast(`SECTOR ${r.nextCheckpointIndex}${isCleanSec ? ' · CLEAN +4% N2O' : ''}`, 1.3);
-            if (onCheckpointPassed) onCheckpointPassed({ orderIndex: r.nextCheckpointIndex, total: numCps, isClean: isCleanSec });
+            emitSessionEvent(GAME_EVENTS.CHECKPOINT_PASSED, onCheckpointPassed, {
+              orderIndex: r.nextCheckpointIndex,
+              total: numCps,
+              isClean: isCleanSec
+            });
           }
           r.nextCheckpointIndex = (r.nextCheckpointIndex + 1) % numCps;
         }
@@ -482,7 +497,11 @@ export function createRaceSessionController({
             }
             sessionState.sectorCleanFlag = true;
             showToast(`SECTOR ${r.nextCheckpointIndex} / ${numCps - 1}${isCleanSec ? ' · CLEAN +4% N2O' : ''}`, 1.3);
-            if (onCheckpointPassed) onCheckpointPassed({ orderIndex: r.nextCheckpointIndex, total: numCps, isClean: isCleanSec });
+            emitSessionEvent(GAME_EVENTS.CHECKPOINT_PASSED, onCheckpointPassed, {
+              orderIndex: r.nextCheckpointIndex,
+              total: numCps,
+              isClean: isCleanSec
+            });
           }
           r.nextCheckpointIndex = Math.min(numCps - 1, r.nextCheckpointIndex + 1);
         }
@@ -514,25 +533,48 @@ export function createRaceSessionController({
     }
   }
 
+  const _sortedRacers = [...racers];
+  const _prevByRank = new Array(racers.length + 1).fill(null);
+  const _liveStandings = racers.map((r) => ({
+    id: r.id,
+    name: r.name,
+    isPlayer: r.isPlayer,
+    dotColor: r.dotColor,
+    rank: r.rank,
+    hasFinished: r.hasFinished,
+    gapToLeaderSec: 0,
+    gapToPlayerSec: 0
+  }));
+
+  function compareRacersByProgress(a, b) {
+    if (a.hasFinished && b.hasFinished) return a.finishTimeSec - b.finishTimeSec;
+    if (a.hasFinished) return -1;
+    if (b.hasFinished) return 1;
+    return b.totalProgressMeters - a.totalProgressMeters;
+  }
+
+  function compareRacersByRank(a, b) {
+    return a.rank - b.rank;
+  }
+
   function updateRankings() {
     const prevPlayerRank = sessionState.playerRank;
-    const prevByRank = new Map(racers.map((r) => [r.rank, r]));
-    const sorted = [...racers].sort((a, b) => {
-      if (a.hasFinished && b.hasFinished) return a.finishTimeSec - b.finishTimeSec;
-      if (a.hasFinished) return -1;
-      if (b.hasFinished) return 1;
-      return b.totalProgressMeters - a.totalProgressMeters;
-    });
-    sorted.forEach((r, idx) => {
-      r.rank = idx + 1;
-    });
+    for (let i = 0; i < racers.length; i++) {
+      const r = racers[i];
+      _prevByRank[r.rank] = r;
+      _sortedRacers[i] = r;
+    }
+    _sortedRacers.sort(compareRacersByProgress);
+    for (let idx = 0; idx < _sortedRacers.length; idx++) {
+      _sortedRacers[idx].rank = idx + 1;
+    }
     sessionState.playerRank = racers[0].rank;
     if (
       sessionState.raceState === 'RACING' &&
       sessionState.elapsedRaceSeconds > 1.2 &&
       sessionState.playerRank < prevPlayerRank
     ) {
-      const passedRival = prevByRank.get(sessionState.playerRank);
+      const passedRival = _prevByRank[sessionState.playerRank] || null;
       const rivalName = passedRival && !passedRival.isPlayer ? passedRival.name : '';
       const isClean = sessionState.elapsedRaceSeconds - sessionState.lastPlayerCollisionSec > 1.25;
       let usedSlingshot = false;
@@ -543,19 +585,27 @@ export function createRaceSessionController({
           usedSlingshot = playerController.triggerSlingshotBurst();
         }
       }
-      if (onOvertake) {
-        onOvertake({ newRank: sessionState.playerRank, prevRank: prevPlayerRank, isClean, usedSlingshot, rivalName });
-      }
+      emitSessionEvent(GAME_EVENTS.OVERTAKE, onOvertake, {
+        newRank: sessionState.playerRank,
+        prevRank: prevPlayerRank,
+        isClean,
+        usedSlingshot,
+        rivalName
+      });
     }
   }
 
   function getLiveStandings() {
-    const sorted = [...racers].sort((a, b) => a.rank - b.rank);
-    const leader = sorted[0];
+    for (let i = 0; i < racers.length; i++) {
+      _sortedRacers[i] = racers[i];
+    }
+    _sortedRacers.sort(compareRacersByRank);
+    const leader = _sortedRacers[0];
     const player = racers[0];
     const refSpeed = Math.max(38, player.controller.state.speedMps || 48);
 
-    return sorted.map((r) => {
+    for (let i = 0; i < _sortedRacers.length; i++) {
+      const r = _sortedRacers[i];
       let gapToLeaderSec = 0;
       if (r !== leader) {
         if (r.hasFinished && leader.hasFinished) {
@@ -568,17 +618,17 @@ export function createRaceSessionController({
       const deltaToPlayerMeters = r.totalProgressMeters - player.totalProgressMeters;
       const gapToPlayerSec = deltaToPlayerMeters / refSpeed;
 
-      return {
-        id: r.id,
-        name: r.name,
-        isPlayer: r.isPlayer,
-        dotColor: r.dotColor,
-        rank: r.rank,
-        hasFinished: r.hasFinished,
-        gapToLeaderSec,
-        gapToPlayerSec
-      };
-    });
+      const row = _liveStandings[i];
+      row.id = r.id;
+      row.name = r.name;
+      row.isPlayer = r.isPlayer;
+      row.dotColor = r.dotColor;
+      row.rank = r.rank;
+      row.hasFinished = r.hasFinished;
+      row.gapToLeaderSec = gapToLeaderSec;
+      row.gapToPlayerSec = gapToPlayerSec;
+    }
+    return _liveStandings;
   }
 
   function buildFinishSummary() {
@@ -702,26 +752,7 @@ export function createRaceSessionController({
 
     const lastIdx = (p.nextCheckpointIndex - 1 + cps.length) % cps.length;
     const cp = cps[lastIdx];
-    const s = track.getSampleAtDistance(cp.distanceMeters);
-
-    // Pick clearest lateral lane (0, -2.4, +2.4) away from oncoming AI cars
-    const candidateLats = [0, -2.4, 2.4];
-    let bestLat = 0;
-    let bestClearanceSq = -1;
-    for (const candLat of candidateLats) {
-      const cx = s.position.x + s.flatRight.x * candLat;
-      const cz = s.position.z + s.flatRight.z * candLat;
-      let minRivalDistSq = Infinity;
-      for (let i = 1; i < racers.length; i++) {
-        const rp = racers[i].carWrapper.carPhysicsRoot.position;
-        const dSq = (rp.x - cx) * (rp.x - cx) + (rp.z - cz) * (rp.z - cz);
-        if (dSq < minRivalDistSq) minRivalDistSq = dSq;
-      }
-      if (minRivalDistSq > bestClearanceSq) {
-        bestClearanceSq = minRivalDistSq;
-        bestLat = candLat;
-      }
-    }
+    const bestLat = findClearestResetLane(track, cp.distanceMeters, racers, p);
 
     p.controller.placeAtTrackDistance(cp.distanceMeters, bestLat);
     p.lastSampleDist = cp.distanceMeters;
@@ -755,7 +786,7 @@ export function createRaceSessionController({
       const ceilInt = Math.ceil(sessionState.countdownSeconds);
       if (ceilInt < sessionState.lastCountdownInt && ceilInt > 0) {
         sessionState.lastCountdownInt = ceilInt;
-        if (onCountdownTick) onCountdownTick(ceilInt);
+        emitSessionEvent(GAME_EVENTS.COUNTDOWN_TICK, onCountdownTick, ceilInt);
       }
 
       // Live engine revving during 3-2-1 countdown so player & grid rivals feel alive
@@ -775,22 +806,28 @@ export function createRaceSessionController({
         sessionState.countdownSeconds = 0;
         sessionState.raceState = 'RACING';
         sessionState.goBannerTimer = 1.0;
-        if (onCountdownTick) onCountdownTick(0);
+        emitSessionEvent(GAME_EVENTS.COUNTDOWN_TICK, onCountdownTick, 0);
 
         const launchRpm = playerController.state.rpmNorm;
-        if (launchRpm >= 0.54 && launchRpm <= 0.88) {
+        if (
+          launchRpm >= VEHICLE_TUNING_CONFIG.launchSweetSpotMinRpmNorm &&
+          launchRpm <= VEHICLE_TUNING_CONFIG.launchSweetSpotMaxRpmNorm
+        ) {
           sessionState.perfectLaunch = true;
           if (playerController.triggerLaunchBoost) playerController.triggerLaunchBoost(1.0);
           if (playerController.addNitro) playerController.addNitro(25);
-          if (onPerfectLaunch) onPerfectLaunch();
+          emitSessionEvent(GAME_EVENTS.PERFECT_LAUNCH, onPerfectLaunch, { launchRpm });
           showToast('PERFECT LAUNCH · +25% N2O', 1.85);
-        } else if (launchRpm >= 0.34 && launchRpm < 0.54) {
+        } else if (
+          launchRpm >= VEHICLE_TUNING_CONFIG.launchGoodMinRpmNorm &&
+          launchRpm < VEHICLE_TUNING_CONFIG.launchSweetSpotMinRpmNorm
+        ) {
           if (playerController.triggerLaunchBoost) playerController.triggerLaunchBoost(0.45);
           if (playerController.addNitro) playerController.addNitro(12);
           showToast('GOOD LAUNCH · +12% N2O', 1.35);
-        } else if (launchRpm > 0.88) {
+        } else if (launchRpm > VEHICLE_TUNING_CONFIG.launchSweetSpotMaxRpmNorm) {
           if (playerController.triggerLaunchBoost) playerController.triggerLaunchBoost(0.25);
-          if (onOverRevLaunch) onOverRevLaunch();
+          emitSessionEvent(GAME_EVENTS.OVER_REV_LAUNCH, onOverRevLaunch, { launchRpm });
           showToast('WHEELSPIN', 1.35);
         }
       }
@@ -838,9 +875,7 @@ export function createRaceSessionController({
       if (sessionState.finishCelebrationTimer <= 1e-6) {
         sessionState.finishCelebrationTimer = 0;
         sessionState.raceState = 'FINISHED';
-        if (onRaceFinished) {
-          onRaceFinished(buildFinishSummary());
-        }
+        emitSessionEvent(GAME_EVENTS.RACE_FINISHED, onRaceFinished, buildFinishSummary());
       }
       return;
     }
@@ -900,7 +935,6 @@ export function createRaceSessionController({
         const cue = r.ai.aiState?.tacticalCue;
         if (
           cue &&
-          onRivalTactic &&
           sessionState.elapsedRaceSeconds > 4.0 &&
           sessionState.calloutTimer <= 0.05 &&
           sessionState.elapsedRaceSeconds - lastGlobalRivalTacticSec >= 6.0 &&
@@ -908,7 +942,11 @@ export function createRaceSessionController({
         ) {
           lastGlobalRivalTacticSec = sessionState.elapsedRaceSeconds;
           rivalTacticCooldownById.set(r.id, sessionState.elapsedRaceSeconds + 14.0);
-          onRivalTactic({ rivalId: r.id, rivalName: r.name, cue });
+          emitSessionEvent(GAME_EVENTS.RIVAL_TACTIC, onRivalTactic, {
+            rivalId: r.id,
+            rivalName: r.name,
+            cue
+          });
         }
       }
     }
@@ -928,7 +966,7 @@ export function createRaceSessionController({
         const pairKey = ev.indexA * racers.length + ev.indexB;
         if (now - (lastCollisionEventSecByPair.get(pairKey) ?? -10) < COLLISION_EVENT_REPEAT_SEC) continue;
         lastCollisionEventSecByPair.set(pairKey, now);
-        if (onCollision) onCollision(ev);
+        emitSessionEvent(GAME_EVENTS.COLLISION, onCollision, ev);
       }
     }
 
@@ -958,9 +996,10 @@ export function createRaceSessionController({
           nearMissCooldownById.set(rv.id, sessionState.elapsedRaceSeconds + 4.5);
           sessionState.nearMisses += 1;
           if (playerController.addNitro) playerController.addNitro(5);
-          if (onNearMiss) {
-            onNearMiss({ rivalName: rv.name, speedKmh: Math.round(pst.speedKmh) });
-          }
+          emitSessionEvent(GAME_EVENTS.NEAR_MISS, onNearMiss, {
+            rivalName: rv.name,
+            speedKmh: Math.round(pst.speedKmh)
+          });
         }
       }
     }
@@ -1000,8 +1039,11 @@ export function createRaceSessionController({
       const pPos = pr.carWrapper.carPhysicsRoot.position;
       const pst = pr.controller.state;
       const isFinishingNow = pr.hasFinished;
-      if (sessionState.elapsedRaceSeconds >= nextGhostSampleSec || isFinishingNow) {
-        recordedGhostSamples.push({
+      if (
+        (sessionState.elapsedRaceSeconds >= nextGhostSampleSec && recordedGhostSamples.length < MAX_GHOST_SAMPLES) ||
+        isFinishingNow
+      ) {
+        const sample = {
           t: isFinishingNow ? (pr.finishTimeSec ?? sessionState.elapsedRaceSeconds) : sessionState.elapsedRaceSeconds,
           x: pPos.x,
           y: pPos.y,
@@ -1011,7 +1053,12 @@ export function createRaceSessionController({
           roll: pst.roadRollRad || 0,
           dist: pst.routeDistanceMeters,
           prog: pr.totalProgressMeters
-        });
+        };
+        if (recordedGhostSamples.length < MAX_GHOST_SAMPLES) {
+          recordedGhostSamples.push(sample);
+        } else {
+          recordedGhostSamples[recordedGhostSamples.length - 1] = sample;
+        }
         nextGhostSampleSec = sessionState.elapsedRaceSeconds + GHOST_SAMPLE_INTERVAL_SEC;
       }
     }
@@ -1042,10 +1089,13 @@ export function createRaceSessionController({
     sessionState,
     racers,
     playerRacer: racers[0],
+    init: resetRace,
+    reset: resetRace,
     resetRace,
     resetPlayerToLastCheckpoint,
     getLiveStandings,
     updateFixed,
+    fixedUpdate: updateFixed,
     getTrack: () => track,
     getNextCheckpointIndex: () => racers[0].nextCheckpointIndex
   };

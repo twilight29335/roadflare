@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { createLogger } from './Logger.js';
+
+const log = createLogger('AssetManager');
 
 /**
  * Manifest-driven AssetManager for GLTF/GLB (with local DRACO decoder),
@@ -296,7 +299,7 @@ export function createAssetManager() {
         try {
           await task.run();
         } catch (err) {
-          console.warn(`[AssetManager] Non-fatal load error (${task.label}):`, err);
+          log.warn(`Non-fatal load error (${task.label}):`, err);
         } finally {
           completed++;
           if (onProgress) {
@@ -320,7 +323,7 @@ export function createAssetManager() {
           await loadHdri(key);
           await new Promise((resolve) => setTimeout(resolve, 350));
         } catch (err) {
-          console.warn(`[AssetManager] Background HDRI load warning (${key}):`, err);
+          log.warn(`Background HDRI load warning (${key}):`, err);
         }
       }
     }
@@ -338,7 +341,7 @@ export function createAssetManager() {
         try {
           await loadModel(key);
         } catch (err) {
-          console.warn(`[AssetManager] Deferred town model warning (${key}):`, err);
+          log.warn(`Deferred town model warning (${key}):`, err);
         }
       }
     }
@@ -354,7 +357,7 @@ export function createAssetManager() {
           await loadModel(key);
           await new Promise((resolve) => setTimeout(resolve, 90));
         } catch (err) {
-          console.warn(`[AssetManager] Background town model warning (${key}):`, err);
+          log.warn(`Background town model warning (${key}):`, err);
         }
       }
     }

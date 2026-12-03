@@ -6,22 +6,28 @@ import { createSaveSystem } from './core/SaveSystem.js';
 import { createAssetManager } from './core/AssetManager.js';
 import { createInputManager } from './core/InputManager.js';
 import { createBoundedLoop } from './core/GraphicsProfile.js';
+import { createLogger } from './core/Logger.js';
 import { createRenderer } from './render/Renderer.js';
 import { createEnvironmentController } from './render/Environment.js';
 import { createPostFX } from './render/PostFX.js';
+import { createShaderWarmup } from './render/ShaderWarmup.js';
 import { createGarageStage } from './world/GarageStage.js';
 import { disposeHierarchy } from './world/WorldDisposal.js';
-import { buildCarEntity } from './vehicle/CarBuilder.js';
+import { buildCarEntity, disposeProceduralCaches as disposeCarProceduralCaches } from './vehicle/CarBuilder.js';
+import { disposeProceduralCaches as disposeTrackProceduralCaches } from './track/TrackMeshBuilder.js';
 import { createChaseCameraController } from './vehicle/ChaseCameraController.js';
 import { createVfxManager } from './vfx/VfxManager.js';
 import { createAudioEngine } from './audio/AudioEngine.js';
 import { createRaceScene } from './race/RaceScene.js';
+import { createCupSessionManager } from './race/CupSessionManager.js';
 import { pickRivalToWatch } from './race/AiPersonalities.js';
 import { createHudController, buildCountdownGoalLine } from './ui/HudController.js';
 import { createMenuController } from './ui/MenuController.js';
 import { createMenuNavigator } from './ui/MenuNavigator.js';
 import { TRACK_DEFINITIONS, TRACK_LIST } from './track/TrackDefinitions.js';
 import { CAR_CATALOG, PAINT_BY_ID } from './vehicle/CarCatalog.js';
+
+const log = createLogger('Roadflare');
 
 // ============================================================================
 // Roadflare — Clean Modular Bootstrap & State Machine Orchestrator
@@ -82,22 +88,21 @@ try {
 const chaseCamera = createChaseCameraController({ camera });
 chaseCamera.setMode(saveSystem.data.settings.cameraMode || 'chase-near');
 chaseCamera.setShakeEnabled(saveSystem.data.settings.cameraShake !== false);
+inputManager.setHapticsEnabled(saveSystem.data.settings.cameraShake !== false);
 
 const audioEngine = createAudioEngine({ assetManager });
 audioEngine.setSettings(saveSystem.data.settings);
 
 const vfxManager = createVfxManager({ scene, assetManager });
 
-// 2. Showroom Turntable Stage (for Main Menu & Garage)
+// 2. Showroom Turntable Stage & Cup Session Manager
 let garageStage = null;
 let showcaseCar = null;
 let showcaseCarId = null;
 let showcasePaintId = null;
 let showcaseRevTimer = 0;
 
-// 3-Event Roadflare Cup Championship Session State
-const CUP_POINTS_TABLE = [25, 18, 15, 12, 10, 8];
-let cupSession = null; // { roundIndex, trackIds, totalsById, snapshotBeforeRound, finaleRecorded }
+const cupManager = createCupSessionManager({ saveSystem });
 
 function triggerShowcaseRev() {
   if (!showcaseCar) return;
@@ -212,7 +217,8 @@ function applyUiVisualSettings(settings) {
   hudController.setHudPreferences({
     speedUnit: settings.speedUnit || 'kmh',
     drivingHints: settings.drivingHints !== false,
-    speedLines: settings.speedLinesEnabled !== false
+    speedLines: settings.speedLinesEnabled !== false,
+    reducedMotion: Boolean(settings.reducedMotion)
   });
   syncTouchControlsVisibility();
 }
@@ -256,6 +262,8 @@ const raceScene = createRaceScene({
   vfxManager,
   chaseCamera,
   audioEngine,
+  inputManager,
+  eventBus,
   getSpeedUnit: () => saveSystem.data.settings.speedUnit || 'kmh',
   getFairRivals: () => saveSystem.data.settings.fairRivals !== false,
   onRaceFinished: (summary) => {
@@ -285,73 +293,19 @@ const raceScene = createRaceScene({
       });
     }
 
-    let cupSummary = null;
-    if (cupSession) {
-      const baseTotals = cupSession.snapshotBeforeRound || { ...cupSession.totalsById };
-      cupSession.snapshotBeforeRound = { ...baseTotals };
-      const nextTotals = { ...baseTotals };
-      const cupPointsById = {};
-
-      for (const row of summary.standings) {
-        const gained = CUP_POINTS_TABLE[row.rank - 1] ?? 6;
-        nextTotals[row.id] = (nextTotals[row.id] || 0) + gained;
-        cupPointsById[row.id] = {
-          gained,
-          total: nextTotals[row.id],
-          name: row.isPlayer ? 'You' : row.name,
-          dotColor: row.dotColor
-        };
-      }
-      cupSession.totalsById = nextTotals;
-
-      const isFinalRound = cupSession.roundIndex >= cupSession.trackIds.length - 1;
-      const cupStandings = Object.entries(nextTotals)
-        .sort((a, b) => b[1] - a[1])
-        .map(([id, total], idx) => ({
-          id,
-          name: cupPointsById[id]?.name || id,
-          dotColor: cupPointsById[id]?.dotColor || '#ff5a1f',
-          total,
-          gained: cupPointsById[id]?.gained || 0,
-          rank: idx + 1,
-          isPlayer: id === 'player'
-        }));
-      const playerCupRank = Math.max(1, cupStandings.findIndex((r) => r.id === 'player') + 1);
-
-      if (isFinalRound && !cupSession.finaleRecorded) {
-        cupSession.finaleRecorded = true;
-        const cupReward = saveSystem.recordCupCompletion(playerCupRank);
-        if (cupReward) {
-          outcome.driverProfile = cupReward;
-          if (cupReward.cupBonusFp > 0) {
-            outcome.pointsGained = (outcome.pointsGained || 0) + cupReward.cupBonusFp;
-            if (outcome.fpBreakdown) {
-              outcome.fpBreakdown.cupBonusFp = cupReward.cupBonusFp;
-            }
-          }
-          if (cupReward.leveledUp) {
-            outcome.leveledUp = true;
-          }
-        }
-      }
-
-      cupSummary = {
-        round: cupSession.roundIndex + 1,
-        totalRounds: cupSession.trackIds.length,
-        isFinalRound,
-        playerCupRank,
-        cupPointsById,
-        cupStandings
-      };
-    }
-
-    if (outcome.leveledUp) {
-      setTimeout(() => audioEngine.playRankUp?.(), 380);
-    }
-
+    const cupSummary = cupManager.isActive() ? cupManager.recordRoundResult(summary.standings) : null;
     menuController.renderResults(summary, outcome, cupSummary);
     stateMachine.transition(GAME_STATES.RESULTS);
   }
+});
+
+const shaderWarmup = createShaderWarmup({
+  renderer,
+  scene,
+  camera,
+  envController,
+  postFx,
+  raceScene
 });
 
 // 4. Menu Navigator & Menu Controller
@@ -369,23 +323,24 @@ function buildPauseContext() {
   const rs = raceScene.getRaceSession();
   const trk = raceScene.getSampledTrack();
   const car = CAR_CATALOG[saveSystem.data.selectedCarId];
+  const cupMeta = cupManager.getMeta();
   if (!rs || !trk) {
-    return { isCup: Boolean(cupSession), summaryText: 'Race Suspended' };
+    return { isCup: Boolean(cupMeta), summaryText: 'Race Suspended' };
   }
   const sst = rs.sessionState;
   const pr = rs.playerRacer;
   const modeStr =
     sst.mode === 'time-attack'
       ? 'Time Attack'
-      : cupSession
-        ? `Roadflare Cup Rd ${cupSession.roundIndex + 1}/${cupSession.trackIds.length}`
+      : cupMeta
+        ? `Roadflare Cup Rd ${cupMeta.round}/${cupMeta.totalRounds}`
         : `${(saveSystem.data.selectedDifficulty || 'pro').toUpperCase()} AI`;
   const progStr = sst.isLoop
     ? `Lap ${pr.lap}/${sst.totalLaps}`
     : `${Math.round((rs.playerRacer.controller.state.normalizedProgress || 0) * 100)}%`;
   const posStr = sst.mode === 'time-attack' ? 'Solo' : `P${sst.playerRank}/${sst.totalRacers}`;
   return {
-    isCup: Boolean(cupSession),
+    isCup: Boolean(cupMeta),
     summaryText: `${trk.name} · ${modeStr} · ${progStr} · ${posStr}${car ? ` · ${car.name}` : ''}`
   };
 }
@@ -416,43 +371,30 @@ menuController = createMenuController({
     triggerShowcaseRev();
   },
   onStartRace: (trackId) => {
-    cupSession = null;
+    cupManager.clear();
     launchRace(trackId, { mode: 'race' });
   },
   onStartTimeAttack: (trackId) => {
-    cupSession = null;
+    cupManager.clear();
     launchRace(trackId, { mode: 'time-attack' });
   },
   onStartCup: () => {
     const trackIds = TRACK_LIST.map((t) => t.id);
-    cupSession = {
-      roundIndex: 0,
-      trackIds,
-      totalsById: {},
-      snapshotBeforeRound: {},
-      finaleRecorded: false
-    };
+    cupManager.start(trackIds);
     saveSystem.selectTrack(trackIds[0]);
     launchRace(trackIds[0], { mode: 'race' });
   },
   onAdvanceCup: () => {
-    if (!cupSession) return;
-    if (cupSession.roundIndex + 1 < cupSession.trackIds.length) {
-      cupSession.roundIndex += 1;
-      cupSession.snapshotBeforeRound = { ...cupSession.totalsById };
-      const nextTid = cupSession.trackIds[cupSession.roundIndex];
-      saveSystem.selectTrack(nextTid);
-      launchRace(nextTid, { mode: 'race' });
-    }
+    const nextTid = cupManager.advanceRound();
+    if (!nextTid) return;
+    saveSystem.selectTrack(nextTid);
+    launchRace(nextTid, { mode: 'race' });
   },
   onResumeRace: () => {
     stateMachine.transition(GAME_STATES.RACE);
   },
   onRestartRace: () => {
-    if (cupSession && cupSession.snapshotBeforeRound) {
-      cupSession.totalsById = { ...cupSession.snapshotBeforeRound };
-      cupSession.finaleRecorded = false;
-    }
+    cupManager.prepareRestartRound();
     const tid = raceScene.getActiveTrackId() || saveSystem.data.selectedTrackId;
     const activeMode = raceScene.getRaceSession()?.sessionState?.mode || lastEventMode || 'race';
     launchRace(tid, { mode: activeMode });
@@ -463,12 +405,13 @@ menuController = createMenuController({
     stateMachine.transition(GAME_STATES.RACE);
   },
   onAbortRaceToMenu: () => {
-    cupSession = null;
+    cupManager.clear();
     stateMachine.transition(GAME_STATES.MAIN_MENU);
   },
   onSettingsChanged: (settings) => {
     audioEngine.setSettings(settings);
     chaseCamera.setShakeEnabled(settings.cameraShake !== false);
+    inputManager.setHapticsEnabled(settings.cameraShake !== false);
     applyUiVisualSettings(settings);
     if (postFx) postFx.setEnabled(settings.postFxEnabled);
     if (rendererBundle) {
@@ -477,6 +420,8 @@ menuController = createMenuController({
     }
   }
 });
+
+let raceLaunchToken = 0;
 
 function launchRace(trackId, { mode = 'race' } = {}) {
   lastEventMode = mode;
@@ -493,19 +438,13 @@ function launchRace(trackId, { mode = 'race' } = {}) {
   // building the race scene, then compile shaders and upload textures/geometry behind the curtain.
   assetManager
     .ensureTrackModels(trackDef.theme)
+    .then(() => shaderWarmup.waitIdle())
     .then(() => {
       if (token !== raceLaunchToken) return null;
 
       const savedRec = saveSystem.data.tracks?.[trackDef.id];
       const pbGhost = mode === 'time-attack' ? saveSystem.getTimeAttackGhost(trackDef.id) : null;
-      // In Roadflare Cup Rounds 2 & 3, derive starting grid from Cup standings (reverse championship order -> overtakes)
-      let cupGridSlots = null;
-      if (cupSession && cupSession.roundIndex > 0) {
-        const ids = ['player', 'rival-1', 'rival-2', 'rival-3', 'rival-4', 'rival-5'];
-        const totals = cupSession.totalsById || {};
-        const sortedAsc = [...ids].sort((a, b) => (totals[a] || 0) - (totals[b] || 0));
-        cupGridSlots = ids.map((id) => sortedAsc.indexOf(id));
-      }
+      const cupGridSlots = cupManager.getGridSlots();
       const loaded = raceScene.loadEvent({
         trackId: trackDef.id,
         carId: saveSystem.data.selectedCarId,
@@ -518,23 +457,19 @@ function launchRace(trackId, { mode = 'race' } = {}) {
         gridSlots: cupGridSlots
       });
 
-      const cupMeta = cupSession
-        ? { round: cupSession.roundIndex + 1, totalRounds: cupSession.trackIds.length }
-        : null;
+      const cupMeta = cupManager.getMeta();
       const rivalToWatch =
         mode === 'time-attack'
           ? null
           : pickRivalToWatch({
               trackTheme: trackDef.theme,
               headToHead: saveSystem.data.headToHead,
-              cupTotals: cupSession?.snapshotBeforeRound || null
+              cupTotals: cupManager.getSnapshotTotals()
             });
       const goalLine = buildCountdownGoalLine({
         trackDef,
         mode,
         cupMeta,
-        unlockedTracks: saveSystem.data.unlockedTracks,
-        quickPlayUnlockAll: saveSystem.data.quickPlayUnlockAll,
         pbTimeSec: pbGhost?.totalTimeSec ?? savedRec?.bestTimeSec ?? null
       });
       hudController.setupMinimap(loaded.sampledTrack, loaded.raceSession.racers, {
@@ -547,7 +482,7 @@ function launchRace(trackId, { mode = 'race' } = {}) {
       hudController.setCameraModeLabel(chaseCamera.getMode());
 
       raceScene.setVisible(false);
-      return warmUpRaceShaders(trackDef.theme).then(() => loaded);
+      return shaderWarmup.warmUpRaceShaders(trackDef.theme).then(() => loaded);
     })
     .then((loaded) => {
       // A newer launch, or leaving to a menu, replaced or unloaded this race while it compiled.
@@ -556,91 +491,25 @@ function launchRace(trackId, { mode = 'race' } = {}) {
         return;
       }
       raceScene.setVisible(true);
-      // Upload every texture the race uses (compileAsync builds programs but uploads nothing), then
-      // draw one real frame from the grid while the curtain still covers the screen: that builds the
-      // shadow-depth programs and the view-dependent work before the countdown is visible.
-      uploadSceneTextures(scene);
-      uploadSceneGeometry(scene);
+      shaderWarmup.uploadSceneTextures(scene);
+      shaderWarmup.uploadSceneGeometry(scene);
       chaseCamera.snapToTarget();
       const pCar = raceScene.getPlayerCar();
       if (pCar) envController.updateShadowTarget(pCar.carPhysicsRoot.position);
       if (!webglContextLost && postFx) postFx.render(0);
       curtainEl?.classList.remove('hold');
       stateMachine.transition(GAME_STATES.RACE, { force: true });
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        stateMachine.transition(GAME_STATES.PAUSED);
+      }
+    })
+    .catch((err) => {
+      if (token !== raceLaunchToken) return;
+      curtainEl?.classList.remove('hold');
+      raceScene.unload();
+      log.warn('Race launch failed:', err);
+      stateMachine.transition(GAME_STATES.TRACK_SELECT, { force: true });
     });
-}
-
-let raceLaunchToken = 0;
-// Upper bounds so a slow disk or driver can never hold the curtain forever.
-const ENV_READY_TIMEOUT_MS = 6000;
-const SHADER_WARMUP_TIMEOUT_MS = 4000;
-const waitAtMost = (promise, ms) => Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))]);
-
-// Shader variants depend on the bound render target: with PostFX on, the scene is drawn into a
-// half-float buffer (linear output, no tone mapping), so compile against a matching target.
-let warmupTarget = null;
-
-async function warmUpRaceShaders(themeName) {
-  if (!renderer?.compileAsync) return;
-  // The track's sky HDRI becomes every material's environment map; compiling before it arrives
-  // builds programs the race never uses and recompiles them all mid-race when it lands.
-  await waitAtMost(envController.whenThemeReady(themeName), ENV_READY_TIMEOUT_MS);
-  const prevTarget = renderer.getRenderTarget();
-  try {
-    if (postFx?.isEnabled()) {
-      warmupTarget ??= new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-      renderer.setRenderTarget(warmupTarget);
-    } else {
-      renderer.setRenderTarget(null);
-    }
-    // compile() only counts lights on visible objects (models can carry their own lights), so the
-    // race is visible for this synchronous call; no frame can be drawn in between.
-    raceScene.setVisible(true);
-    const compiling = renderer.compileAsync(scene, camera);
-    raceScene.setVisible(false);
-    renderer.setRenderTarget(prevTarget);
-    await waitAtMost(compiling, SHADER_WARMUP_TIMEOUT_MS);
-  } catch (err) {
-    renderer.setRenderTarget(prevTarget);
-    if (import.meta.env.DEV) console.warn('[Roadflare] Shader warm-up failed:', err);
-  }
-}
-
-function uploadSceneTextures(root) {
-  const textures = new Set();
-  const collect = (value) => {
-    if (value?.isTexture && !value.isRenderTargetTexture) textures.add(value);
-  };
-  root.traverse((obj) => {
-    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
-    for (const m of mats) {
-      for (const key in m) collect(m[key]);
-      if (m.uniforms) for (const key in m.uniforms) collect(m.uniforms[key]?.value);
-    }
-  });
-  for (const tex of textures) renderer.initTexture(tex);
-}
-
-// Vertex and instance buffers upload the first time an object is drawn, so scenery coming into
-// view mid-race stalls. One 1x1 draw with culling off uploads them all, and the shadow pass that
-// runs with it builds the depth programs for every shadow caster.
-function uploadSceneGeometry(root) {
-  if (!warmupTarget) return;
-  const unculled = [];
-  root.traverse((obj) => {
-    if (obj.frustumCulled && (obj.isMesh || obj.isPoints || obj.isLine)) {
-      obj.frustumCulled = false;
-      unculled.push(obj);
-    }
-  });
-  const prevTarget = renderer.getRenderTarget();
-  const prevShadowAuto = renderer.shadowMap.autoUpdate;
-  renderer.shadowMap.autoUpdate = true;
-  renderer.setRenderTarget(warmupTarget);
-  renderer.render(root, camera);
-  renderer.setRenderTarget(prevTarget);
-  renderer.shadowMap.autoUpdate = prevShadowAuto;
-  for (const obj of unculled) obj.frustumCulled = true;
 }
 
 // 5. Register Game States
@@ -654,7 +523,7 @@ stateMachine.register(GAME_STATES.LOADING, {
 
 stateMachine.register(GAME_STATES.MAIN_MENU, {
   onEnter() {
-    cupSession = null;
+    cupManager.clear();
     audioEngine.setPaused?.(false);
     enterShowroomMode();
     menuController.renderMainMenuSummary();
@@ -679,7 +548,7 @@ stateMachine.register(GAME_STATES.GARAGE, {
 
 stateMachine.register(GAME_STATES.TRACK_SELECT, {
   onEnter() {
-    cupSession = null;
+    cupManager.clear();
     enterShowroomMode();
     menuController.renderTrackSelect();
     menuController.showScreen('trackSelect');
@@ -745,6 +614,9 @@ if (renderer?.domElement) {
   renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     webglContextLost = true;
+    shaderWarmup.dispose();
+    disposeTrackProceduralCaches();
+    disposeCarProceduralCaches();
     if (webglBannerEl) webglBannerEl.classList.remove('hidden');
     if (stateMachine.getState() === GAME_STATES.RACE) {
       stateMachine.transition(GAME_STATES.PAUSED);
@@ -755,6 +627,12 @@ if (renderer?.domElement) {
     webglContextLost = false;
     if (webglBannerEl) webglBannerEl.classList.add('hidden');
     onResize();
+  });
+
+  renderer.domElement.addEventListener('contextmenu', (e) => {
+    if (stateMachine.getState() === GAME_STATES.RACE) {
+      e.preventDefault();
+    }
   });
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -787,32 +665,16 @@ window.addEventListener('pointerup', (e) => {
   isDraggingTurntable = false;
 });
 
-// Showroom Engine Rev & Results Quick Shortcuts
+// Showroom Engine Rev shortcut (Results R/Enter shortcuts live in MenuController)
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const st = stateMachine.getState();
   if (
-    (e.code === 'Space' || e.code === 'KeyV') &&
-    (st === GAME_STATES.MAIN_MENU || st === GAME_STATES.GARAGE) &&
-    document.activeElement?.tagName !== 'BUTTON'
+    (e.code === 'KeyV' || (e.code === 'Space' && document.activeElement?.tagName !== 'BUTTON')) &&
+    (st === GAME_STATES.MAIN_MENU || st === GAME_STATES.GARAGE)
   ) {
     e.preventDefault();
     triggerShowcaseRev();
-  } else if (e.code === 'KeyV' && (st === GAME_STATES.MAIN_MENU || st === GAME_STATES.GARAGE)) {
-    e.preventDefault();
-    triggerShowcaseRev();
-  } else if (e.code === 'Space' && (st === GAME_STATES.MAIN_MENU || st === GAME_STATES.GARAGE) && document.activeElement === document.body) {
-    e.preventDefault();
-    triggerShowcaseRev();
-  } else if (e.code === 'KeyR' && st === GAME_STATES.RESULTS) {
-    document.getElementById('btn-results-retry')?.click();
-  } else if (e.code === 'Enter' && st === GAME_STATES.RESULTS && document.activeElement?.tagName !== 'BUTTON') {
-    const nextBtn = document.getElementById('btn-results-next');
-    if (nextBtn && !nextBtn.classList.contains('hidden')) {
-      nextBtn.click();
-    } else {
-      document.getElementById('btn-results-retry')?.click();
-    }
   }
 });
 
@@ -827,47 +689,18 @@ function onResize() {
 window.addEventListener('resize', onResize);
 
 // 8. Dev-Only `?debug` Telemetry & Checkpoint Teleport Overlay (`import.meta.env.DEV` stripped in production)
-let debugEl = null;
-let debugFpsAccum = 0;
-let debugFpsFrames = 0;
-let debugFpsVal = 60;
-let debugAvgMsVal = 16.7;
-let debugP95MsVal = 16.7;
-let debugTelemetryAccum = 0;
-const debugFrameMsRing = import.meta.env.DEV ? new Float32Array(120) : null;
-const debugFrameMsScratch = import.meta.env.DEV ? new Float32Array(120) : null;
-let debugFrameMsIdx = 0;
-let debugFrameMsCount = 0;
-let debugLastCpKey = '';
-
-if (import.meta.env.DEV) {
-  const params = new URLSearchParams(window.location.search);
-  if (params.has('debug')) {
-    debugEl = document.createElement('div');
-    debugEl.style.cssText =
-      'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:999;background:rgba(8,12,22,0.92);border:1px solid #38bdf8;color:#e2e8f0;padding:4px 10px;font:11px/1.35 Consolas,monospace;min-width:340px;max-width:62vw;text-align:center;pointer-events:auto;border-radius:4px;';
-    debugEl.innerHTML = `
-      <div style="color:#38bdf8;font-weight:700;margin-bottom:3px;">ROADFLARE DEV ?debug</div>
-      <div id="dbg-stats">Loading...</div>
-      <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;justify-content:center;">
-        <button id="dbg-unlock" style="padding:2px 6px;background:#0284c7;color:#fff;border:0;cursor:pointer;font-size:10.5px;">Unlock All</button>
-        <button id="dbg-t1" style="padding:2px 6px;background:#334155;color:#fff;border:0;cursor:pointer;font-size:10.5px;">Greenvale</button>
-        <button id="dbg-t2" style="padding:2px 6px;background:#334155;color:#fff;border:0;cursor:pointer;font-size:10.5px;">Harbor</button>
-        <button id="dbg-t3" style="padding:2px 6px;background:#334155;color:#fff;border:0;cursor:pointer;font-size:10.5px;">Redrock</button>
-      </div>
-      <div id="dbg-cps" style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;"></div>
-    `;
-    document.body.appendChild(debugEl);
-
-    document.getElementById('dbg-unlock')?.addEventListener('click', () => {
-      saveSystem.unlockAllForDebug();
-      menuController.renderTrackSelect();
-      menuController.renderGarage();
+let debugOverlay = null;
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('debug')) {
+  import('./debug/DebugOverlay.js').then(({ createDebugOverlay }) => {
+    debugOverlay = createDebugOverlay({
+      renderer,
+      raceScene,
+      chaseCamera,
+      saveSystem,
+      menuController,
+      onLaunchTrack: (tid) => launchRace(tid)
     });
-    document.getElementById('dbg-t1')?.addEventListener('click', () => launchRace('greenvale-circuit'));
-    document.getElementById('dbg-t2')?.addEventListener('click', () => launchRace('harbor-town-sprint'));
-    document.getElementById('dbg-t3')?.addEventListener('click', () => launchRace('redrock-canyon-gp'));
-  }
+  });
 }
 
 // 9. Fixed 60 Hz Simulation Step
@@ -1003,11 +836,18 @@ let hudTimer = 0;
 
 function onFrameRender(clampedDt, rawDt, alpha = 0) {
   const st = stateMachine.getState();
-  const interpolateCars = st === GAME_STATES.RACE || st === GAME_STATES.RESULTS || st === GAME_STATES.PAUSED;
+  const isInRaceFlow = raceScene.getRaceSession() !== null;
+  const interpolateCars =
+    isInRaceFlow &&
+    (st === GAME_STATES.RACE ||
+      st === GAME_STATES.RESULTS ||
+      st === GAME_STATES.PAUSED ||
+      st === GAME_STATES.SETTINGS ||
+      st === GAME_STATES.HOW_TO_PLAY);
   if (interpolateCars) raceScene.applyRenderInterpolation(alpha);
   menuNavigator.updateGamepadNav(clampedDt);
 
-  if (st === GAME_STATES.MAIN_MENU || st === GAME_STATES.GARAGE || st === GAME_STATES.TRACK_SELECT || st === GAME_STATES.CREDITS) {
+  if (!isInRaceFlow && garageStage?.group?.visible) {
     if (garageStage?.update) garageStage.update(clampedDt);
     if (showcaseCar) {
       if (showcaseRevTimer > 0) {
@@ -1079,97 +919,8 @@ function onFrameRender(clampedDt, rawDt, alpha = 0) {
   }
   if (interpolateCars) raceScene.restorePhysicsPoses();
 
-  if (import.meta.env.DEV && debugEl) {
-    if (st === GAME_STATES.RACE) {
-      debugEl.style.top = '86px';
-      debugEl.style.left = '24px';
-      debugEl.style.transform = 'none';
-      debugEl.style.textAlign = 'left';
-    } else {
-      debugEl.style.top = '6px';
-      debugEl.style.left = '50%';
-      debugEl.style.transform = 'translateX(-50%)';
-      debugEl.style.textAlign = 'center';
-    }
-    debugEl.style.bottom = 'auto';
-    debugFpsAccum += rawDt;
-    debugTelemetryAccum += rawDt;
-    debugFpsFrames++;
-    if (debugFrameMsRing) {
-      debugFrameMsRing[debugFrameMsIdx] = rawDt * 1000;
-      debugFrameMsIdx = (debugFrameMsIdx + 1) % debugFrameMsRing.length;
-      if (debugFrameMsCount < debugFrameMsRing.length) debugFrameMsCount++;
-    }
-    if (debugFpsAccum >= 0.4) {
-      debugFpsVal = Math.round(debugFpsFrames / debugFpsAccum);
-      debugFpsAccum = 0;
-      debugFpsFrames = 0;
-
-      let avgMs = 0;
-      let p95Ms = 0;
-      if (debugFrameMsCount > 0 && debugFrameMsRing && debugFrameMsScratch) {
-        for (let i = 0; i < debugFrameMsCount; i++) {
-          avgMs += debugFrameMsRing[i];
-          debugFrameMsScratch[i] = debugFrameMsRing[i];
-        }
-        avgMs /= debugFrameMsCount;
-        const sub = debugFrameMsScratch.subarray(0, debugFrameMsCount);
-        sub.sort();
-        p95Ms = sub[Math.min(debugFrameMsCount - 1, Math.floor(debugFrameMsCount * 0.95))];
-      }
-      debugAvgMsVal = avgMs;
-      debugP95MsVal = p95Ms;
-    }
-
-    if (debugTelemetryAccum >= 0.12) {
-      debugTelemetryAccum = 0;
-      const info = renderer.info.render;
-      const pc = raceScene.getPlayerController();
-      const rs = raceScene.getRaceSession();
-      const trk = raceScene.getSampledTrack();
-      const spd = pc ? Math.round(pc.state.speedKmh) : 0;
-      const progPct = pc ? (pc.state.normalizedProgress * 100).toFixed(1) : '0.0';
-      const zone = pc?.state?.zone || '-';
-      const statsEl = document.getElementById('dbg-stats');
-      if (statsEl) {
-        statsEl.innerHTML =
-          `FPS: <b>${debugFpsVal}</b> (${debugAvgMsVal.toFixed(1)}ms avg / ${debugP95MsVal.toFixed(1)}ms p95) | Draw: <b>${info.calls}</b> | Tris: <b>${(info.triangles / 1000).toFixed(1)}k</b><br>` +
-          `State: ${st} | ${spd} km/h | Prog: ${progPct}% | Zone: ${zone}`;
-      }
-
-      const cpsEl = document.getElementById('dbg-cps');
-      if (cpsEl) {
-        const cpKey = trk && rs ? `${trk.id}:${trk.checkpoints.length}` : '';
-        if (cpKey !== debugLastCpKey) {
-          debugLastCpKey = cpKey;
-          if (trk && rs) {
-            cpsEl.innerHTML = trk.checkpoints
-              .map(
-                (cp, idx) =>
-                  `<button data-cp-dist="${cp.distanceMeters}" data-cp-idx="${idx}" style="padding:1px 5px;background:#1e293b;border:1px solid #475569;color:#cbd5e1;cursor:pointer;font-size:10px;">CP${idx}</button>`
-              )
-              .join('');
-            cpsEl.querySelectorAll('button[data-cp-dist]').forEach((btn) => {
-              btn.addEventListener('click', () => {
-                const curPc = raceScene.getPlayerController();
-                const curRs = raceScene.getRaceSession();
-                const curTrk = raceScene.getSampledTrack();
-                if (!curPc || !curRs || !curTrk) return;
-                const d = Number(btn.getAttribute('data-cp-dist')) || 0;
-                const cpIdx = Number(btn.getAttribute('data-cp-idx')) || 0;
-                curPc.placeAtTrackDistance(d, 0);
-                curRs.playerRacer.lastSampleDist = d;
-                curRs.playerRacer.lastCheckpointIndex = cpIdx;
-                curRs.playerRacer.nextCheckpointIndex = (cpIdx + 1) % curTrk.checkpoints.length;
-                chaseCamera.snapToTarget();
-              });
-            });
-          } else {
-            cpsEl.innerHTML = '';
-          }
-        }
-      }
-    }
+  if (import.meta.env.DEV && debugOverlay) {
+    debugOverlay.update(rawDt, st);
   }
 }
 
@@ -1178,9 +929,12 @@ async function boot() {
   stateMachine.transition(GAME_STATES.LOADING);
 
   if (initError || !rendererBundle || !postFx || !envController) {
+    const isWebGL2Err = initError?.code === 'WEBGL2_UNSUPPORTED';
     menuController.showLoadingError(
-      '3D Graphics Unavailable',
-      'Your browser or device could not initialize WebGL 3D graphics. Enable hardware acceleration or try a modern Chrome, Firefox, Edge, or Safari browser.'
+      isWebGL2Err ? 'WebGL2 Required' : '3D Graphics Unavailable',
+      isWebGL2Err
+        ? 'Roadflare requires WebGL2 to render 3D graphics. Please enable hardware acceleration or use a modern Chrome, Firefox, Edge, or Safari browser.'
+        : 'Your browser or device could not initialize WebGL 3D graphics. Enable hardware acceleration or try a modern Chrome, Firefox, Edge, or Safari browser.'
     );
     return;
   }
@@ -1225,9 +979,7 @@ async function boot() {
       assetManager.preloadDeferredTownModels();
     }, 1600);
   } catch (err) {
-    if (import.meta.env.DEV) {
-      console.error('[Roadflare] Boot failure:', err);
-    }
+    log.error('Boot failure:', err);
     menuController.showLoadingError(
       'Failed to Start Game',
       'A required game resource could not be initialized. Check your connection or browser settings and try reloading.'

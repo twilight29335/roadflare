@@ -1,10 +1,8 @@
 # Roadflare
 
-A single-player 3D arcade racing game that runs in the browser. You race five AI drivers across three daytime tracks, unlock them in order, and then enter a three-round cup.
+A single-player 3D arcade racing game built with Three.js, vanilla JS ES modules, and Vite. You race five named AI rivals across three daytime tracks, run solo Time Attack against a gold-pace / personal-best ghost, or enter the three-round Roadflare Cup.
 
-**On hold since 2026-11-28.** To pick it back up, read [HANDOFF.md](HANDOFF.md) first.
-
-It is built with Three.js, plain JavaScript modules and Vite. This build is the working prototype for the STI IT2012 Game Development finals project; the final submission is planned as a Unity port.
+This codebase serves as both the playable browser prototype and the **Unity 6 (URP) porting reference** for the STI IT2012 Game Development finals project. See [UNITY_PORTING_GUIDE.md](UNITY_PORTING_GUIDE.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Running it
 
@@ -13,75 +11,76 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173/. Other commands:
+Open `http://localhost:5173/`. Additional scripts & developer utilities:
 
-```powershell
-npm test
-```
+| Command / Tool | Purpose |
+|---|---|
+| `npm test` | Run all Vitest unit, physics, geometry, and UI regression tests |
+| `npm run sim` | Headless 60 Hz physics & 9-race AI balance simulation across all 8 cars & 3 tracks |
+| `npm run lint` | Zero-dependency ES module syntax, branding hygiene, and `.gitignore` check |
+| `npm run build` | Production Vite build into `dist/` (strips DEV `?debug` overlay & `__ROADFLARE__`) |
+| `npm run preview` | Serve `dist/` locally |
+| `npm run export:unity` | Export live track splines, car physics, paints, rivals & config to JSON (`unity-export/`) |
+| `tools/export-synth-audio.html` | Bake procedural 126/94 BPM music loops & 12 synth SFX cues to 16-bit PCM `.wav` stems |
+| `tools/export-unity-assets.html` | Bake runtime procedural `CanvasTexture`s (curbs, gantries, VFX sprites) to `.png` |
 
-```powershell
-npm run build
-```
+Requires a WebGL2-capable browser with hardware acceleration.
 
-`npm run build` writes a static site to `dist/` that any web server can host. `npm run preview` serves that build locally. The game needs a browser with WebGL2 and hardware acceleration.
+> **Browser audio note:** Pre-recorded `.ogg` Vorbis SFX/engine loops work natively in Chromium/Edge/Firefox; older or iOS Safari WebKit builds that fail `.ogg` decode automatically fall back to Web Audio synthesized engine/SFX voices.
 
 ## How it plays
 
-- **Goal:** finish each race ahead of the five AI rivals. A top-3 finish unlocks the next track, so the tracks open in order: **Greenvale Circuit → Harbor Town Sprint → Redrock Canyon GP**.
-- **Roadflare Cup:** once all three tracks are open, the cup runs them back to back with championship points (25-18-15-12-10-8).
-- **Time Attack:** a solo run against a gold-pace ghost car.
-- **Difficulty:** Rookie, Pro or Ace, which sets how fast and aggressive the rivals are.
-- **Quick play:** Settings → *Unlock All Events* opens every track and the cup for the current session.
-- **Sessions:** progress (unlocks, medals, Cup Points, driver rank) lasts until you close the tab. Only settings such as volume, controls and camera are saved in the browser.
+- **Play-Only Event Access:** All **3 core tracks** (plus **Greenvale Reverse**), the **3-round Roadflare Cup**, all **8 cars**, and all **16 paints** are unlocked immediately from launch—zero grind, coins, or XP gates.
+- **Modes:** Single Race (6-car grid), **Time Attack** (solo vs Gold Target or session Personal-Best ghost), and **Roadflare Cup** (3 consecutive rounds with F1-style `25-18-15-12-10-8` standings).
+- **Difficulty:** **Rookie**, **Pro**, or **Ace** (plus **Fair Rivals** toggle in Settings so rivals behind you never rubber-band past their true pace).
+- **Persistence:** Settings (audio mixer, resolution/UI scale, reduced motion, camera shake, key bindings) persist in `localStorage`. Medals, track PBs, and rival head-to-head stats track per browser session.
 
-### Driving
+### Driving Mechanics
 
-Nitro fills slowly on its own and faster when you drift, draft behind a rival or pass someone closely. Holding a drift through a corner charges a boost that fires when you release it. Hitting the walls slides you along them instead of stopping you dead, and `R` puts you back on the track.
+Nitro refills passively, faster while drifting, drafting in a rival's slipstream, riding FIA apex curbs, executing close passes, or passing speed traps. Holding handbrake (`Space`) through a corner charges a two-tier drift boost (`Tier 1` amber / `Tier 2` cyan) that bursts forward on release with backfire embers. Guardrails slide cleanly rather than dead-stopping, and `R` resets safely to the clearest lane at the previous checkpoint.
 
-### Tracks
+### Tracks & Cars
 
-| Track | Format | Setting |
+| Track | Format | Theme |
 |---|---|---|
-| Greenvale Circuit | 3 laps, ~1.9 km per lap | Countryside: farms, fields and a county fair |
-| Harbor Town Sprint | Point to point, ~2.6 km | Hillside run down into a harbor town |
-| Redrock Canyon GP | 2 laps, ~2.1 km per lap | Desert canyon at golden hour |
+| **Greenvale Circuit** | 3 laps (~1.9 km/lap) | Sunlit rolling countryside, farmsteads, county fair |
+| **Harbor Town Sprint** | Point-to-point (~2.6 km) | Coastal highland descent into cobblestone plaza & marina |
+| **Redrock Canyon GP** | 2 laps (~2.1 km/lap) | Golden-hour canyon with 500 m straight & sandstone arches |
 
-### Cars
-
-Eight cars, all available from the start, each with its own handling and 12 paint colors (plus 4 earned ones): Apex V12, Veloce Strada, Spectre Vanta, Kuro RX, Titan V8, Atlas 4x4, Nomad V8 SUV and Dune Raid.
+All **8 vehicles** (*Apex V12*, *Veloce Strada*, *Spectre Vanta*, *Kuro RX*, *Titan V8*, *Atlas 4x4*, *Nomad V8 SUV*, *Dune Raid*) have distinct weight, top speed, braking, grip, and drivetrain audio profiles.
 
 ## Controls
 
 | Input | Action |
 |---|---|
-| `W` / `S` or `↑` / `↓` | Throttle / brake and reverse |
+| `W` / `S` or `↑` / `↓` | Throttle / brake & reverse |
 | `A` / `D` or `←` / `→` | Steer |
-| `Space` | Handbrake drift (revs the engine in the garage) |
+| `Space` | Handbrake drift (`Space` / `V` revs engine in showroom) |
 | `Shift` | Nitro |
-| `C` | Change camera |
+| `C` | Cycle camera (`Chase Near` / `Chase Far` / `Hood`) |
 | `B` or `Q` | Look back |
-| `R` | Reset to the track (quick retry on the results screen) |
-| `P` or `Esc` | Pause, or go back in menus |
-| `M` | Mute |
+| `R` | Reset to last safe checkpoint (`R` retries on Results screen) |
+| `P` or `Esc` | Pause / Back |
+| `M` | Mute audio |
 
-Keys can be rebound in Settings. Gamepads and touch screens are supported too.
+Keys are remappable in Settings. Gamepads (including Dual-Rumble haptics & disconnect auto-pause) and mobile touch controls are supported.
 
-## Project layout
+## Project Layout
 
-| Path | What's there |
+| Path | Contents |
 |---|---|
-| `src/main.js` | Startup and the game state machine wiring |
-| `src/core/` | Input, settings and session progress, assets, events |
-| `src/track/` | Track definitions, spline sampling and road meshes |
-| `src/vehicle/` | Car catalog, car models, driving physics, gearbox, camera |
-| `src/race/` | Race rules, AI rivals, collisions |
-| `src/world/`, `src/render/`, `src/vfx/`, `src/audio/` | Scenery, lighting and post effects, particles, sound |
-| `src/ui/` | Menus, HUD and styles |
-| `tests/` | Vitest tests |
-| `GAME_DESIGN_DOCUMENT.md` | Design document for the course |
-| `ASSET_CREDITS.md` | License and source for every third-party asset |
-| `docs/process/` | Development log and the prompts used during development |
-
-## Credits
-
-Every model, texture, sky, sound and font is free and openly licensed (CC0, CC-BY 3.0, MIT, Zlib or OFL). Sources and authors are listed in [ASSET_CREDITS.md](ASSET_CREDITS.md) and on the in-game Credits screen.
+| `src/config/GameConfig.js` | Centralized tuning, rules, AI, camera, audio, VFX, Input System map, `PHYSICS_LAYERS` |
+| `src/main.js` | Composition root, game state machine, loop wiring |
+| `src/core/` | `EventBus`, `InputManager`, `SaveSystem`, `AssetManager`, `MathUtils`, `SeededRng`, `Logger`, `GraphicsProfile`, `PoseInterpolator` |
+| `src/track/` | `TrackDefinitions`, `TrackSampler` (zero-alloc projection), `TrackMeshBuilder` |
+| `src/vehicle/` | `CarCatalog`, `CarBuilder`, `WheelRig`, `ProceduralCar`, `ArcadeVehicleController`, `Gearbox`, `ChaseCameraController` |
+| `src/race/` | `RaceSessionController`, `CupSessionManager`, `RacingLine`, `AiRivalController`, `AiPersonalities`, `RaceScene` |
+| `src/physics/` | `CollisionSystem` (pooled zero-alloc 2D SAT oriented boxes) |
+| `src/world/`, `src/render/`, `src/vfx/`, `src/audio/` | Scenery, terrain, backdrop, PostFX, shader warm-up, particle pools, Web Audio mixer/synth |
+| `src/ui/` | `HudController`, `MenuController`, `MenuNavigator`, CSS theme |
+| `src/debug/` | DEV-only `DebugOverlay` (dynamically imported only in `import.meta.env.DEV`) |
+| `tools/` | `race-sim.mjs`, `lint-check.mjs`, `export-unity-data.mjs`, `export-synth-audio.html`, `export-unity-assets.html`, `browser-qa/`, `screenshots/` |
+| `tests/` | Vitest regression suites |
+| `UNITY_PORTING_GUIDE.md` | Full Unity 6 URP porting manual & starter C# scripts |
+| `docs/ARCHITECTURE.md` | System architecture diagram & data flow |
+| `ASSET_CREDITS.md` | Licenses, creators & public-release trademark checklist |

@@ -20,32 +20,28 @@ export const PAINT_SWATCHES = Object.freeze([
     name: 'Championship Gold',
     hex: 0xe6af2e,
     css: 'linear-gradient(135deg, #fde047, #b45309)',
-    prestige: true,
-    unlockReq: { minLevel: 2, hint: 'Reach Driver LV.2 (Club Racer)' }
+    prestige: true
   },
   {
     id: 'flare-copper',
     name: 'Fairground Copper',
     hex: 0xc2491d,
     css: 'linear-gradient(135deg, #fb923c, #7c2d12)',
-    prestige: true,
-    unlockReq: { minLevel: 3, hint: 'Reach Driver LV.3 (Street Apex)' }
+    prestige: true
   },
   {
     id: 'emerald-prism',
     name: 'Emerald Prism',
     hex: 0x059669,
     css: 'linear-gradient(135deg, #34d399, #065f46)',
-    prestige: true,
-    unlockReq: { minGolds: 2, hint: 'Earn 2 Event Gold Medals' }
+    prestige: true
   },
   {
     id: 'apex-obsidian',
     name: 'Cup Obsidian',
     hex: 0x111827,
     css: 'linear-gradient(135deg, #475569, #090d16)',
-    prestige: true,
-    unlockReq: { cupWin: 1, hint: 'Win the 3-Event Roadflare Cup' }
+    prestige: true
   }
 ]);
 

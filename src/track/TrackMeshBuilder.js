@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RACE_RULES_CONFIG } from '../config/GameConfig.js';
 
 const _quat = new THREE.Quaternion();
 const _upY = new THREE.Vector3(0, 1, 0);
@@ -19,6 +20,7 @@ function mergeGroupByMaterial(container) {
     _m4.multiplyMatrices(invRoot, ch.matrixWorld);
     list.push({ mesh: ch, mat: _m4.clone(), cast: ch.castShadow, recv: ch.receiveShadow });
   });
+  const removedGeos = new Set();
   for (const [mat, items] of buckets.entries()) {
     if (items.length < 2) continue;
     const positions = [];
@@ -51,7 +53,10 @@ function mergeGroupByMaterial(container) {
       }
       vOff += p.count;
       g.dispose();
-      if (it.mesh.parent) it.mesh.parent.remove(it.mesh);
+      if (it.mesh.parent) {
+        removedGeos.add(it.mesh.geometry);
+        it.mesh.parent.remove(it.mesh);
+      }
     }
     const mg = new THREE.BufferGeometry();
     mg.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -62,6 +67,15 @@ function mergeGroupByMaterial(container) {
     m.castShadow = cast;
     m.receiveShadow = recv;
     container.add(m);
+  }
+  if (removedGeos.size > 0) {
+    const keptGeos = new Set();
+    container.traverse((ch) => {
+      if (ch.isMesh && ch.geometry) keptGeos.add(ch.geometry);
+    });
+    for (const geo of removedGeos) {
+      if (!keptGeos.has(geo)) geo.dispose();
+    }
   }
 }
 
@@ -435,6 +449,7 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     const src = assetManager?.getTexture(key);
     if (!src) return null;
     const t = src.clone();
+    t.userData.ownedByScene = true;
     t.needsUpdate = true;
     t.repeat.set(repeatX, repeatY);
     return t;
@@ -824,11 +839,10 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
   asphaltGeo.setAttribute('uv', new THREE.Float32BufferAttribute(asphaltUv, 2));
   asphaltGeo.setAttribute('color', new THREE.Float32BufferAttribute(asphaltCol, 3));
   asphaltGeo.setIndex(asphaltIdx);
-  // asphalt_diff.jpg averages about sRGB 31/255, so the tint is a linear multiplier above 1
-  // that lifts the road to mid-grey tarmac (desert: warm, sun-bleached) instead of near-black.
-  const asphaltTint = isDesert ? [4.3, 3.85, 3.4] : [3.4, 3.5, 3.7];
+  // asphalt_diff.jpg was calibrated to mid-grey PBR albedo so Unity URP [0, 1] BaseColor matches directly
+  const asphaltTintHex = isDesert ? 0xf7ece0 : 0xdce2ea;
   const asphaltMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color().setRGB(asphaltTint[0], asphaltTint[1], asphaltTint[2]),
+    color: new THREE.Color(asphaltTintHex),
     vertexColors: true,
     map: getTex('asphalt-diff'),
     normalMap: getTex('asphalt-nor'),
@@ -1008,11 +1022,23 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
   }
   postInst.count = pIdx;
   postInst.instanceMatrix.needsUpdate = true;
-  if (pIdx > 0) group.add(postInst);
+  if (pIdx > 0) {
+    group.add(postInst);
+  } else {
+    postInst.dispose();
+    postGeo.dispose();
+    postMat.dispose();
+  }
 
   reflInst.count = rIdx;
   reflInst.instanceMatrix.needsUpdate = true;
-  if (rIdx > 0) group.add(reflInst);
+  if (rIdx > 0) {
+    group.add(reflInst);
+  } else {
+    reflInst.dispose();
+    reflGeo.dispose();
+    reflMat.dispose();
+  }
 
   // Urban Sidewalk Bollards & Zebra Crosswalks in Town Zones
   const townBollardSamples = [];
@@ -1244,13 +1270,16 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     for (let slotIndex = 0; slotIndex < 6; slotIndex++) {
       const row = Math.floor(slotIndex / 2);
       const col = slotIndex % 2;
-      const staggerBack = 7.0 + row * 10.5 + col * 4.0;
+      const staggerBack =
+        RACE_RULES_CONFIG.gridStartOffsetMeters +
+        row * RACE_RULES_CONFIG.gridRowSpacingMeters +
+        col * RACE_RULES_CONFIG.gridColStaggerMeters;
       const d = isLoop
         ? ((startLineDist - staggerBack) % sampledTrack.totalLengthMeters + sampledTrack.totalLengthMeters) %
           sampledTrack.totalLengthMeters
         : Math.max(4, startLineDist - staggerBack);
       const s = sampledTrack.getSampleAtDistance(d);
-      const lat = col === 0 ? -3.1 : 3.1;
+      const lat = col === 0 ? -RACE_RULES_CONFIG.gridHalfLateralMeters : RACE_RULES_CONFIG.gridHalfLateralMeters;
       _dummy.position.copy(s.position).addScaledVector(s.right, lat).addScaledVector(s.up, 0.072);
       _dummy.lookAt(_dummy.position.x + s.tangent.x, _dummy.position.y + s.tangent.y, _dummy.position.z + s.tangent.z);
       _dummy.scale.set(1, 1, 1);
@@ -1558,10 +1587,6 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     }
   }
 
-  function colMatSafe(m) {
-    return m;
-  }
-
   function updateStartGantryLights(raceState, countdownSeconds = 0, goBannerTimer = 0, nextRequiredIdx = 1) {
     if (startGantryLampMats.length === 0) return;
     if (raceState === 'COUNTDOWN') {
@@ -1608,4 +1633,30 @@ export function buildTrackMeshes(sampledTrack, assetManager) {
     updateCheckpointVisuals,
     updateStartGantryLights
   };
+}
+
+/**
+ * Releases module-scoped procedural CanvasTextures on WebGL context loss or app teardown (`D-04`).
+ */
+export function disposeProceduralCaches() {
+  const singles = [cachedCurbTex, cachedChevronTex, cachedCheckerTex, cachedGridBoxTex, cachedTownGateTex, cachedCrosswalkTex];
+  for (const tex of singles) {
+    tex?.dispose();
+  }
+  cachedCurbTex = null;
+  cachedChevronTex = null;
+  cachedCheckerTex = null;
+  cachedGridBoxTex = null;
+  cachedTownGateTex = null;
+  cachedCrosswalkTex = null;
+
+  for (const map of [cachedStartBannerTex, cachedFinishBannerTex, cachedSidePennantTex, cachedBrakeBoardTex, cachedSectorBannerTex]) {
+    if (map instanceof Map) {
+      for (const tex of map.values()) tex?.dispose();
+      map.clear();
+    }
+  }
+  cachedStartBannerTex = null;
+  cachedFinishBannerTex = null;
+  cachedSidePennantTex = null;
 }

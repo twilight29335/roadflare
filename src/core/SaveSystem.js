@@ -149,7 +149,15 @@ export function createDefaultSettings() {
   };
 }
 
+function createTrackRecord() {
+  return { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' };
+}
+
 export function createDefaultSaveData() {
+  const tracks = {};
+  for (const id of Object.keys(TRACK_DEFINITIONS)) {
+    tracks[id] = createTrackRecord();
+  }
   return {
     version: SETTINGS_VERSION,
     selectedCarId: 'apex-v12',
@@ -174,11 +182,7 @@ export function createDefaultSaveData() {
       cupWins: 0,
       bestCupRank: null
     },
-    tracks: {
-      'greenvale-circuit': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
-      'harbor-town-sprint': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' },
-      'redrock-canyon-gp': { bestTimeSec: null, bestLapSec: null, bestRank: null, bestTrapKmh: 0, wins: 0, medal: 'none' }
-    },
+    tracks,
     settings: createDefaultSettings()
   };
 }
@@ -264,6 +268,9 @@ export function createSaveSystem(storage = null) {
     speedTrapBeaten = 0,
     topSpeedKmh = 0
   }) {
+    if (!data.tracks[trackId] && TRACK_DEFINITIONS[trackId]) {
+      data.tracks[trackId] = createTrackRecord();
+    }
     const rec = data.tracks[trackId];
     const prevProfile = getDriverProfile(data.career.cupPoints);
     if (!rec) {

@@ -3,11 +3,11 @@
  * Properly disposes geometries, materials, and textures when rebuilding world/road meshes.
  */
 
-function disposeMaterial(mat) {
+function disposeMaterial(mat, disposeAllTextures = false) {
   if (!mat) return;
   for (const key of Object.keys(mat)) {
     const value = mat[key];
-    if (value && value.isTexture) {
+    if (value && value.isTexture && (disposeAllTextures || value.userData?.ownedByScene)) {
       value.dispose();
     }
   }
@@ -24,13 +24,9 @@ export function disposeHierarchy(object3D, { disposeTextures = false } = {}) {
       }
       if (child.material) {
         if (Array.isArray(child.material)) {
-          child.material.forEach((m) => (disposeTextures ? disposeMaterial(m) : m?.dispose()));
+          child.material.forEach((m) => disposeMaterial(m, disposeTextures));
         } else {
-          if (disposeTextures) {
-            disposeMaterial(child.material);
-          } else {
-            child.material.dispose();
-          }
+          disposeMaterial(child.material, disposeTextures);
         }
       }
     }

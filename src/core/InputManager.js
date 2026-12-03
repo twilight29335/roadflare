@@ -1,4 +1,6 @@
 import { DEFAULT_KEY_BINDINGS } from './SaveSystem.js';
+import { INPUT_ACTIONS } from '../config/GameConfig.js';
+import { clamp } from './MathUtils.js';
 
 const KEY_LABELS = Object.freeze({
   Space: 'SPACE',
@@ -43,7 +45,18 @@ export function formatKeyCode(code) {
 export function createInputManager({ initialBindings = null, onFocusLost = null } = {}) {
   const keys = new Set();
   let bindings = { ...DEFAULT_KEY_BINDINGS, ...(initialBindings || {}) };
+  const codeToAction = new Map();
+  function rebuildBindingLookup() {
+    codeToAction.clear();
+    for (const action in bindings) {
+      const code = bindings[action];
+      if (code) codeToAction.set(code, action);
+    }
+  }
+  rebuildBindingLookup();
+
   let activeDevice = 'keyboard';
+  let hapticsEnabled = true;
   let rebindCaptureActive = false;
   let touchAutoGasEnabled = false;
   let touchDriftLatched = false;
@@ -106,12 +119,11 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
   function isActionKeyPressed(action, fallbackCode = null) {
     const primary = bindings[action];
     if (primary && keys.has(primary)) return true;
-    if (fallbackCode && keys.has(fallbackCode)) {
-      // Only honor secondary arrow/shift fallback if not explicitly bound to another action
-      for (const [otherAct, boundCode] of Object.entries(bindings)) {
-        if (otherAct !== action && boundCode === fallbackCode) return false;
-      }
-      return true;
+    const fb = fallbackCode ?? INPUT_ACTIONS[action]?.fallbackKey ?? null;
+    if (fb && keys.has(fb)) {
+      // Only honor secondary arrow/shift fallback if not explicitly bound to another action (O(1) zero-alloc lookup)
+      const boundOwner = codeToAction.get(fb);
+      return !boundOwner || boundOwner === action;
     }
     return false;
   }
@@ -279,9 +291,41 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
     }
   }
 
+  function triggerHaptic(weakMagnitude = 0.3, strongMagnitude = 0.6, durationMs = 90) {
+    if (!hapticsEnabled || blocked || activeDevice !== 'gamepad') return;
+    const gp = pollGamepad();
+    const act = gp?.vibrationActuator;
+    if (!act || typeof act.playEffect !== 'function') return;
+    try {
+      const promise = act.playEffect('dual-rumble', {
+        startDelay: 0,
+        duration: clamp(durationMs, 15, 450),
+        weakMagnitude: clamp(weakMagnitude, 0, 1),
+        strongMagnitude: clamp(strongMagnitude, 0, 1)
+      });
+      if (promise && typeof promise.catch === 'function') {
+        promise.catch(() => {});
+      }
+    } catch {
+      // Ignore unsupported actuator options
+    }
+  }
+
+  function onGamepadDisconnected() {
+    if (activeDevice === 'gamepad' && !pollGamepad()) {
+      keys.clear();
+      clearTouchState();
+      recomputeState();
+      if (!blocked && typeof onFocusLost === 'function') {
+        onFocusLost();
+      }
+    }
+  }
+
   window.addEventListener('keydown', onKeyDown, { passive: false });
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
+  window.addEventListener('gamepaddisconnected', onGamepadDisconnected);
 
   return {
     state,
@@ -297,6 +341,10 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
       touchAutoGasEnabled = Boolean(enabled);
       recomputeState();
     },
+    setHapticsEnabled(enabled) {
+      hapticsEnabled = Boolean(enabled);
+    },
+    triggerHaptic,
     setRaceContext({ raceState = 'RACING', speedMps = 0 } = {}) {
       raceContext.raceState = raceState || 'RACING';
       raceContext.speedMps = typeof speedMps === 'number' && Number.isFinite(speedMps) ? speedMps : 0;
@@ -305,6 +353,7 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
     setKeyBindings(nextBindings) {
       if (nextBindings && typeof nextBindings === 'object') {
         bindings = { ...DEFAULT_KEY_BINDINGS, ...nextBindings };
+        rebuildBindingLookup();
         recomputeState();
       }
     },
@@ -372,6 +421,7 @@ export function createInputManager({ initialBindings = null, onFocusLost = null 
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('gamepaddisconnected', onGamepadDisconnected);
     }
   };
 }

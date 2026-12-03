@@ -11,8 +11,19 @@
 export const CAR_COLLISION_HALF_WIDTH_METERS = 1.05;
 export const CAR_COLLISION_HALF_LENGTH_METERS = 2.25;
 
-// Scratch axes, reused every call: [ax, az] for A forward, A right, B forward, B right
+// Scratch axes & pre-allocated collision event pool reused every physics step (`H-01`)
 const _axes = new Float64Array(8);
+const _events = [];
+const MAX_POOLED_COLLISION_EVENTS = 15;
+const _eventPool = Array.from({ length: MAX_POOLED_COLLISION_EVENTS }, () => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  intensity: 0,
+  involvesPlayer: false,
+  indexA: 0,
+  indexB: 0
+}));
 
 export function resolveCarCollisions(
   controllers,
@@ -22,18 +33,24 @@ export function resolveCarCollisions(
     restitution = 0.35
   } = {}
 ) {
-  // Broad phase: two boxes can only touch inside the sum of their half-diagonals
-  const reach = 2 * Math.hypot(halfWidthMeters, halfLengthMeters);
-  const reachSq = reach * reach;
-  const events = [];
+  _events.length = 0;
 
   for (let i = 0; i < controllers.length; i++) {
     const a = controllers[i];
     const posA = a.carWrapper.carPhysicsRoot.position;
+    const cfgA = typeof a.getConfig === 'function' ? a.getConfig() : a.config;
+    const hwA = cfgA?.carHalfWidthMeters ?? halfWidthMeters;
+    const hlA = cfgA?.carHalfLengthMeters ?? halfLengthMeters;
+    const diagA = Math.hypot(hwA, hlA);
 
     for (let j = i + 1; j < controllers.length; j++) {
       const b = controllers[j];
       const posB = b.carWrapper.carPhysicsRoot.position;
+      const cfgB = typeof b.getConfig === 'function' ? b.getConfig() : b.config;
+      const hwB = cfgB?.carHalfWidthMeters ?? halfWidthMeters;
+      const hlB = cfgB?.carHalfLengthMeters ?? halfLengthMeters;
+      const reach = diagA + Math.hypot(hwB, hlB);
+      const reachSq = reach * reach;
 
       const dx = posB.x - posA.x;
       const dz = posB.z - posA.z;
@@ -63,11 +80,11 @@ export function resolveCarCollisions(
         const ax = _axes[k];
         const az = _axes[k + 1];
         const radiusA =
-          halfLengthMeters * Math.abs(_axes[0] * ax + _axes[1] * az) +
-          halfWidthMeters * Math.abs(_axes[2] * ax + _axes[3] * az);
+          hlA * Math.abs(_axes[0] * ax + _axes[1] * az) +
+          hwA * Math.abs(_axes[2] * ax + _axes[3] * az);
         const radiusB =
-          halfLengthMeters * Math.abs(_axes[4] * ax + _axes[5] * az) +
-          halfWidthMeters * Math.abs(_axes[6] * ax + _axes[7] * az);
+          hlB * Math.abs(_axes[4] * ax + _axes[5] * az) +
+          hwB * Math.abs(_axes[6] * ax + _axes[7] * az);
         const dist = dx * ax + dz * az;
         const o = radiusA + radiusB - Math.abs(dist);
         if (o <= 0) {
@@ -113,20 +130,20 @@ export function resolveCarCollisions(
         b.state.velocityZ += nz * jImpulse * shareB;
 
         const impactSpeed = Math.abs(relNormal);
-        if (impactSpeed > 1.8) {
-          events.push({
-            x: (posA.x + posB.x) * 0.5,
-            y: (posA.y + posB.y) * 0.5 + 0.65,
-            z: (posA.z + posB.z) * 0.5,
-            intensity: Math.min(1, impactSpeed / 18),
-            involvesPlayer: i === 0 || j === 0,
-            indexA: i,
-            indexB: j
-          });
+        if (impactSpeed > 1.8 && _events.length < MAX_POOLED_COLLISION_EVENTS) {
+          const ev = _eventPool[_events.length];
+          ev.x = (posA.x + posB.x) * 0.5;
+          ev.y = (posA.y + posB.y) * 0.5 + 0.65;
+          ev.z = (posA.z + posB.z) * 0.5;
+          ev.intensity = Math.min(1, impactSpeed / 18);
+          ev.involvesPlayer = i === 0 || j === 0;
+          ev.indexA = i;
+          ev.indexB = j;
+          _events.push(ev);
         }
       }
     }
   }
 
-  return events;
+  return _events;
 }

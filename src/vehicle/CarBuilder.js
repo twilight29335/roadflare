@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAR_CATALOG, PAINT_BY_ID } from './CarCatalog.js';
 import { rigCarWheels } from './WheelRig.js';
 import { createProceduralCar, getContactShadowTexture } from './ProceduralCar.js';
+import { createSeededRng, resolveSeedOverride } from '../core/SeededRng.js';
 
 const _box = new THREE.Box3();
 const _center = new THREE.Vector3();
@@ -91,6 +92,20 @@ function createCrossedPlumeGeometry(width, length) {
 
 // Pre-extracted raw source pixels & masks per (origMap.uuid + mode)
 const _atlasSourceCache = new Map();
+
+/**
+ * Disposes module-scoped car paint & emissive CanvasTexture caches on context loss/teardown (`D-04`).
+ */
+export function disposeProceduralCaches() {
+  for (const entry of _atlasSourceCache.values()) {
+    entry.emissiveTex?.dispose();
+    if (entry.bakedByHex instanceof Map) {
+      for (const tex of entry.bakedByHex.values()) tex?.dispose();
+      entry.bakedByHex.clear();
+    }
+  }
+  _atlasSourceCache.clear();
+}
 
 /**
  * Extracts raw RGBA pixels once and precomputes:
@@ -368,7 +383,7 @@ function computeCreasedNormals(geo, creaseDeg = 34) {
  * Merges static (non-wheel) sibling meshes inside `normHolder` that share the exact same material
  * into a single BufferGeometry per material to keep per-car draw calls super low.
  */
-function mergeStaticMeshesByMaterial(normHolder) {
+function mergeStaticMeshesByMaterial(normHolder, ownedGeometries = null) {
   normHolder.updateMatrixWorld(true);
   const invRoot = normHolder.matrixWorld.clone().invert();
   const buckets = new Map();
@@ -391,6 +406,7 @@ function mergeStaticMeshesByMaterial(normHolder) {
 
   const mergedGroup = new THREE.Group();
   mergedGroup.name = 'MergedStaticBodyGroup';
+  const removedGeos = new Set();
 
   for (const [mat, items] of buckets.entries()) {
     if (items.length < 2) continue;
@@ -442,6 +458,9 @@ function mergeStaticMeshesByMaterial(normHolder) {
       g.dispose();
 
       if (mesh.parent) {
+        if (!ownedGeometries || ownedGeometries.has(mesh.geometry)) {
+          removedGeos.add(mesh.geometry);
+        }
         mesh.parent.remove(mesh);
       }
     }
@@ -464,6 +483,16 @@ function mergeStaticMeshesByMaterial(normHolder) {
 
   if (mergedGroup.children.length > 0) {
     normHolder.add(mergedGroup);
+  }
+
+  if (removedGeos.size > 0) {
+    const keptGeos = new Set();
+    normHolder.traverse((ch) => {
+      if (ch.isMesh && ch.geometry) keptGeos.add(ch.geometry);
+    });
+    for (const geo of removedGeos) {
+      if (!keptGeos.has(geo)) geo.dispose();
+    }
   }
 }
 
@@ -605,12 +634,24 @@ export function buildCarEntity({
   let proceduralFallback = null;
   let wheelSpinAccum = 0;
   let backfireTimer = 0;
+  const flickerRng = createSeededRng(resolveSeedOverride(0x4f1c9a));
 
   const gltf = assetManager?.getModel(modelKey);
 
   if (gltf?.scene) {
     const model = gltf.scene.clone(true);
+    const ownedGeometries = new Set();
+    const replaceMeshGeometry = (mesh, nextGeo) => {
+      const prevGeo = mesh.geometry;
+      ownedGeometries.add(nextGeo);
+      mesh.geometry = nextGeo;
+      if (prevGeo && prevGeo !== nextGeo && ownedGeometries.has(prevGeo)) {
+        prevGeo.dispose();
+        ownedGeometries.delete(prevGeo);
+      }
+    };
 
+    // UNITY: NormalizedModelHolder aligns mixed CC-BY GLB axes to Three.js -Z forward; in Unity glTFast, orient prefabs to +Z forward.
     const normHolder = new THREE.Group();
     normHolder.name = 'NormalizedModelHolder';
     normHolder.rotation.y = spec.yawCorrectionRad ?? Math.PI;
@@ -682,8 +723,9 @@ export function buildCarEntity({
         }
         if (frontIdx.length > 0 && rearIdx.length > 0) {
           g.setIndex(frontIdx);
-          ch.geometry = g;
+          replaceMeshGeometry(ch, g);
           const rearGeo = g.clone();
+          ownedGeometries.add(rearGeo);
           rearGeo.setIndex(rearIdx);
           const revMat = new THREE.MeshStandardMaterial({
             name: 'reverse_lamp_gtr',
@@ -736,7 +778,7 @@ export function buildCarEntity({
 
     function bakeGeometryVertexColor(mesh, hexOrColor) {
       if (!mesh.geometry) return;
-      mesh.geometry = mesh.geometry.clone();
+      replaceMeshGeometry(mesh, mesh.geometry.clone());
       const posAttr = mesh.geometry.getAttribute('position');
       if (!posAttr) return;
       if (typeof hexOrColor === 'number') _bakeCol.setHex(hexOrColor);
@@ -797,7 +839,7 @@ export function buildCarEntity({
             return;
           }
           g.setIndex(kept);
-          child.geometry = g;
+          replaceMeshGeometry(child, g);
         }
       }
 
@@ -809,7 +851,7 @@ export function buildCarEntity({
 
       if (child.geometry) {
         if (needsCreaseSmooth && !wheelMeshSet.has(child)) {
-          child.geometry = child.geometry.clone();
+          replaceMeshGeometry(child, child.geometry.clone());
           computeCreasedNormals(child.geometry, creaseAngleDeg);
         } else if (!child.geometry.attributes.normal) {
           child.geometry.computeVertexNormals();
@@ -1152,9 +1194,9 @@ export function buildCarEntity({
       brakeMaterials.push({ mat: podBrakeMat, baseIntensity: 0.85, boostAdd: 2.95 });
     }
 
-    mergeStaticMeshesByMaterial(normHolder);
+    mergeStaticMeshesByMaterial(normHolder, ownedGeometries);
     for (const spinPivot of wheelRig.allSpinPivots) {
-      mergeStaticMeshesByMaterial(spinPivot);
+      mergeStaticMeshesByMaterial(spinPivot, ownedGeometries);
     }
   } else {
     proceduralFallback = createProceduralCar({ liveryKey: 'player' });
@@ -1189,6 +1231,7 @@ export function buildCarEntity({
   }
 
   function setPose(x, y, z, yawRad, pitchRad = 0, rollRad = 0) {
+    // UNITY: Three.js 'YXZ' right-handed Euler -> in Unity, build Quaternion.AngleAxis(yawDeg, Vector3.up) * Quaternion.Euler(-pitchDeg, 0, -rollDeg) for +Z forward.
     carPhysicsRoot.position.set(x, y, z);
     carPhysicsRoot.rotation.set(pitchRad, yawRad, rollRad, 'YXZ');
   }
@@ -1248,7 +1291,7 @@ export function buildCarEntity({
     nitroRight.visible = showNitro;
     nitroGroundMesh.visible = showNitro;
     if (showNitro) {
-      const flicker = 0.84 + Math.random() * 0.36;
+      const flicker = 0.84 + flickerRng() * 0.36;
       const len = (0.78 + nitroIntensity * 0.92) * flicker;
       nitroLeft.scale.set(1, 1, len);
       nitroRight.scale.set(1, 1, len);
@@ -1259,7 +1302,7 @@ export function buildCarEntity({
     popLeft.visible = showPop;
     popRight.visible = showPop;
     if (showPop) {
-      const s = 0.68 + Math.random() * 0.45;
+      const s = 0.68 + flickerRng() * 0.45;
       popLeft.scale.set(s, s, s * 1.15);
       popRight.scale.set(s, s, s * 1.15);
     }

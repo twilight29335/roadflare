@@ -67,7 +67,11 @@ describe('Game Polish & Visual/Presentation Regression Suite', () => {
 
       const backdrop = buildHorizonBackdrop(sampled, def, null);
       expect(backdrop.group.getObjectByName('HorizonValleySkirt')).toBeTruthy();
-      expect(backdrop.group.getObjectByName('FairBalloonEnvelopes')).toBeTruthy();
+      if (def.theme === 'countryside') {
+        expect(backdrop.group.getObjectByName('FairBalloonEnvelopes')).toBeTruthy();
+      } else {
+        expect(backdrop.group.getObjectByName('FairBalloonEnvelopes')).toBeFalsy();
+      }
       expect(backdrop.group.getObjectByName('SoaringBirdFlock')).toBeTruthy();
       backdrop.update(0.16);
 

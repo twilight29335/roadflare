@@ -1,7 +1,22 @@
 # Roadflare — Asset Credits & License Register
 
-**Last updated:** `2026-11-27` (Unified Art Style Pass: *Sunlit Graphic Motorsport*)
-**Policy:** Every external asset integrated into Roadflare is 100% free and open-licensed (**CC0 1.0 Universal Public Domain**, **CC-BY 3.0**, **MIT**, **Apache-2.0**, **Zlib**, or **SIL Open Font License 1.1** for fonts). No commercial, pirated, or franchise-ripped assets are used.
+**Last updated:** `2026-12-04` (Polished Release & Unity 6 URP Port Prep)
+**Policy:** Every external asset integrated into Roadflare is 100% free and open-licensed (**CC0 1.0 Universal Public Domain**, **CC-BY 3.0**, **MIT**, **Apache-2.0**, **Zlib**, or **SIL Open Font License 1.1** for fonts). No pirated or game-ripped assets are used.
+
+> [!WARNING]
+> ### Public-Release Trademark & Asset Replacement Note (`M-03`)
+> While the `8` playable `.glb` vehicles in `public/assets/models/supercars/` carry **CC-BY 3.0** licenses from Poly Pizza creators, several are fan-modeled likenesses of real-world vehicles (e.g., *2015 Dodge Challenger*, *Ferrari F40*, *Nissan GTR*, *Mazda RX-7*, *Mitsubishi L200*, *Range Rover*). They are acceptable for coursework/academic prototypes with attribution, **but before any commercial or public storefront release** (Steam, itch.io, mobile app stores, WebGL portals), replace those 8 `.glb` files with original fictional bodywork or **CC0 generic chassis models** (e.g., Kenney Car Kit / bespoke fictional supercar/GT/SUV meshes matching each entry's bounding dimensions and `wheelNodeNames` rig in `src/vehicle/CarCatalog.js` / `cars.json`).
+>
+> | Car ID | Current GLB (`public/assets/models/supercars/`) | Replacement Requirement Before Public Release |
+> |---|---|---|
+> | `apex-v12` | `supercar-v12.glb` | Generic fictional wedge V12 coupe (`scaleFactor` calibrated to ~`4.6 m`) |
+> | `veloce-strada` | `supercar-wedge.glb` | Generic fictional twin-turbo Italian-style wedge supercar |
+> | `spectre-vanta` | `supercar-gtr.glb` | Generic fictional AWD sports coupe |
+> | `kuro-rx` | `supercar-rx.glb` | Generic fictional rotary/street tuner coupe |
+> | `titan-v8` | `supercar-muscle.glb` | Generic fictional modern muscle coupe |
+> | `atlas-4x4` | `vehicle-pickup.glb` | Generic fictional 4x4 crew-cab pickup |
+> | `nomad-suv` | `vehicle-suv.glb` | Generic fictional performance SUV |
+> | `dune-buggy` | `vehicle-buggy.glb` | Generic tubular desert rail buggy *(already stylized generic)* |
 
 ---
 

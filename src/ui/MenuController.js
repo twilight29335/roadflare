@@ -139,7 +139,6 @@ export function createMenuController({
   }
 
   let previewedCarId = saveSystem.data.selectedCarId;
-  let previewingLockedPaintId = null;
   let garageOpenedAtMs = 0;
   let garageReturnState = GAME_STATES.MAIN_MENU;
   let settingsReturnState = GAME_STATES.MAIN_MENU;
@@ -235,7 +234,6 @@ export function createMenuController({
     if (screens[name]) screens[name].classList.remove('hidden');
     if (name === 'garage') {
       garageOpenedAtMs = performance.now();
-      previewingLockedPaintId = null;
     }
     const showAudioPill = name === 'mainMenu' || name === 'garage';
     syncMutePill(showAudioPill);
@@ -290,12 +288,8 @@ export function createMenuController({
   function renderMainMenuSummary() {
     const car = CAR_CATALOG[saveSystem.data.selectedCarId] || PLAYABLE_CAR_LIST[0];
     const paint = PAINT_BY_ID[saveSystem.data.selectedPaintId] || PAINT_SWATCHES[0];
-    const speedUnit = saveSystem.data.settings.speedUnit || 'kmh';
     const elCar = document.getElementById('menu-current-car');
-    const elSub = document.getElementById('menu-car-subspec');
     const elDot = document.getElementById('menu-paint-dot');
-    const elTrophies = document.getElementById('menu-trophy-pips');
-    const elCareer = document.getElementById('menu-career-stats');
     const elQuickLbl = document.getElementById('menu-quick-race-label');
     const elQuickTrack = document.getElementById('menu-quick-race-track');
 
@@ -306,34 +300,8 @@ export function createMenuController({
     }
 
     if (elCar) elCar.textContent = car.name;
-    if (elSub) {
-      elSub.textContent = `${car.horsepower || 700} HP · ${car.drivetrain || 'RWD'} · ${car.powertrain || 'V8'} · ${paint.name}`;
-    }
     if (elDot && paint) elDot.style.background = paint.css;
 
-    if (elTrophies) {
-      elTrophies.innerHTML = TRACK_LIST.map((td) => {
-        const rec = saveSystem.data.tracks?.[td.id];
-        const medal = rec?.medal || ((rec?.wins || 0) > 0 ? 'gold' : rec?.bestRank && rec.bestRank <= 3 ? 'bronze' : 'none');
-        const cls = medal === 'gold' ? 'gold' : medal === 'silver' ? 'silver' : medal === 'bronze' ? 'podium' : '';
-        const shortName = td.name.split(' ')[0];
-        return `<span class="trophy-pip ${cls}" title="${td.name} (${medal.toUpperCase()})">${shortName}</span>`;
-      }).join('');
-    }
-
-    if (elCareer) {
-      const trackEntries = Object.values(saveSystem.data.tracks || {});
-      const totalWins = trackEntries.reduce((acc, t) => acc + (t.wins || 0), 0);
-      const goldCount = trackEntries.filter((t) => t.medal === 'gold' || (t.wins || 0) > 0).length;
-      const cupWins = saveSystem.data.career?.cupWins || 0;
-      const peakKmh = saveSystem.data.career?.topSpeedKmh || 0;
-      const cupSuffix = cupWins > 0 ? ` · ${cupWins} Cup${cupWins === 1 ? '' : 's'}` : '';
-      const peakSuffix =
-        peakKmh > 0
-          ? ` · ${formatSpeedValue(peakKmh, speedUnit)} ${getSpeedUnitLabel(speedUnit).toLowerCase()} Peak`
-          : '';
-      elCareer.textContent = `${totalWins} ${totalWins === 1 ? 'Win' : 'Wins'} · ${goldCount}/${TRACK_LIST.length} Gold${cupSuffix}${peakSuffix}`;
-    }
     syncMutePill();
   }
 
@@ -392,7 +360,6 @@ export function createMenuController({
         btn.addEventListener('click', () => {
           audioEngine.playUiClick();
           previewedCarId = btn.getAttribute('data-car-id');
-          previewingLockedPaintId = null;
           if (saveSystem.isCarUnlocked(previewedCarId)) {
             saveSystem.selectCar(previewedCarId);
           }
@@ -475,69 +442,38 @@ export function createMenuController({
     const equippedPaint = PAINT_SWATCHES.find((p) => p.id === saveSystem.data.selectedPaintId) || PAINT_SWATCHES[0];
 
     const syncDefaultPaintLabel = () => {
-      if (!paintNameEl) return;
-      if (previewingLockedPaintId && PAINT_BY_ID[previewingLockedPaintId]) {
-        paintNameEl.textContent = `${PAINT_BY_ID[previewingLockedPaintId].name} (Preview · Equipped: ${equippedPaint.name})`;
-      } else if (equippedPaint) {
-        paintNameEl.textContent = equippedPaint.name;
-      }
+      if (!paintNameEl || !equippedPaint) return;
+      paintNameEl.textContent = equippedPaint.name;
     };
     syncDefaultPaintLabel();
 
-    if (paintLockHintEl && !previewingLockedPaintId) {
+    if (paintLockHintEl) {
       paintLockHintEl.classList.add('hidden');
       paintLockHintEl.textContent = '';
     }
 
     if (swatchEl) {
       swatchEl.innerHTML = PAINT_SWATCHES.map((sw) => {
-        const unlockedPaint = saveSystem.isPaintUnlocked ? saveSystem.isPaintUnlocked(sw.id) : true;
         const selectedPaint = saveSystem.data.selectedPaintId === sw.id;
-        const titleTxt = unlockedPaint ? sw.name : `${sw.name} — Locked (${sw.unlockReq?.hint || 'Earn CP'})`;
-        const iconHtml = !unlockedPaint
-          ? `<span class="swatch-lock" aria-hidden="true">${ICO.lock}</span>`
-          : '';
-        return `<button type="button" class="paint-swatch ${selectedPaint ? 'selected' : ''} ${sw.prestige ? 'prestige' : ''} ${!unlockedPaint ? 'locked' : ''}" data-paint="${sw.id}" aria-label="${titleTxt}" title="${titleTxt}" style="background:${sw.css}">${iconHtml}</button>`;
+        return `<button type="button" class="paint-swatch ${selectedPaint ? 'selected' : ''} ${sw.prestige ? 'prestige' : ''}" data-paint="${sw.id}" aria-label="${sw.name}" title="${sw.name}" style="background:${sw.css}"></button>`;
       }).join('');
       swatchEl.querySelectorAll('.paint-swatch').forEach((btn) => {
         const pid = btn.getAttribute('data-paint');
         const sw = PAINT_BY_ID[pid];
         btn.addEventListener('mouseenter', () => {
           audioEngine.playUiHover();
-          if (paintNameEl && sw && !previewingLockedPaintId) {
+          if (paintNameEl && sw) {
             paintNameEl.textContent = sw.name;
           }
         });
         btn.addEventListener('focus', () => {
-          if (paintNameEl && sw && !previewingLockedPaintId) {
+          if (paintNameEl && sw) {
             paintNameEl.textContent = sw.name;
           }
         });
         btn.addEventListener('mouseleave', syncDefaultPaintLabel);
         btn.addEventListener('blur', syncDefaultPaintLabel);
         btn.addEventListener('click', () => {
-          const unlockedPaint = saveSystem.isPaintUnlocked ? saveSystem.isPaintUnlocked(pid) : true;
-          if (!unlockedPaint) {
-            audioEngine.playUiError ? audioEngine.playUiError() : audioEngine.playUiClick();
-            previewingLockedPaintId = pid;
-            if (onPreviewPaintChange) {
-              onPreviewPaintChange(pid);
-            }
-            syncDefaultPaintLabel();
-            if (paintLockHintEl && sw) {
-              const prof = saveSystem.getDriverProfile ? saveSystem.getDriverProfile() : { level: 1 };
-              const golds = Object.values(saveSystem.data.tracks || {}).filter((t) => t.medal === 'gold' || (t.wins || 0) > 0).length;
-              const cups = saveSystem.data.career?.cupWins || 0;
-              let prog = '';
-              if (sw.unlockReq?.minLevel) prog = ` (${prof.level}/${sw.unlockReq.minLevel})`;
-              else if (sw.unlockReq?.minGolds) prog = ` (${golds}/${sw.unlockReq.minGolds})`;
-              else if (sw.unlockReq?.cupWin) prog = ` (${cups}/${sw.unlockReq.cupWin})`;
-              paintLockHintEl.classList.remove('hidden');
-              paintLockHintEl.innerHTML = `${ICO.lock} PRESTIGE FINISH — ${sw.unlockReq?.hint || 'Complete events to unlock'}${prog}`;
-            }
-            return;
-          }
-          previewingLockedPaintId = null;
           audioEngine.playUiClick();
           saveSystem.selectPaint(pid);
           if (onPreviewPaintChange) {
@@ -586,7 +522,6 @@ export function createMenuController({
 
     const selId = saveSystem.data.selectedTrackId;
     grid.innerHTML = ALL_TRACK_LIST.map((td) => {
-      const unlocked = saveSystem.isTrackUnlocked(td.id);
       const selected = td.id === selId;
       const rec = saveSystem.data.tracks[td.id];
       const prev = trackPreviews.get(td.id);
@@ -598,12 +533,7 @@ export function createMenuController({
       const goldTarget = td.targetTimesSec?.gold ? formatRaceTime(td.targetTimesSec.gold) : null;
       const silverTarget = td.targetTimesSec?.silver ? formatRaceTime(td.targetTimesSec.silver) : null;
       const trapBest = rec?.bestTrapKmh ? ` · Trap ${formatSpeedValue(rec.bestTrapKmh, speedUnit)}` : '';
-      const prevTrackName = td.unlockAfterTrackId
-        ? TRACK_DEFINITIONS[td.unlockAfterTrackId]?.name
-        : TRACK_LIST[TRACK_LIST.findIndex((t) => t.id === td.id) - 1]?.name;
-      const bestLabel = !unlocked && prevTrackName
-        ? `Finish top 3 at ${prevTrackName} to unlock`
-        : rec?.bestTimeSec
+      const bestLabel = rec?.bestTimeSec
         ? `Best ${formatRaceTime(rec.bestTimeSec)}${trapBest}`
         : goldTarget
           ? `Gold ${goldTarget}${silverTarget ? ` · Silver ${silverTarget}` : ''}`
@@ -611,24 +541,21 @@ export function createMenuController({
       const biomeTag = td.isReverse ? 'REVERSE CIRCUIT' : BIOME_LABELS[td.theme] || 'CIRCUIT';
       const medal = rec?.medal || ((rec?.wins || 0) > 0 ? 'gold' : 'none');
       const badgeCls = medal === 'gold' ? 'gold' : medal === 'silver' ? 'silver' : medal === 'bronze' ? 'bronze' : '';
-      const badgeLabel = !unlocked
-        ? `${ICO.lock} Locked`
-        : medal === 'gold'
+      const badgeLabel =
+        medal === 'gold'
           ? 'GOLD'
           : medal === 'silver'
             ? 'SILVER'
             : medal === 'bronze'
               ? 'BRONZE'
-              : selected
-                ? ''
-                : '';
+              : '';
 
       return `
-        <button type="button" class="track-card ${selected ? 'selected' : ''} ${!unlocked ? 'locked' : ''}" data-track-id="${td.id}" aria-pressed="${selected}">
+        <button type="button" class="track-card ${selected ? 'selected' : ''}" data-track-id="${td.id}" aria-pressed="${selected}">
           <div class="track-svg-wrap theme-${td.theme}">
             ${prev.svgMarkup}
             <span class="track-biome-tag">${biomeTag}</span>
-            <span class="track-badge ${badgeCls} ${!unlocked ? 'locked' : ''}">${badgeLabel}</span>
+            <span class="track-badge ${badgeCls}">${badgeLabel}</span>
           </div>
           <div class="track-card-head">
             <h3>${td.name}</h3>
@@ -1387,18 +1314,23 @@ export function createMenuController({
       }
       disarmQuitBtn();
       audioEngine.playUiBack ? audioEngine.playUiBack() : audioEngine.playUiClick();
-      stateMachine.transition(GAME_STATES.MAIN_MENU);
+      if (typeof onAbortRaceToMenu === 'function') {
+        onAbortRaceToMenu();
+      } else {
+        stateMachine.transition(GAME_STATES.MAIN_MENU);
+      }
     });
 
-    // Results
-    document.getElementById('btn-results-next')?.addEventListener('click', (e) => {
-      if (e.currentTarget.dataset.cupAdvance === '1') {
+    const triggerResultsNext = () => {
+      const nextBtn = document.getElementById('btn-results-next');
+      if (!nextBtn || nextBtn.classList.contains('hidden')) return false;
+      if (nextBtn.dataset.cupAdvance === '1') {
         audioEngine.playUiConfirm();
         if (onAdvanceCup) onAdvanceCup();
-        return;
+        return true;
       }
-      const nextId = e.currentTarget.dataset.nextTrackId;
-      const nextMode = e.currentTarget.dataset.nextMode || 'race';
+      const nextId = nextBtn.dataset.nextTrackId;
+      const nextMode = nextBtn.dataset.nextMode || 'race';
       if (nextId && saveSystem.selectTrack(nextId)) {
         audioEngine.playUiConfirm();
         if (nextMode === 'time-attack' && onStartTimeAttack) {
@@ -1406,12 +1338,32 @@ export function createMenuController({
         } else if (onStartRace) {
           onStartRace(nextId);
         }
+        return true;
       }
-    });
-    document.getElementById('btn-results-retry')?.addEventListener('click', () => {
+      return false;
+    };
+
+    const triggerResultsRetry = () => {
       audioEngine.playUiConfirm();
       if (onRestartRace) onRestartRace();
-    });
+    };
+
+    // Results
+    document.getElementById('btn-results-next')?.addEventListener('click', triggerResultsNext);
+    document.getElementById('btn-results-retry')?.addEventListener('click', triggerResultsRetry);
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat || stateMachine.getState() !== GAME_STATES.RESULTS) return;
+        if (e.code === 'KeyR') {
+          triggerResultsRetry();
+        } else if (e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') {
+          if (!triggerResultsNext()) {
+            triggerResultsRetry();
+          }
+        }
+      });
+    }
     document.getElementById('btn-results-tracks')?.addEventListener('click', () => {
       audioEngine.playUiClick();
       stateMachine.transition(GAME_STATES.TRACK_SELECT);

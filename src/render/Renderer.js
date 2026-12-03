@@ -1,23 +1,25 @@
 import * as THREE from 'three';
+import { UNIFIED_GRAPHICS_PROFILE } from '../core/GraphicsProfile.js';
 
 /**
  * Unified Low-End-Friendly WebGLRenderer with resolution scale support and bounded 60 Hz loop.
  */
-export const RENDER_PROFILE = Object.freeze({
-  profileName: 'ROADFLARE_Stylized_Daytime_v2',
-  maxPixelRatio: 1.5,
-  targetDrawCalls: 250,
-  hardCapDrawCalls: 300,
-  shadowMapSize: 1024,
-  maxDeltaSeconds: 0.05,
-  fixedStepSeconds: 1 / 60,
-  maxSubStepsPerFrame: 4
-});
+export const RENDER_PROFILE = UNIFIED_GRAPHICS_PROFILE;
 
 // Objects on this layer are drawn only by the sun's shadow camera, never by the main camera.
 export const SHADOW_PROXY_LAYER = 1;
 
 export function createRenderer(containerElement, { resolutionScale = 1.0 } = {}) {
+  if (typeof document !== 'undefined') {
+    const probe = document.createElement('canvas');
+    const gl2 = probe.getContext?.('webgl2');
+    if (!gl2) {
+      const err = new Error('WebGL2 is required to run Roadflare.');
+      err.code = 'WEBGL2_UNSUPPORTED';
+      throw err;
+    }
+  }
+
   const renderer = new THREE.WebGLRenderer({
     antialias: false, // Handled by SMAAEffect in PostFX (or crisp DPR)
     powerPreference: 'high-performance',

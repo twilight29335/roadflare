@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "sim": "node tools/race-sim.mjs"
+    "sim": "node tools/race-sim.mjs",
+    "lint": "node tools/lint-check.mjs",
+    "export:unity": "node tools/export-unity-data.mjs"
   },
   "dependencies": {
     "postprocessing": "^6.39.6",

@@ -1,4 +1,6 @@
-import * as THREE from 'three';
+import { clamp } from '../core/MathUtils.js';
+import { createSeededRng, resolveSeedOverride } from '../core/SeededRng.js';
+import { AUDIO_CONFIG } from '../config/GameConfig.js';
 
 /**
  * Sample-Based + Precision Lookahead-Scheduled Web Audio Engine:
@@ -11,6 +13,7 @@ import * as THREE from 'three';
  * * Menu Mode (94 BPM Showroom Chill-Synth: Warm Maj7/m9 Pads, Sub-Pulse & Shimmer Bells)
  */
 export function createAudioEngine({ assetManager }) {
+  const rng = createSeededRng(resolveSeedOverride(0x71a2b3));
   let ctx = null;
   let masterGain = null;
   let compressor = null;
@@ -30,6 +33,9 @@ export function createAudioEngine({ assetManager }) {
   let engineLowGain = null;
   let engineHighSrc = null;
   let engineHighGain = null;
+  let synthEngineOscA = null;
+  let synthEngineOscB = null;
+  let synthEngineGain = null;
   let engineFilter = null;
   let skidSrc = null;
   let skidGain = null;
@@ -43,7 +49,6 @@ export function createAudioEngine({ assetManager }) {
   const RIVAL_VOICE_COUNT = 3;
   const RIVAL_AUDIBLE_METERS = 120;
   const RIVAL_BASE_GAIN = 0.24;
-  const SPEED_OF_SOUND_MPS = 343;
   const rivalVoices = [];
   let rivalBus = null;
   const _nearIdx = new Int32Array(RIVAL_VOICE_COUNT);
@@ -52,6 +57,7 @@ export function createAudioEngine({ assetManager }) {
   let prevBoosting = false;
   let prevThrottle = 0;
   let isTabHidden = false;
+  let activeOneShots = 0;
 
   let settings = {
     masterVolume: 0.85,
@@ -64,6 +70,8 @@ export function createAudioEngine({ assetManager }) {
   let musicMode = 'none';
   let isPaused = false;
   let musicIntensity = 0;
+  let musicDuckScale = 1.0;
+  let duckResetTimer = null;
   let schedulerTimer = null;
   let nextStepTime = 0;
   let currentStep = 0;
@@ -72,13 +80,25 @@ export function createAudioEngine({ assetManager }) {
     if (!ctx || !masterGain) return;
     const now = ctx.currentTime;
     const m = settings.muted || isTabHidden ? 0 : settings.masterVolume;
-    const musicTarget = settings.musicVolume * (isPaused ? 0.28 : 1.0);
+    const musicTarget = settings.musicVolume * (isPaused ? 0.28 : 1.0) * musicDuckScale;
     masterGain.gain.setTargetAtTime(m, now, 0.03);
     sfxGain.gain.setTargetAtTime(settings.sfxVolume, now, 0.03);
     if (uiGain) {
       uiGain.gain.setTargetAtTime(settings.uiVolume ?? 0.85, now, 0.03);
     }
     musicGain.gain.setTargetAtTime(musicTarget, now, 0.06);
+  }
+
+  function duckMusic(scale = 0.63, holdSec = 0.35) {
+    if (!ctx || !musicGain) return;
+    musicDuckScale = clamp(scale, 0.1, 1.0);
+    applyVolumes();
+    if (duckResetTimer) clearTimeout(duckResetTimer);
+    duckResetTimer = setTimeout(() => {
+      duckResetTimer = null;
+      musicDuckScale = 1.0;
+      applyVolumes();
+    }, Math.max(50, holdSec * 1000));
   }
 
   function setTabHidden(hidden) {
@@ -116,7 +136,7 @@ export function createAudioEngine({ assetManager }) {
     noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
+      data[i] = rng() * 2 - 1;
     }
   }
 
@@ -209,6 +229,21 @@ export function createAudioEngine({ assetManager }) {
       engineLowSrc.connect(engineLowGain);
       engineLowGain.connect(engineFilter);
       engineLowSrc.start();
+    } else {
+      // Fallback WebAudio synthesized engine drone if `.ogg` Vorbis decode fails (e.g. older/iOS Safari, `E-03`)
+      synthEngineOscA = ctx.createOscillator();
+      synthEngineOscA.type = 'sawtooth';
+      synthEngineOscA.frequency.value = 65;
+      synthEngineOscB = ctx.createOscillator();
+      synthEngineOscB.type = 'triangle';
+      synthEngineOscB.frequency.value = 130;
+      synthEngineGain = ctx.createGain();
+      synthEngineGain.gain.value = 0;
+      synthEngineOscA.connect(synthEngineGain);
+      synthEngineOscB.connect(synthEngineGain);
+      synthEngineGain.connect(engineFilter);
+      synthEngineOscA.start();
+      synthEngineOscB.start();
     }
 
     const highBuf = buffers.get('engine-high');
@@ -384,11 +419,11 @@ export function createAudioEngine({ assetManager }) {
       const nx = (r.x - listener.x) / dist;
       const nz = (r.z - listener.z) / dist;
       const recede = (r.vx - (listener.vx || 0)) * nx + (r.vz - (listener.vz || 0)) * nz;
-      const doppler = THREE.MathUtils.clamp(SPEED_OF_SOUND_MPS / (SPEED_OF_SOUND_MPS + recede), 0.85, 1.18);
+      const doppler = clamp(SPEED_OF_SOUND_MPS / (SPEED_OF_SOUND_MPS + recede), 0.85, 1.18);
 
       const prof = r.engineProfile || 'gt';
       const pitchBias = prof === 'formula' ? 1.28 : prof === 'hyper' ? 1.16 : prof === 'rally' ? 1.08 : 0.94;
-      const rpm = THREE.MathUtils.clamp(r.rpmNorm || 0, 0, 1);
+      const rpm = clamp(r.rpmNorm || 0, 0, 1);
       setParam(voice.src.playbackRate, (0.72 + rpm * 0.95 + (r.isBoosting ? 0.12 : 0)) * pitchBias * doppler, now, 0.05);
       const load = 0.45 + (r.throttle || 0) * 0.55;
       setParam(voice.gain.gain, RIVAL_BASE_GAIN * load, now, 0.06);
@@ -398,6 +433,7 @@ export function createAudioEngine({ assetManager }) {
 
   function playOneShot(key, { volume = 0.5, rate = 1.0, dest = null } = {}) {
     if (!ctx || ctx.state !== 'running' || settings.muted) return;
+    if (activeOneShots >= AUDIO_CONFIG.maxOneShotVoices) return;
     const buf = buffers.get(key);
     if (!buf) return;
     const src = ctx.createBufferSource();
@@ -407,7 +443,15 @@ export function createAudioEngine({ assetManager }) {
     g.gain.value = volume;
     src.connect(g);
     g.connect(dest || sfxGain);
-    src.start();
+    activeOneShots += 1;
+    src.onended = () => {
+      activeOneShots = Math.max(0, activeOneShots - 1);
+    };
+    try {
+      src.start();
+    } catch {
+      activeOneShots = Math.max(0, activeOneShots - 1);
+    }
   }
 
   function scheduleSynthVoice({
@@ -478,9 +522,10 @@ export function createAudioEngine({ assetManager }) {
 
   function playGearShift(direction = 1, engineProfile = 'gt') {
     if (!ctx || ctx.state !== 'running' || settings.muted) return;
+    const pitchVar = 0.97 + rng() * 0.06;
     playOneShot('gear-shift', {
       volume: 0.30,
-      rate: direction > 0 ? 1.18 : 0.92
+      rate: (direction > 0 ? 1.18 : 0.92) * pitchVar
     });
     if (direction > 0) {
       playTone(640, 0.075, 'sine', 0.06, sfxGain, 1700);
@@ -621,6 +666,7 @@ export function createAudioEngine({ assetManager }) {
       prevThrottle = 0;
       if (engineLowGain) engineLowGain.gain.setTargetAtTime(0, now, 0.08);
       if (engineHighGain) engineHighGain.gain.setTargetAtTime(0, now, 0.08);
+      if (synthEngineGain) synthEngineGain.gain.setTargetAtTime(0, now, 0.08);
       if (skidGain) skidGain.gain.setTargetAtTime(0, now, 0.06);
       if (curbGain) curbGain.gain.setTargetAtTime(0, now, 0.05);
       if (ambGain) ambGain.gain.setTargetAtTime(0, now, 0.12);
@@ -640,7 +686,7 @@ export function createAudioEngine({ assetManager }) {
     }
     prevBoosting = Boolean(isManualNitro);
 
-    const r = THREE.MathUtils.clamp(rpmNorm, 0, 1);
+    const r = clamp(rpmNorm, 0, 1);
     const load = 0.26 + throttle * 0.74;
     const lowBias = engineProfile === 'gt' ? 1.18 : engineProfile === 'rally' ? 1.04 : 0.96;
     const highBias = engineProfile === 'formula' || engineProfile === 'hyper' ? 1.16 : engineProfile === 'rally' ? 1.08 : 0.88;
@@ -655,6 +701,13 @@ export function createAudioEngine({ assetManager }) {
       engineHighSrc.playbackRate.setTargetAtTime((0.75 + r * 1.16 + (isBoosting ? 0.20 : 0)) * pitchBias, now, 0.04);
       const highVol = Math.max(0, (r - 0.26) * 0.46 + (isBoosting ? 0.18 : 0)) * load * highBias;
       engineHighGain.gain.setTargetAtTime(highVol, now, 0.05);
+    }
+
+    if (synthEngineGain && synthEngineOscA && synthEngineOscB) {
+      const baseHz = (52 + r * 118 + (isBoosting ? 18 : 0)) * pitchBias;
+      synthEngineOscA.frequency.setTargetAtTime(baseHz, now, 0.04);
+      synthEngineOscB.frequency.setTargetAtTime(baseHz * 2.0, now, 0.04);
+      synthEngineGain.gain.setTargetAtTime(0.09 * load, now, 0.05);
     }
 
     if (engineFilter) {
@@ -702,7 +755,7 @@ export function createAudioEngine({ assetManager }) {
   function playImpact(intensity = 0.6) {
     playOneShot('impact', {
       volume: Math.min(0.85, 0.25 + intensity * 0.6),
-      rate: 0.85 + Math.random() * 0.3
+      rate: 0.85 + rng() * 0.3
     });
   }
 
@@ -714,7 +767,7 @@ export function createAudioEngine({ assetManager }) {
   }
 
   function playUiClick() {
-    playOneShot('ui-click', { volume: 0.32, rate: 1.04, dest: uiGain || sfxGain });
+    playOneShot('ui-click', { volume: 0.32, rate: 1.04 * (0.96 + rng() * 0.08), dest: uiGain || sfxGain });
   }
 
   function playUiConfirm() {
@@ -773,13 +826,15 @@ export function createAudioEngine({ assetManager }) {
   }
 
   function playCheckpoint(isClean = false) {
-    playOneShot('checkpoint', { volume: 0.46, rate: isClean ? 1.18 : 1.08 });
+    const pitchVar = 0.97 + rng() * 0.06;
+    playOneShot('checkpoint', { volume: 0.46, rate: (isClean ? 1.18 : 1.08) * pitchVar });
     if (isClean && ctx && ctx.state === 'running' && !settings.muted) {
       scheduleSynthVoice({ when: ctx.currentTime + 0.04, freq: 1046.5, dur: 0.12, type: 'sine', gainVal: 0.075, dest: sfxGain, filterHz: 3200 });
     }
   }
 
   function playCountdown(countInt) {
+    duckMusic(0.63, 0.28);
     if (countInt > 0) {
       const pitch = countInt === 3 ? 415.3 : countInt === 2 ? 493.88 : 587.33;
       playTone(pitch, 0.18, 'triangle', 0.28, sfxGain, 2400);
@@ -791,6 +846,7 @@ export function createAudioEngine({ assetManager }) {
 
   function playFinishFanfare(isPodium = true) {
     if (!ctx || ctx.state !== 'running' || settings.muted) return;
+    duckMusic(0.63, 0.95);
     const now = ctx.currentTime;
     const notes = isPodium ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [392.0, 349.23, 329.63];
     notes.forEach((f, idx) => {
@@ -994,16 +1050,44 @@ export function createAudioEngine({ assetManager }) {
 
   function setMusicMode(mode) {
     if (musicMode === mode) return;
+    const prevMode = musicMode;
     musicMode = mode;
     if (schedulerTimer) {
       clearInterval(schedulerTimer);
       schedulerTimer = null;
     }
-    if (mode === 'none') return;
+
+    const fadeSec = AUDIO_CONFIG.musicCrossfadeSec;
+    if (mode === 'none') {
+      if (ctx && musicGain && ctx.state === 'running') {
+        const now = ctx.currentTime;
+        musicGain.gain.cancelScheduledValues(now);
+        musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+        musicGain.gain.linearRampToValueAtTime(0.0, now + fadeSec);
+      }
+      return;
+    }
 
     currentStep = 0;
     if (ctx && ctx.state === 'running') {
-      nextStepTime = ctx.currentTime + 0.04;
+      const now = ctx.currentTime;
+      const targetGain = settings.musicVolume * (isPaused ? 0.28 : 1.0) * musicDuckScale;
+      if (musicGain) {
+        musicGain.gain.cancelScheduledValues(now);
+        if (prevMode !== 'none') {
+          const half = fadeSec * 0.45;
+          musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+          musicGain.gain.linearRampToValueAtTime(0.001, now + half);
+          musicGain.gain.linearRampToValueAtTime(targetGain, now + fadeSec);
+          nextStepTime = now + half;
+        } else {
+          musicGain.gain.setValueAtTime(0.001, now);
+          musicGain.gain.linearRampToValueAtTime(targetGain, now + fadeSec);
+          nextStepTime = now + 0.04;
+        }
+      } else {
+        nextStepTime = now + 0.04;
+      }
     }
     schedulerTimer = setInterval(runLookaheadScheduler, 35);
   }
@@ -1037,6 +1121,10 @@ export function createAudioEngine({ assetManager }) {
     setMusicMode,
     dispose() {
       setMusicMode('none');
+      if (duckResetTimer) {
+        clearTimeout(duckResetTimer);
+        duckResetTimer = null;
+      }
       if (ctx) {
         ctx.close().catch(() => {});
         ctx = null;

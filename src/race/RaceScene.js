@@ -26,6 +26,8 @@ export function createRaceScene({
   vfxManager,
   chaseCamera,
   audioEngine,
+  inputManager = null,
+  eventBus = null,
   getSpeedUnit = () => 'kmh',
   getFairRivals = () => true,
   onRaceFinished
@@ -64,6 +66,7 @@ export function createRaceScene({
       disposeHierarchy(root.children[0]);
     }
     if (vfxManager) vfxManager.clearAll();
+    if (chaseCamera?.setTrack) chaseCamera.setTrack(null);
     poseInterpolator.clear();
     sampledTrack = null;
     terrainBundle = null;
@@ -135,7 +138,11 @@ export function createRaceScene({
       onBarrierImpact: (ev) => {
         if (vfxManager) vfxManager.spawnSparks(ev.x, ev.y, ev.z, ev.intensity);
         if (audioEngine) audioEngine.playImpact(ev.intensity);
-        if (chaseCamera) chaseCamera.addShake(ev.intensity * 0.55);
+        if (chaseCamera) {
+          chaseCamera.addShake(ev.intensity * 0.55);
+          if (ev.intensity > 0.45) chaseCamera.addFovKick?.(-0.35 * ev.intensity);
+        }
+        inputManager?.triggerHaptic?.(ev.intensity * 0.45, ev.intensity * 0.85, 65 + ev.intensity * 85);
       }
     });
     playerController.isPlayerVehicle = true;
@@ -181,6 +188,7 @@ export function createRaceScene({
       referenceBestTimeSec,
       referenceBestLapSec,
       personalBestGhost,
+      eventBus,
       getFairRivals,
       onCountdownTick: (n) => {
         if (audioEngine) audioEngine.playCountdown(n);
@@ -246,7 +254,11 @@ export function createRaceScene({
         if (vfxManager) vfxManager.spawnSparks(ev.x, ev.y, ev.z, ev.intensity);
         if (ev.involvesPlayer) {
           if (audioEngine) audioEngine.playImpact(ev.intensity);
-          if (chaseCamera) chaseCamera.addShake(ev.intensity * 0.72);
+          if (chaseCamera) {
+            chaseCamera.addShake(ev.intensity * 0.72);
+            if (ev.intensity > 0.45) chaseCamera.addFovKick?.(-0.35 * ev.intensity);
+          }
+          inputManager?.triggerHaptic?.(ev.intensity * 0.5, ev.intensity * 0.9, 75 + ev.intensity * 95);
         }
       },
       onRaceFinished: (summary) => {
@@ -278,7 +290,7 @@ export function createRaceScene({
     }
 
     raceSession.resetRace({ difficulty: difficultyId, gridSlots });
-    chaseCamera.setTarget(playerCar, playerController);
+    chaseCamera.setTarget(playerCar, playerController, sampledTrack);
     trackMeshBundle.updateCheckpointVisuals(raceSession.getNextCheckpointIndex());
 
     // 8. Time Attack 3D Ghost Hologram Car (Session Personal Best if available, else Gold-Pace marker)
@@ -372,6 +384,8 @@ export function createRaceScene({
         audioEngine?.playDriftReleasePop?.(tier);
         chaseCamera?.addShake?.(tier >= 2 ? 0.22 : 0.12);
         chaseCamera?.addFovKick?.(tier >= 2 ? 1.0 : 0.6);
+        playerCar?.triggerBackfire?.();
+        inputManager?.triggerHaptic?.(tier >= 2 ? 0.55 : 0.35, tier >= 2 ? 0.45 : 0.25, tier >= 2 ? 120 : 85);
         if (vfxManager && playerCar) {
           const p = playerCar.carPhysicsRoot.position;
           const backX = Math.sin(pst.headingYawRad);
@@ -401,6 +415,7 @@ export function createRaceScene({
       if (pst.justLandedCrest > 0) {
         audioEngine?.playSuspensionThump?.(pst.justLandedCrest);
         chaseCamera?.addShake?.(pst.justLandedCrest * 0.14);
+        inputManager?.triggerHaptic?.(0.25 * pst.justLandedCrest, 0.5 * pst.justLandedCrest, 75);
       }
     }
 
@@ -463,12 +478,16 @@ export function createRaceScene({
   return {
     root,
     loadEvent,
+    init: loadEvent,
     unload,
+    dispose: unload,
     setVisible(v) {
       root.visible = Boolean(v);
     },
     updateFixed,
+    fixedUpdate: updateFixed,
     updateVisuals,
+    update: updateVisuals,
     // Render interpolation: snapshot before each fixed step, apply before drawing, restore after.
     snapshotPoses: () => poseInterpolator.snapshot(),
     applyRenderInterpolation: (alpha) => poseInterpolator.apply(alpha),

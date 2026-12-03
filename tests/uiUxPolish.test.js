@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createSaveSystem, DEFAULT_KEY_BINDINGS } from '../src/core/SaveSystem.js';
 import { createInputManager, formatKeyCode } from '../src/core/InputManager.js';
-import { formatSpeedValue, getSpeedUnitLabel } from '../src/ui/HudController.js';
+import { formatSpeedValue, getSpeedUnitLabel, createHudController } from '../src/ui/HudController.js';
 
 describe('UI/UX Accessibility, Remappable Controls & Cup Progression Polish', () => {
   it('persists accessibility, UI scale, speed unit, UI volume & custom key bindings while rejecting reserved keys', () => {
@@ -213,6 +213,109 @@ describe('UI/UX Accessibility, Remappable Controls & Cup Progression Polish', ()
       im.dispose();
     } finally {
       globalThis.window = origWindow;
+    }
+  });
+
+  it('keeps redline shift LEDs steady without strobing when reducedMotion is enabled', () => {
+    const makeEl = () => {
+      const classes = new Set();
+      return {
+        className: '',
+        textContent: '',
+        innerHTML: '',
+        style: {},
+        classList: {
+          toggle: (c, force) => {
+            if (force === undefined) {
+              if (classes.has(c)) classes.delete(c);
+              else classes.add(c);
+            } else if (force) {
+              classes.add(c);
+            } else {
+              classes.delete(c);
+            }
+          },
+          add: (c) => classes.add(c),
+          remove: (c) => classes.delete(c),
+          contains: (c) => classes.has(c)
+        },
+        setAttribute: () => {},
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {}
+      };
+    };
+
+    const leds = Array.from({ length: 6 }, () => makeEl());
+    const shiftWrap = { ...makeEl(), querySelectorAll: () => leds };
+    const countdownEl = makeEl();
+    const posPlateEl = makeEl();
+    const origDoc = globalThis.document;
+    const origNow = performance.now;
+
+    globalThis.document = {
+      getElementById: (id) => {
+        if (id === 'hud-shift-leds') return shiftWrap;
+        if (id === 'hud-countdown') return countdownEl;
+        if (id === 'hud-pos-plate') return posPlateEl;
+        return null;
+      }
+    };
+
+    try {
+      const hud = createHudController();
+      hud.setHudPreferences({ reducedMotion: true });
+
+      const session = {
+        sessionState: {
+          raceState: 'RACING',
+          mode: 'race',
+          playerRank: 2,
+          totalRacers: 6,
+          isLoop: false,
+          elapsedRaceSeconds: 10,
+          goBannerTimer: 0,
+          countdownSeconds: 0,
+          lastSplitTimer: 0,
+          calloutTimer: 0,
+          toastTimer: 0,
+          rivalProxLeft: 0,
+          rivalProxRight: 0
+        },
+        playerRacer: { lap: 1, lapStartTimeSec: 0, bestLapSec: null, nextCheckpointIndex: 0 },
+        racers: [],
+        getLiveStandings: () => []
+      };
+      const pc = {
+        state: {
+          rpmNorm: 0.95,
+          speedKmh: 210,
+          gear: '5',
+          nitroAmount: 50,
+          normalizedProgress: 0.3,
+          upcomingTurnDir: 0
+        }
+      };
+
+      // Alternate between odd & even parity of Math.floor(now * 0.018): with reducedMotion, LED 0 must remain steady.
+      performance.now = () => 0;
+      hud.update({ raceSession: session, playerController: pc, dt: 0.02 });
+      expect(leds[0].className).toBe('shift-led green');
+
+      performance.now = () => 60;
+      hud.update({ raceSession: session, playerController: pc, dt: 0.02 });
+      expect(leds[0].className).toBe('shift-led green');
+      expect(leds[5].className).toBe('shift-led red');
+
+      // With reducedMotion off, parity=1 turns off LED 0 when rpmNorm is just below 100% or blinks redline
+      hud.setHudPreferences({ reducedMotion: false });
+      pc.state.rpmNorm = 0.91;
+      performance.now = () => 60; // Math.floor(60 * 0.018) = 1 (odd -> blink off)
+      hud.update({ raceSession: session, playerController: pc, dt: 0.02 });
+      expect(leds[5].className).toBe('shift-led');
+    } finally {
+      performance.now = origNow;
+      globalThis.document = origDoc;
     }
   });
 });

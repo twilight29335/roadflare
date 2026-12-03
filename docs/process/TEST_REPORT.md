@@ -1,8 +1,8 @@
-# HORIZON — Repeatable Test & Performance Verification Report
+# Roadflare — Repeatable Test & Performance Verification Report
 
-**Date:** `2026-11-27`  
-**Phase:** Unified Art Style Pass (*Sunlit Graphic Motorsport*, Phases 1–6)  
-**Project Version:** `1.0.0` (Single Unified Graphics Profile)  
+**Latest Verification Date:** `2026-12-04` (6-Phase Polish & Unity 6 URP Prep Complete)  
+**Historical Baselines Preserved:** `2026-11-27` (Unified Art Style Pass) & `2026-11-28` / `2026-12-02` (Sections 1–5)  
+**Project Version:** `1.1.0` (Single Unified Graphics Profile)  
 **Test Machine Label:** `TEST-PC-01`
 
 ---
@@ -118,4 +118,25 @@ Baseline = `master` at `5be04ef`; After = branch `game-improvements` at the end 
 |---|---|
 | `npx vitest run` | `12` files: `74` passed, `0` skipped |
 | `npm run build` | clean (`0` errors) |
+
+---
+
+## 6. 6-Phase Polish & Unity 6 URP Prep Final QA (`2026-12-04`)
+
+### 6.1 Browser GPU & Frame-Time Comparison (`1366×768`, Headless Chrome on `RX 6600` via `tools/browser-qa/run.mjs`)
+
+| Track | Phase 5 Before FPS / Avg / p95 | Phase 5 After FPS / Avg / p95 | Max GPU Render Call | Max Draw Calls | Avg Triangles | Console Errors |
+|---|---|---|---|---:|---:|---:|
+| **Greenvale Circuit** | `99.9 FPS` / `10.01 ms` / `10.1 ms` | **`99.7 FPS` / `10.03 ms` / `10.1 ms`** | `24.2 → 19.7 ms` | `196 → 195` | `1183K → 1180K` | `0` |
+| **Harbor Town Sprint** | `69.3 FPS` / `14.42 ms` / `20.1 ms` | **`99.9 FPS` / `10.01 ms` / `10.1 ms`** | `19 → 5 ms` | `200 → 173` | `1167K → 1041K` | `0` |
+| **Redrock Canyon GP** | `99.4 FPS` / `10.06 ms` / `10.1 ms` | **`100.0 FPS` / `10.00 ms` / `10.1 ms`** | `20.8 → 4.3 ms` | `147 → 145` | `867K → 865K` | `0` |
+
+### 6.2 Stability, 10× Restart Memory & Automated Gate (`TEST-PC-01`)
+
+- **10× Consecutive Race Restarts + Rapid Double-Launch + Blur/Resize (`1366×768`):** `renderer.info.memory` remained flat at `geometries: 220, textures: 74` across all `10/10` `Greenvale Circuit` runs, blur auto-paused cleanly (`PAUSED`), overlapping double-launch completed cleanly (`RACE`), and `consoleErrors: 0`.
+- **`npm run lint`:** `72` JS/MJS files checked (`src/`, `tools/`, `tests/`), `0` violations.
+- **`npx vitest run`:** **`17` test files, `100` passed, `0` skipped**.
+- **`npm run sim`:** All `8` cars preserve exact handling telemetry (`apex-v12` `246 km/h`, `1.02s` 0–100, `9.1 m` braking) and all `9` AI races (`Rookie`/`Pro`/`Ace` across 3 tracks) pass cleanly.
+- **`npm run build` + Prod Leak Scan:** Built cleanly (`53` modules); `PROD_DEBUG_LEAKS: 0` (`__ROADFLARE__`, `export-synth-audio`, `export-unity-assets`, `export-unity-data` absent from `dist/assets/*.js`).
+
 | New tests | `tests/renderInterpolation.test.js` (4), `tests/aiBalance.test.js` (3), `tests/cameraShake.test.js` (4, re-enabled), `tests/researchFeatures.test.js` (6), 3 box-collision tests in `tests/coreSystems.test.js` |

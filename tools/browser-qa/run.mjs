@@ -2,7 +2,7 @@
 // Usage (from repo root, dev server running):
 //   BOOP_CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe" node tools/browser-qa/run.mjs .claude/skills/game-qa/scripts/cdp.mjs http://localhost:5173/ 1366 768 <task> [args]
 //   tasks: gpu | race <trackId> <secs> [uncapped] | late <trackId> <secs> | shot <trackId> <secs> <out.png>
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -18,7 +18,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 try {
   await page.goto(url);
-  await page.evaluate(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'page-helpers.js'), 'utf8'));
+  await page.evaluate(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'page-helpers.js'), 'utf8'));
   await page.evaluate('window.__waitMenu()');
   let result;
   if (task === 'gpu') {

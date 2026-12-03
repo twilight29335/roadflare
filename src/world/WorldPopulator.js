@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SHADOW_PROXY_LAYER } from '../render/Renderer.js';
+import { createSeededRng } from '../core/SeededRng.js';
 
 const _dummy = new THREE.Object3D();
 const _box = new THREE.Box3();
@@ -12,7 +13,7 @@ const _tintCol = new THREE.Color();
  * Merges static child Mesh nodes inside `container` that share the exact same Material reference
  * into one single Mesh per Material, cutting multi-part landmark draw calls by 80–90%
  */
-function mergeStaticGroupMeshes(container) {
+function mergeStaticGroupMeshes(container, { disposeOriginals = true } = {}) {
   container.updateMatrixWorld(true);
   const invRoot = container.matrixWorld.clone().invert();
   const buckets = new Map();
@@ -33,6 +34,7 @@ function mergeStaticGroupMeshes(container) {
     });
   });
 
+  const removedGeos = new Set();
   for (const [mat, items] of buckets.entries()) {
     if (items.length < 2) continue;
     const positions = [];
@@ -67,7 +69,10 @@ function mergeStaticGroupMeshes(container) {
       }
       vOff += pos.count;
       g.dispose();
-      if (it.mesh.parent) it.mesh.parent.remove(it.mesh);
+      if (it.mesh.parent) {
+        if (disposeOriginals) removedGeos.add(it.mesh.geometry);
+        it.mesh.parent.remove(it.mesh);
+      }
     }
 
     const mergedGeo = new THREE.BufferGeometry();
@@ -80,16 +85,15 @@ function mergeStaticGroupMeshes(container) {
     mergedMesh.receiveShadow = anyRecv;
     container.add(mergedMesh);
   }
-}
-
-function seededRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  if (removedGeos.size > 0) {
+    const keptGeos = new Set();
+    container.traverse((ch) => {
+      if (ch.isMesh && ch.geometry) keptGeos.add(ch.geometry);
+    });
+    for (const geo of removedGeos) {
+      if (!keptGeos.has(geo)) geo.dispose();
+    }
+  }
 }
 
 /**
@@ -151,7 +155,9 @@ function extractInstancedParts(
     if (smoothNormals) {
       // Weld the faceted low-poly shell so foliage and rocks shade softly, closer to the glossy cars
       geo.deleteAttribute('normal');
-      geo = mergeVertices(geo, 1e-3);
+      const welded = mergeVertices(geo, 1e-3);
+      geo.dispose();
+      geo = welded;
       geo.computeVertexNormals();
     }
 
@@ -401,6 +407,7 @@ function addInstancedBatch(
       }
     }
     if (windSwayUniform && windSwayStrength > 0.001 && material) {
+      // UNITY: Rebuild in URP Shader Graph (Height-weighted vertex wind sway driven by global _WindTime float; see UNITY_PORTING_GUIDE.md).
       const swayAmt = windSwayStrength;
       material.customProgramCacheKey = () => `horizon_wind_sway_${swayAmt.toFixed(3)}_${material.vertexColors ? 1 : 0}`;
       material.onBeforeCompile = (shader) => {
@@ -504,11 +511,10 @@ function addShadowCells(parent, geometry, material, transforms, baseName) {
 export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, assetManager }) {
   const group = new THREE.Group();
   group.name = 'WorldPopulatorGroup';
-  const rng = seededRng(trackDef.order * 9187 + 1337);
+  const rng = createSeededRng(trackDef.order * 9187 + 1337);
 
   const animatedTurbines = [];
   const animatedWindmillBlades = [];
-  const animatedBoats = [];
   const animatedBoatBatches = [];
   const animatedFountainJets = [];
   const windUniform = { value: 0 };
@@ -697,7 +703,6 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
   ];
   const parkedCarKeys = ['car-sedan', 'car-taxi', 'car-suv', 'car-hatchback'];
 
-  const lampTransforms = [];
   const planterTransforms = [];
   const buntingSpans = [];
   const fenceTransforms = [];
@@ -1295,7 +1300,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
             c.receiveShadow = true;
           }
         });
-        mergeStaticGroupMeshes(millClone);
+        mergeStaticGroupMeshes(millClone, { disposeOriginals: false });
         if (bladesNode) {
           if (bladeMatInMill) {
             bladeMatInMill.decompose(bladesNode.position, bladesNode.quaternion, bladesNode.scale);
@@ -1705,13 +1710,23 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     const archSides = 7;
     const spanHalf = 17.5;
     const ringVerts = [];
-    const strataPalette = [
-      new THREE.Color(0xb84c2b),
-      new THREE.Color(0xd86e42),
-      new THREE.Color(0xe6a36b),
-      new THREE.Color(0xc95e35),
-      new THREE.Color(0xdf8f58)
-    ];
+    const archRockDiff = assetManager?.getTexture('sand-diff') || assetManager?.getTexture('rock-diff') || null;
+    const archRockNor = assetManager?.getTexture('rock-nor') || null;
+    const strataPalette = archRockDiff
+      ? [
+          new THREE.Color(0xf6c2a0),
+          new THREE.Color(0xffe0c4),
+          new THREE.Color(0xfff4e4),
+          new THREE.Color(0xf9c9a6),
+          new THREE.Color(0xffe8ce)
+        ]
+      : [
+          new THREE.Color(0xb84c2b),
+          new THREE.Color(0xd86e42),
+          new THREE.Color(0xe6a36b),
+          new THREE.Color(0xc95e35),
+          new THREE.Color(0xdf8f58)
+        ];
 
     for (let i = 0; i <= archRings; i++) {
       const t = (i / archRings) * 2 - 1; // -1 .. +1
@@ -1740,6 +1755,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     }
 
     const archPos = [];
+    const archUv = [];
     const archCol = [];
     const bandColor = new THREE.Color();
     const getStrataColor = (yVal, xVal) => {
@@ -1751,8 +1767,9 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       return bandColor;
     };
 
-    const pushTriCol = (a, b, c) => {
+    const pushTriCol = (a, uA, vA, b, uB, vB, c, uC, vC) => {
       archPos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      archUv.push(uA, vA, uB, vB, uC, vC);
       for (const p of [a, b, c]) {
         const col = getStrataColor(p.y, p.x);
         archCol.push(col.r, col.g, col.b);
@@ -1762,19 +1779,27 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     for (let i = 0; i < archRings; i++) {
       const rA = ringVerts[i];
       const rB = ringVerts[i + 1];
+      const u0 = (i / archRings) * 5.0;
+      const u1 = ((i + 1) / archRings) * 5.0;
       for (let sIdx = 0; sIdx < archSides; sIdx++) {
         const sNext = (sIdx + 1) % archSides;
-        pushTriCol(rA[sIdx], rB[sNext], rB[sIdx]);
-        pushTriCol(rA[sIdx], rA[sNext], rB[sNext]);
+        const v0 = (sIdx / archSides) * 2.0;
+        const v1 = ((sIdx + 1) / archSides) * 2.0;
+        pushTriCol(rA[sIdx], u0, v0, rB[sNext], u1, v1, rB[sIdx], u1, v0);
+        pushTriCol(rA[sIdx], u0, v0, rA[sNext], u0, v1, rB[sNext], u1, v1);
       }
     }
 
     const archGeo = new THREE.BufferGeometry();
     archGeo.setAttribute('position', new THREE.Float32BufferAttribute(archPos, 3));
+    archGeo.setAttribute('uv', new THREE.Float32BufferAttribute(archUv, 2));
     archGeo.setAttribute('color', new THREE.Float32BufferAttribute(archCol, 3));
     archGeo.computeVertexNormals();
     const archMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
+      map: archRockDiff,
+      normalMap: archRockNor,
+      normalScale: new THREE.Vector2(0.65, 0.65),
       roughness: 0.90,
       metalness: 0.02
     });
@@ -1981,6 +2006,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         color: 0xffffff,
         roughness: 0.72
       });
+      // UNITY: Rebuild in URP Shader Graph (GPU-instanced vertex Y-hop via World Position hash + _CrowdTime; see UNITY_PORTING_GUIDE.md).
       fanMat.customProgramCacheKey = () => 'horizon_cheering_crowd_v1';
       fanMat.onBeforeCompile = (shader) => {
         shader.uniforms.uCrowdTime = crowdUniform;
@@ -2030,7 +2056,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       roughness: 0.92
     });
     const hayInst = new THREE.InstancedMesh(hayGeo, hayMat, hayBaleTransforms.length);
-    hayInst.castShadow = true;
+    hayInst.castShadow = false;
     hayBaleTransforms.forEach((ht, idx) => {
       _dummy.position.set(ht.x, ht.y, ht.z);
       _dummy.rotation.set(0, ht.rotY, 0);
@@ -2095,7 +2121,7 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
       if (list.length === 0) return;
       const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72 });
       const inst = new THREE.InstancedMesh(tireGeo, mat, list.length);
-      inst.castShadow = true;
+      inst.castShadow = false;
       list.forEach((t, idx) => {
         _dummy.position.set(t.x, t.y + 0.45, t.z);
         _dummy.rotation.set(0, 0, 0);
@@ -2143,49 +2169,6 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
         animatedTurbines.push({ node: bladesNode, speed: 1.2 + tNum * 0.22 });
       }
     });
-  }
-
-  // =========================================================================
-  // 7. INSTANCED TOWN STREETLAMPS
-  // =========================================================================
-  if (lampTransforms.length > 0) {
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.68, roughness: 0.34 });
-    const glowMat = new THREE.MeshStandardMaterial({
-      color: 0xfffbeb,
-      emissive: 0xfde68a,
-      emissiveIntensity: 1.35,
-      roughness: 0.22
-    });
-    const poleGeo = new THREE.CylinderGeometry(0.08, 0.13, 5.5, 8);
-    const armGeo = new THREE.BoxGeometry(1.25, 0.09, 0.09);
-    const headGeo = new THREE.SphereGeometry(0.22, 8, 6);
-
-    const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, lampTransforms.length);
-    const armInst = new THREE.InstancedMesh(armGeo, poleMat, lampTransforms.length);
-    const headInst = new THREE.InstancedMesh(headGeo, glowMat, lampTransforms.length);
-    poleInst.castShadow = true;
-
-    lampTransforms.forEach((lt, idx) => {
-      _dummy.position.set(lt.x, lt.y + 2.75, lt.z);
-      _dummy.rotation.set(0, lt.rotY, 0);
-      _dummy.scale.set(1, 1, 1);
-      _dummy.updateMatrix();
-      poleInst.setMatrixAt(idx, _dummy.matrix);
-
-      const cosY = Math.cos(lt.rotY);
-      const sinY = Math.sin(lt.rotY);
-      _dummy.position.set(lt.x + cosY * 0.52, lt.y + 5.45, lt.z - sinY * 0.52);
-      _dummy.updateMatrix();
-      armInst.setMatrixAt(idx, _dummy.matrix);
-
-      _dummy.position.set(lt.x + cosY * 1.04, lt.y + 5.30, lt.z - sinY * 1.04);
-      _dummy.updateMatrix();
-      headInst.setMatrixAt(idx, _dummy.matrix);
-    });
-    poleInst.instanceMatrix.needsUpdate = true;
-    armInst.instanceMatrix.needsUpdate = true;
-    headInst.instanceMatrix.needsUpdate = true;
-    (theme === 'town' ? townNearDetailGroup : group).add(poleInst, armInst, headInst);
   }
 
   // =========================================================================
@@ -2422,15 +2405,15 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     crowdUniform.value = animClock;
 
     if (theme === 'town' && camera) {
-      // Distance LOD & spatial zone culling (`AGENT_RULES.md` §9.2.3):
-      // hide downtown/marina behind the northern highland ridge, and cull behind-camera town districts
+      // Distance LOD & spatial zone culling (`AGENT_RULES.md` §9.2.3, `J-02`):
+      // hide downtown/marina behind the northern highland ridge, and tighten behind-camera Z-bands
       const cz = camera.position.z;
-      townNearDetailGroup.visible = cz < -400;
-      townMidDetailGroup.visible = cz < -260;
-      townNorthZoneGroup.visible = cz < -340 && cz > -1340;
-      townSouthZoneGroup.visible = cz < -760;
-      townNorthRuralGroup.visible = cz > -780;
-      if (marinaGroup) marinaGroup.visible = cz < -420;
+      townNearDetailGroup.visible = cz < -480;
+      townMidDetailGroup.visible = cz < -360;
+      townNorthZoneGroup.visible = cz < -420 && cz > -1210;
+      townSouthZoneGroup.visible = cz < -840;
+      townNorthRuralGroup.visible = cz > -720;
+      if (marinaGroup) marinaGroup.visible = cz < -560;
     }
 
     for (let i = 0; i < animatedTurbines.length; i++) {
@@ -2442,43 +2425,42 @@ export function populateTrackEnvironment({ sampledTrack, trackDef, terrain, asse
     if (ferrisLightWheel) {
       ferrisLightWheel.rotation.z += dt * 0.42;
     }
-    for (let i = 0; i < animatedBoats.length; i++) {
-      const bt = animatedBoats[i];
-      bt.node.position.y = bt.baseY + Math.sin(animClock * 1.45 + bt.phase) * 0.08;
-      bt.node.rotation.z = Math.sin(animClock * 1.1 + bt.phase) * 0.022;
-    }
-    for (let b = 0; b < animatedBoatBatches.length; b++) {
-      const batch = animatedBoatBatches[b];
-      for (let i = 0; i < batch.transforms.length; i++) {
-        const t = batch.transforms[i];
-        const phase = i * 1.3 + b * 0.7;
-        const bobY = Math.sin(animClock * 1.6 + phase) * 0.065;
-        const rollZ = Math.sin(animClock * 1.25 + phase) * 0.028;
-        _dummy.position.set(t.x, t.y + bobY, t.z);
-        _dummy.rotation.set(0, t.rotY, rollZ);
-        _dummy.scale.set(t.sx, t.sy ?? t.sx, t.sz ?? t.sx);
-        _dummy.updateMatrix();
+    if (animatedBoatBatches.length > 0 && (!marinaGroup || marinaGroup.visible || townNearDetailGroup.visible)) {
+      for (let b = 0; b < animatedBoatBatches.length; b++) {
+        const batch = animatedBoatBatches[b];
+        for (let i = 0; i < batch.transforms.length; i++) {
+          const t = batch.transforms[i];
+          const phase = i * 1.3 + b * 0.7;
+          const bobY = Math.sin(animClock * 1.6 + phase) * 0.065;
+          const rollZ = Math.sin(animClock * 1.25 + phase) * 0.028;
+          _dummy.position.set(t.x, t.y + bobY, t.z);
+          _dummy.rotation.set(0, t.rotY, rollZ);
+          _dummy.scale.set(t.sx, t.sy ?? t.sx, t.sz ?? t.sx);
+          _dummy.updateMatrix();
+          for (let m = 0; m < batch.meshes.length; m++) {
+            batch.meshes[m].setMatrixAt(i, _dummy.matrix);
+          }
+        }
         for (let m = 0; m < batch.meshes.length; m++) {
-          batch.meshes[m].setMatrixAt(i, _dummy.matrix);
+          batch.meshes[m].instanceMatrix.needsUpdate = true;
         }
       }
-      for (let m = 0; m < batch.meshes.length; m++) {
-        batch.meshes[m].instanceMatrix.needsUpdate = true;
+    }
+    if (animatedFountainJets.length > 0 && (!townNearDetailGroup || townNearDetailGroup.visible)) {
+      for (let i = 0; i < animatedFountainJets.length; i++) {
+        const fj = animatedFountainJets[i];
+        const pulse = 0.88 + Math.sin(animClock * 5.2 + fj.phase) * 0.14;
+        _dummy.position.set(fj.x, fj.baseY + (pulse - 1.0) * 0.45, fj.z);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.set(fj.sx, fj.syBase * pulse, fj.sx);
+        _dummy.updateMatrix();
+        fj.inst.setMatrixAt(fj.idx, _dummy.matrix);
+        if (i === animatedFountainJets.length - 1) {
+          fj.inst.instanceMatrix.needsUpdate = true;
+        }
       }
     }
-    for (let i = 0; i < animatedFountainJets.length; i++) {
-      const fj = animatedFountainJets[i];
-      const pulse = 0.88 + Math.sin(animClock * 5.2 + fj.phase) * 0.14;
-      _dummy.position.set(fj.x, fj.baseY + (pulse - 1.0) * 0.45, fj.z);
-      _dummy.rotation.set(0, 0, 0);
-      _dummy.scale.set(fj.sx, fj.syBase * pulse, fj.sx);
-      _dummy.updateMatrix();
-      fj.inst.setMatrixAt(fj.idx, _dummy.matrix);
-      if (i === animatedFountainJets.length - 1) {
-        fj.inst.instanceMatrix.needsUpdate = true;
-      }
-    }
-    if (lighthouseBeam) {
+    if (lighthouseBeam && (!marinaGroup || marinaGroup.visible)) {
       lighthouseBeam.rotation.y += dt * 0.85;
     }
   }

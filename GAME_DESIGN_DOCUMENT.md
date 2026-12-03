@@ -1,10 +1,8 @@
 # Roadflare — Game Design Document
 
 **Course:** STI IT2012 Game Development, finals project
-**Build described:** the Three.js prototype on branch `master` (December 2026)
-**Status:** describes the game as it is built today. The original planning version, written before development, is kept at [docs/process/GAME_DESIGN_DOCUMENT_v1_plan.md](docs/process/GAME_DESIGN_DOCUMENT_v1_plan.md). The final submission is planned as a Unity port of this design.
-
-The sections follow the course handouts (01–06) and the six items of the Game Concept Activity.
+**Build described:** Polished Three.js prototype on `main` (December 2026)
+**Status:** Reflects the live polished build ready for Unity 6 (URP) porting. The original planning version is archived at [docs/process/GAME_DESIGN_DOCUMENT_v1_plan.md](docs/process/GAME_DESIGN_DOCUMENT_v1_plan.md).
 
 ---
 
@@ -14,123 +12,65 @@ The sections follow the course handouts (01–06) and the six items of the Game 
 
 | | Roadflare |
 |---|---|
-| Platform | Computer: a desktop web browser with WebGL2. Touch screens and gamepads also work. |
-| Pacing | Real-time. Races run continuously with a race clock. |
-| Player mode | Single-player against five game-controlled rivals. |
+| Platform | Desktop WebGL2 browser (`1366×768` / `1920×1080`), gamepad (with Dual-Rumble haptics), and touch-capable mobile landscape; planned final target is **Unity 6 (URP)** PC Standalone. |
+| Pacing | Real-time `60 Hz` fixed simulation step (`16.67 ms`) with frame interpolation (`PoseInterpolator`). |
+| Player mode | Single-player against five AI rivals (or solo Time Attack vs Ghost). |
 
 ### 1.2 Purpose, genre and objective (Handout 02)
 
-- **Purpose:** to entertain, with short, readable races that reward skill without punishing mistakes.
-- **Genre:** action, arcade racing, seen from a third-person chase camera.
-- **Objective:** finish each race as high as possible, unlock all three tracks, then win the three-round Roadflare Cup.
+- **Purpose:** Instant-pickup daytime arcade racing with snappy drift-boost feel, clean readability, and zero grind gates.
+- **Genre:** Third-person 3D arcade racing.
+- **Objective:** Master cornering, drafting, and nitro management to win single races, set Gold target times in Time Attack, or claim the 3-round **Roadflare Cup** championship.
 
-### 1.3 Players (Handout 03)
+### 1.3 Players & Narrative Frame (Handouts 03 & 04)
 
-- **Motivations:** competition (beating named rivals), mastery (drift and nitro timing, medal target times) and escapism (bright, scenic daytime settings). Races last 1–3 minutes, and progress resets each session, which avoids compulsive grinding.
-- **Audience:** ages 13+, casual to mid-level players on ordinary laptops and desktops. The interface is in English.
+- **Audience:** Ages 13+, casual to intermediate arcade racing players.
+- **Play-Only Philosophy:** All tracks, cars, and paints are immediately playable with zero coins, XP bars, or artificial lockouts.
+- **Five AI Rivals (`src/race/AiPersonalities.js`):**
 
-### 1.4 Story and characters (Handout 04)
-
-Racing games can work with little story, so Roadflare uses a light frame rather than a plot.
-
-- **Premise:** a county racing series where an unknown driver (the player) takes on five regulars across the countryside, a harbor town and a desert canyon, ending in the Roadflare Cup.
-- **Three-act structure:** the three tracks act as the opening (Greenvale, learning the car), the middle (Harbor Town, tighter streets and higher stakes) and the ending (Redrock Canyon, the hardest track and the Cup finale).
-- **Player character:** the player's car, chosen and painted in the garage.
-- **NPC antagonists:** five named AI rivals, each with a driving personality, a one-line intro, and in-race tactical cues:
-
-| Rival | Personality | Behavior |
-|---|---|---|
-| Bea Santos | Apex Hunter | Takes tight inside lines |
-| Miguel Valdez | Draft Tactician | Seeks slipstreams and attacks from behind (triggers drafting callouts) |
-| Carmela Reyes | Precision Pro | Consistent and clean |
-| Paolo Lim | Drift Specialist | Fastest in town corners |
-| Rommel Bautista | Muscle Defender | Defends the inside line (triggers defending callouts) |
-
-Before each race, the countdown banner highlights a **rival to watch** (Cup nemesis, session head-to-head leader, or strongest driver on the terrain) alongside the event goal, and the results table tracks your session **Head-to-head** record against each rival.
-
----
-
-## 2. Game Concept Activity items
-
-### 2.1 Gameplay and player choices (item 1, Handout 05)
-
-Before a race the player chooses a **track**, a **mode** (single race, Time Attack or the Cup), a **difficulty** (Rookie, Pro, Ace), a **car** (8 cars with distinct top speed, acceleration, braking, steering response, lateral grip and nitro) and a **paint**.
-
-During a race the player chooses constantly:
-- **Braking point and line** for each corner.
-- **Drift or grip:** holding the handbrake through a corner charges a two-tier drift boost; releasing a charged drift triggers a spark burst, a quick field-of-view snap, a `DRIFT BOOST` callout, and bonus nitro.
-- **When to spend nitro:** it is limited, refills slowly, and refills faster through drifting, drafting and close passes.
-- **Overtaking:** draft behind a rival to build speed and a "slingshot," then pull out to pass.
-
-### 2.2 Rules and limits (item 2, Handout 05)
-
-- Cars must pass every checkpoint in order. Skipping one does not count, and a wrong-way warning appears if the player turns around.
-- Nitro is a resource that drains while used and cannot go below empty.
-- Walls slide the car along instead of stopping it, with speed lost in proportion to the impact angle.
-- `R` resets the car onto the track at the last safe point. On the Harbor Town sprint, resetting near the start line cannot be used to skip ahead.
-- Heavier cars push lighter cars more in collisions (contact is resolved by mass, 890–2,120 kg).
-- Time Attack has no rivals: only the player and a ghost hologram (a gold-pace marker on the first run, replaced by a recorded session personal-best ghost once you finish a run).
-
-### 2.3 Victory and loss (item 3, Handout 05)
-
-| Result | Condition | What the game shows |
-|---|---|---|
-| Victory | Finish 1st | "1st Place — Victory!", gold medal, next track unlocked |
-| Podium | Finish 2nd or 3rd | Podium result, silver/bronze medal, next track unlocked |
-| Loss | Finish 4th–6th | Finishing place, no unlock; the player can retry instantly |
-| Cup win / loss | Highest / not highest championship total after 3 rounds | Cup champion or final Cup position, bonus Cup Points for a Cup podium |
-
-A medal can also be earned by beating a track's target time, so a player who finishes lower but drives fast is still rewarded.
-
-### 2.4 Interactivity modes (item 4, Handout 05)
-
-- **Player to game:** driving, menus, garage and settings with keyboard, gamepad or touch. Every key can be rebound.
-- **Player to player:** none. The game is single-player; the rivals stand in for opponents.
-- **Player to developer:** the in-game Credits screen and project repository. There is no online feedback channel.
-
-### 2.5 Challenges and balance (item 5, Handout 05)
-
-**Challenges:** reacting quickly at speed, choosing lines through corners, managing nitro, using partial information (the minimap and live standings show what is ahead), and beating rivals and target times.
-
-**Balance, following Handout 05:**
-- *Gradual difficulty:* tracks unlock in order of difficulty, and three difficulty levels change rival pace and aggression.
-- *Fairness:* **Fair Rivals** is on by default — rivals behind you never exceed their normal pace to catch up, while rivals far ahead still ease off slightly so races stay engaging without feeling unfair. Players who want classic catch-up can toggle Fair Rivals off in Settings.
-- *Recovering from mistakes:* wall slides, instant reset with `R`, and passive nitro refill.
-- *Meaningful choices:* drift versus grip, when to spend nitro, which car to pick.
-- *Difficulty options:* Rookie, Pro and Ace, plus the Unlock All Events quick-play option.
-
-### 2.6 Level structure (item 6, Handout 06)
-
-| | Greenvale Circuit | Harbor Town Sprint | Redrock Canyon GP |
+| Rival | Car | Archetype | Signature Behavior |
 |---|---|---|---|
-| **Objective** | Learn the car; top 3 to unlock Harbor Town | Handle tight streets; top 3 to unlock Redrock | Master high speed and drifting; opens the Cup |
-| **Flow** | 3 laps, wide sweeping bends | One run from a hilltop down to the harbor | 2 laps, a 500 m straight into canyon corners |
-| **Duration** | about 1:50 (gold 1:48) | about 50 s (gold 46.5 s) | about 1:25 (gold 1:22) |
-| **Availability** | Open from the start | After a top-3 finish at Greenvale (also opens Greenvale Reverse) | After a top-3 finish at Harbor Town |
-| **Relationship** | Countryside opening act (+ Reverse trial layout) | Coastal middle act | Desert finale; all three core tracks form the Roadflare Cup |
-| **Progression** | Medals, Cup Points and driver rank build across tracks; four paints unlock with rank, gold medals and a Cup win |
+| **Balong** | *Veloce Strada* | Apex Hunter | Aggressive late-apex lines (`skill: 1.01`, `aggression: 0.82`) |
+| **Kyla** | *Spectre Vanta* | Draft Tactician | Hunts slipstreams and surges out (`draftSeek: true`) |
+| **Niel** | *Apex V12* | Precision Pro | Smooth, consistent braking points and countryside pace |
+| **Lances** | *Kuro RX* | Drift Specialist | Fastest through tight Harbor Town urban turns (`town: 1.035`) |
+| **Miggs** | *Titan V8* | Muscle Defender | Protects the inside line when ahead (`defendInside: true`, strong on Redrock) |
 
-**Time (Handout 06):** each track has a fixed time of day (midday countryside, coastal afternoon, golden-hour canyon). Race time is real time with a clock.
-
-**Space (Handout 06):** a third-person chase camera, with near, far and hood views and a look-back option. Each setting has its own terrain, materials and lighting so the three tracks read differently at speed.
+Before each race, `pickRivalToWatch` highlights one featured rival in the countdown banner alongside the event goal, and the Results table displays session head-to-head records against each rival.
 
 ---
 
-## 3. Game flow
+## 2. Mechanics, Rules & Progression
 
-1. Title and showroom main menu.
-2. Garage: choose car and paint.
-3. Events: choose track, difficulty and mode. Locked tracks say how to unlock them.
-4. Countdown with an event goal line, rival-to-watch highlight, and a launch-timing bonus.
-5. Race, with the HUD showing position, laps, time, speed, nitro and a minimap. Pause at any time.
-6. Results: finishing order with Head-to-head record, medal, Cup Points earned, any new unlock, and buttons to retry or go to the next event.
+### 2.1 Core Gameplay Choices (Handout 05)
+
+- **Pre-race:** Track (Greenvale Circuit / Greenvale Reverse / Harbor Town Sprint / Redrock Canyon GP), Mode (`Race`, `Time Attack`, or `Roadflare Cup`), Difficulty (`Rookie`, `Pro`, `Ace`), Vehicle (`8` balanced cars), and Paint (`16` swatches).
+- **Launch Zone:** Holding RPM inside `[0.54, 0.88]` normalized RPM during `GO!` triggers a **Perfect Launch** burst.
+- **Drifting & Tiered Boost:** Holding handbrake while steering builds Drift Charge across `Tier 1` (amber sparks, `0.42s`) and `Tier 2` (cyan sparks, `0.90s`). Releasing fires a forward boost, exhaust backfire pop, spark spray, and quick FOV kick.
+- **Slipstream Slingshot:** Drafting close behind a rival fills `draftCharge` (`SLIPSTREAM TOW`) and unlocks `SLINGSHOT CHARGED` when pulling alongside to overtake.
+
+### 2.2 Rules & Failure Recovery
+
+- **Checkpoints:** Sequential sector gates prevent shortcutting; driving backwards past debounce triggers `WRONG WAY`.
+- **Safe Boundary Resets (`R`):** Places the player onto the clearest lane (`[0, -2.4, 2.4]`) at the last cleared checkpoint without spawning directly inside another car (`findClearestResetLane`).
+- **Forgiving Guardrails & Collisions:** Walls retain sliding momentum scaled by impact angle (`0.72` min retention); 2D SAT oriented-box car collisions transfer momentum via inverse vehicle mass (`890–2,120 kg`).
+- **Fair Rivals (`Settings`):** Enabled by default so trailing rivals never rubber-band above their true pace ceiling.
+
+### 2.3 Victory, Medal Targets & Track Flow (Handout 06)
+
+- **Single Race & Cup:** Finishing 1st–3rd earns podium callouts (`25-18-15-12-10-8` Cup points across Greenvale → Harbor Town → Redrock Canyon). Time Attack awards Gold/Silver/Bronze medals against track target times and records a session Personal-Best ghost.
+- **Tracks:**
+  1. **Greenvale Circuit** (`3 laps`, `~1.9 km/lap`, Gold `1:48`) — Midday countryside with banked sweepers, farms, and fairground Ferris wheel *(plus **Greenvale Reverse** layout)*.
+  2. **Harbor Town Sprint** (`Point-to-Point`, `~2.6 km`, Gold `46.5 s`) — Highland ridge diving into tight `12.8 m` town streets, marina seawall, and fountain finish plaza.
+  3. **Redrock Canyon GP** (`2 laps`, `~2.1 km/lap`, Gold `1:22`) — Golden-hour desert canyon with `500 m` nitro straight, stratified sandstone arches, and technical mesas.
 
 ---
 
-## 4. Scope
+## 3. Game Flow
 
-**In:** 3 core tracks + 1 reverse trial layout (Greenvale Reverse), 8 cars, 5 AI rivals, single races, Time Attack with session PB ghost, the 3-round Cup, session progression, keyboard/gamepad/touch controls, accessibility settings (text size, reduced motion, units, volume).
+1. **Loading** (asset preload + shader pre-compile) → **Main Menu** (interactive 3D showroom turntable).
+2. **Garage** (car selection, 16-color paint baker, spec bars) & **Events** (track + difficulty + Race / Time Attack / Cup).
+3. **Race** (`COUNTDOWN` → `RACING` → `FINISHING`) with HUD telemetry, SVG minimap, directional proximity alerts (`◄ RIVAL` / `RIVAL ►`), pause menu, and `R` reset.
+4. **Results** (final standings, medal badge, split times, head-to-head tallies, `R` quick retry, `Enter` next round).
 
-**Out:** multiplayer, accounts, saved progress between sessions (by design, for quick play), story cutscenes.
-
-All third-party assets are free and openly licensed; see [ASSET_CREDITS.md](ASSET_CREDITS.md).
+All third-party assets and open licenses are documented in [ASSET_CREDITS.md](ASSET_CREDITS.md).

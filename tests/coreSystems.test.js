@@ -6,6 +6,11 @@ import { createSaveSystem } from '../src/core/SaveSystem.js';
 import { disposeHierarchy } from '../src/world/WorldDisposal.js';
 import { rigCarWheels } from '../src/vehicle/WheelRig.js';
 import { CAR_CATALOG } from '../src/vehicle/CarCatalog.js';
+import { TRACK_DEFINITIONS } from '../src/track/TrackDefinitions.js';
+import { buildSampledTrack } from '../src/track/TrackSampler.js';
+import { createArcadeVehicleController } from '../src/vehicle/ArcadeVehicleController.js';
+import { createRaceSessionController } from '../src/race/RaceSessionController.js';
+import { createRenderer } from '../src/render/Renderer.js';
 
 describe('Gearbox 6-speed automatic logic', () => {
   it('shifts up smoothly from gear 1 to 6 as speed climbs and engages R in reverse', () => {
@@ -121,12 +126,16 @@ describe('SaveSystem session isolation & settings persistence', () => {
 });
 
 describe('WorldDisposal texture safety & WheelRig canonical rigging', () => {
-  it('preserves shared textures when disposeTextures is false (default)', () => {
-    const tex = new THREE.Texture();
-    const texSpy = vi.spyOn(tex, 'dispose');
+  it('preserves shared textures when disposeTextures is false (default) while disposing scene-owned cloned textures', () => {
+    const sharedTex = new THREE.Texture();
+    const sharedSpy = vi.spyOn(sharedTex, 'dispose');
+    const ownedTex = new THREE.Texture();
+    ownedTex.userData.ownedByScene = true;
+    const ownedSpy = vi.spyOn(ownedTex, 'dispose');
+
     const geo = new THREE.BoxGeometry(1, 1, 1);
     const geoSpy = vi.spyOn(geo, 'dispose');
-    const mat = new THREE.MeshStandardMaterial({ map: tex });
+    const mat = new THREE.MeshStandardMaterial({ map: sharedTex, normalMap: ownedTex });
     const matSpy = vi.spyOn(mat, 'dispose');
 
     const root = new THREE.Group();
@@ -135,7 +144,8 @@ describe('WorldDisposal texture safety & WheelRig canonical rigging', () => {
 
     expect(geoSpy).toHaveBeenCalledTimes(1);
     expect(matSpy).toHaveBeenCalledTimes(1);
-    expect(texSpy).not.toHaveBeenCalled();
+    expect(sharedSpy).not.toHaveBeenCalled();
+    expect(ownedSpy).toHaveBeenCalledTimes(1);
   });
 
   it('rigs Wheel.001..004, Circle* (with or without dot), Tire* (skipping Spare Tire), Mesh3..7 (space or underscore), and explicit buggy wheels', () => {
@@ -210,5 +220,130 @@ describe('HUD layout setting', () => {
     expect(createSaveSystem(store).data.settings.hudLayout).toBe('minimal');
     save.updateSettings({ hudLayout: 'tiny' });
     expect(save.data.settings.hudLayout).toBe('full');
+  });
+});
+
+describe('Phase 1 stability & determinism guards', () => {
+  it('derives SaveSystem track records from TRACK_DEFINITIONS and auto-initializes missing track entries', () => {
+    const save = createSaveSystem(null);
+    expect(Object.keys(save.data.tracks)).toEqual(Object.keys(TRACK_DEFINITIONS));
+
+    delete save.data.tracks['greenvale-circuit'];
+    const out = save.recordRaceResult({
+      trackId: 'greenvale-circuit',
+      rank: 1,
+      totalTimeSec: 118
+    });
+    expect(out.isNewBest).toBe(true);
+    expect(out.medal).toBe('gold');
+    expect(save.data.tracks['greenvale-circuit'].wins).toBe(1);
+
+    const unknown = save.recordRaceResult({
+      trackId: 'nonexistent-track',
+      rank: 1,
+      totalTimeSec: 100
+    });
+    expect(unknown.isNewBest).toBe(false);
+    expect(save.data.tracks['nonexistent-track']).toBeUndefined();
+  });
+
+  it('drives countdown rev deterministically from fixed dt without performance.now()', () => {
+    const sampled = buildSampledTrack(TRACK_DEFINITIONS['greenvale-circuit'], { spacingMeters: 8.0 });
+    const makeRun = () => {
+      const carWrapper = {
+        carPhysicsRoot: new THREE.Group(),
+        setPose: (x, y, z, yaw, pitch, roll) => {
+          carWrapper.carPhysicsRoot.position.set(x, y, z);
+          carWrapper.carPhysicsRoot.rotation.set(pitch, yaw, roll, 'YXZ');
+        },
+        applyVisualFeedback: vi.fn()
+      };
+      const ctrl = createArcadeVehicleController({ carWrapper, sampledTrack: sampled });
+      ctrl.placeAtTrackDistance(0, 0);
+      for (let i = 0; i < 45; i++) {
+        ctrl.updateCountdownRev(1 / 60, { throttle: 0.85, steer: 0.25 });
+      }
+      return {
+        rpmNorm: ctrl.state.rpmNorm,
+        bodyRollRad: ctrl.state.bodyRollRad,
+        bodyPitchRad: ctrl.state.bodyPitchRad
+      };
+    };
+
+    const origNow = performance.now;
+    performance.now = () => 1000;
+    const runA = makeRun();
+    performance.now = () => 987654;
+    const runB = makeRun();
+    performance.now = origNow;
+
+    expect(runA.rpmNorm).toBeCloseTo(runB.rpmNorm, 12);
+    expect(runA.bodyRollRad).toBeCloseTo(runB.bodyRollRad, 12);
+    expect(runA.bodyPitchRad).toBeCloseTo(runB.bodyPitchRad, 12);
+  });
+
+  it('caps Time Attack ghost samples at 6000 over long idle/roam runs', () => {
+    const sampled = buildSampledTrack(TRACK_DEFINITIONS['harbor-town-sprint'], { spacingMeters: 8.0 });
+    const carWrapper = {
+      carPhysicsRoot: new THREE.Group(),
+      setPose: (x, y, z, yaw, pitch, roll) => {
+        carWrapper.carPhysicsRoot.position.set(x, y, z);
+        carWrapper.carPhysicsRoot.rotation.set(pitch, yaw, roll, 'YXZ');
+      },
+      applyVisualFeedback: vi.fn()
+    };
+    const playerCtrl = createArcadeVehicleController({ carWrapper, sampledTrack: sampled });
+    let capturedSummary = null;
+    const session = createRaceSessionController({
+      sampledTrack: sampled,
+      playerCar: carWrapper,
+      playerController: playerCtrl,
+      aiRivals: [],
+      onRaceFinished: (summary) => {
+        capturedSummary = summary;
+      }
+    });
+    session.resetRace({ skipCountdown: true });
+
+    // Simulate > 10 minutes (610s at 10 Hz)
+    for (let i = 0; i < 6100; i++) {
+      session.updateFixed(0.1, { throttle: 0, brake: 0, steer: 0 });
+    }
+    // Cross finish line to record final summary
+    const finishCp = sampled.checkpoints[sampled.checkpoints.length - 1];
+    session.playerRacer.passedCheckpointsInLap = sampled.checkpoints.length - 1;
+    session.playerRacer.nextCheckpointIndex = sampled.checkpoints.length - 1;
+    session.playerRacer.lastSampleDist = finishCp.distanceMeters - 5;
+    playerCtrl.placeAtTrackDistance(finishCp.distanceMeters + 2, 0);
+    session.updateFixed(0.1, { throttle: 1, brake: 0, steer: 0 });
+    for (let i = 0; i < 50 && !capturedSummary; i++) {
+      session.updateFixed(0.1, { throttle: 0, brake: 0, steer: 0 });
+    }
+
+    expect(capturedSummary).toBeTruthy();
+    expect(capturedSummary.recordedGhost.samples.length).toBe(6000);
+    expect(capturedSummary.recordedGhost.samples[5999].t).toBeCloseTo(
+      capturedSummary.playerTimeSec,
+      2
+    );
+  });
+
+  it('throws WEBGL2_UNSUPPORTED when WebGL2 context is unavailable', () => {
+    const origDoc = globalThis.document;
+    globalThis.document = {
+      createElement: () => ({
+        getContext: () => null
+      })
+    };
+    try {
+      expect(() => createRenderer(null)).toThrowError(/WebGL2/);
+      try {
+        createRenderer(null);
+      } catch (err) {
+        expect(err.code).toBe('WEBGL2_UNSUPPORTED');
+      }
+    } finally {
+      globalThis.document = origDoc;
+    }
   });
 });
